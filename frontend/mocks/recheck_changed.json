@@ -1,4 +1,4 @@
-{
+﻿{
   "status": "changed",
   "changes": [
     {
@@ -36,23 +36,23 @@
         "rows": [
           {
             "size": "M",
-            "chest_cm": 96,
-            "shoulder_cm": 42,
-            "length_cm": 70,
+            "chest_cm": 96.0,
+            "shoulder_cm": 42.0,
+            "length_cm": 70.0,
             "waist_cm": null
           },
           {
             "size": "L",
-            "chest_cm": 102,
-            "shoulder_cm": 44,
-            "length_cm": 72,
+            "chest_cm": 102.0,
+            "shoulder_cm": 44.0,
+            "length_cm": 72.0,
             "waist_cm": null
           },
           {
             "size": "XL",
-            "chest_cm": 108,
-            "shoulder_cm": 46,
-            "length_cm": 74,
+            "chest_cm": 108.0,
+            "shoulder_cm": 46.0,
+            "length_cm": 74.0,
             "waist_cm": null
           }
         ]
@@ -61,9 +61,7 @@
       "review_count": 312,
       "return_days": 7,
       "source": "mock_catalog",
-      "checked_at": "2026-12-04T20:47:05+07:00",
-      "variant_size": null,
-      "in_stock": null
+      "checked_at": "2026-12-04T20:47:05+07:00"
     },
     "total_vnd": 429000,
     "recommended_size": "L",
