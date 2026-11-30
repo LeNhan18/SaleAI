@@ -28,6 +28,7 @@ def test_demo_numbers_order_reasons_and_scores(name):
             assert r.recommended_size == e["recommended_size"]
             assert r.score == e["score"]
             assert r.all_pass == e["all_pass"]
+            assert r.reasons == e["reasons"]
             assert [{k: v for k, v in c.model_dump().items() if k != "message"} for c in r.checks] == [
                 {k: v for k, v in c.items() if k != "message"} for c in e["checks"]]
     assert [r.model_dump(mode="json") for r in relax] == expected["relax_suggestions"]

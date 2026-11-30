@@ -11,7 +11,7 @@ from fastapi import HTTPException
 from sqlalchemy import Engine
 
 from saleai.adapters.mock_catalog import VN, MockMarketplaceAdapter
-from saleai.config import today
+from saleai.config import Settings, settings, today
 from saleai.core import rank, recheck
 from saleai.core.intent import finalize
 from saleai.schemas.shop import (
@@ -23,7 +23,7 @@ from saleai.schemas.shop import (
     SearchResponse,
     ShoppingIntent,
 )
-from saleai.services import profiles
+from saleai.services import profiles, summary
 
 
 class ShopService:
@@ -31,9 +31,10 @@ class ShopService:
     snapshot_ttl = 300.0
     snapshot_limit = 512
 
-    def __init__(self, adapter: MockMarketplaceAdapter, engine: Engine) -> None:
+    def __init__(self, adapter: MockMarketplaceAdapter, engine: Engine, config: Settings = settings) -> None:
         self.adapter = adapter
         self.engine = engine
+        self.config = config
         self._snapshots: OrderedDict[tuple[str, str, str], tuple[float, RankedOffer]] = OrderedDict()
         self._lock = RLock()
 
@@ -87,6 +88,7 @@ class ShopService:
         intent = self.normalize(request.intent, profile)
         results, rejected, relax = rank.run(self.adapter.list_offers(today()), intent, profile)
         for result in results + rejected:
+            result.summary = summary.generate(result, self.config)
             self._remember(request, intent, result)
         return SearchResponse(intent=intent, results=results, rejected=rejected, relax_suggestions=relax,
                               profile_used=used, checked_at=datetime.now(VN))
@@ -104,6 +106,8 @@ class ShopService:
             raise HTTPException(404, "Không tìm thấy sản phẩm.")
         result = rank.evaluate(offer, intent, profile, request.size)
         changes = recheck.compare(previous, result, request.size)
+        result = recheck.describe_changes(result, changes)
+        result.summary = await asyncio.to_thread(summary.generate, result, self.config)
         self._remember(request, intent, result)
         return RecheckResponse(status=recheck.status(result, changes), changes=changes, result=result,
                                open_url=offer.url, checked_at=datetime.now(VN))

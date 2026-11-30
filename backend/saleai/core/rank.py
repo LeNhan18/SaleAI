@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from math import ceil
 
 from saleai.core import delivery, match, size, stock, total
 from saleai.schemas.shop import CheckResult, Offer, Profile, RankedOffer, RelaxSuggestion, ShoppingIntent
@@ -52,9 +51,16 @@ def evaluate(offer: Offer, intent: ShoppingIntent, profile: Profile | None,
     if category_check.status == "fail":
         checks.append(category_check)
     all_pass = all(check.status == "pass" for check in checks)
-    reasons = ["Đủ mọi điều kiện"] if all_pass else [c.message for c in checks if c.status != "pass"]
+    reason_labels = {"over_budget": "Vượt ngân sách sau khi cộng ship", "out_of_stock": "Hết đúng size bạn cần"}
+    reasons = ["Đủ mọi điều kiện"] if all_pass else [
+        reason_labels.get(c.reason, c.message.rstrip(".")) for c in checks if c.status != "pass"
+    ]
     if all_pass and offer.rating is not None:
-        reasons.append(f"Đánh giá {offer.rating:g}★ ({offer.review_count})")
+        if offer.rating >= 4.7:
+            rating_label = f"{offer.rating:g}".replace(".", ",")
+            reasons.append(f"Đánh giá {rating_label}★ ({offer.review_count})")
+        elif row is not None and need is not None and row - need <= 4:
+            reasons.append("Form vừa sát số đo")
     if all_pass and offer.return_days is not None:
         reasons.append(f"Đổi trả {offer.return_days} ngày")
     value = total.compute(offer)
@@ -73,6 +79,16 @@ def _partition(offers: list[Offer], intent: ShoppingIntent, profile: Profile | N
     results = [r for r in candidates if not any(c.status == "fail" for c in r.checks)]
     rejected = [r for r in candidates if any(c.status == "fail" for c in r.checks)]
     results.sort(key=lambda r: (not r.all_pass, -r.score, r.offer.offer_id))
+    if results:
+        top_total = results[0].total_vnd
+        known_totals = [r.total_vnd for r in results if r.total_vnd is not None]
+        for result in results:
+            value = result.total_vnd
+            if not result.all_pass and value is not None and top_total is not None and value < top_total:
+                if len(results) >= 3 and value == min(known_totals):
+                    result.reasons.insert(0, "Rẻ nhất trong nhóm")
+                else:
+                    result.reasons.insert(0, f"Rẻ hơn {total.format_vnd(top_total - value)}")
     rejected.sort(key=lambda r: sum(c.status == "fail" for c in r.checks))
     return results, rejected
 
@@ -84,7 +100,7 @@ def run(offers: list[Offer], intent: ShoppingIntent, profile: Profile | None
     if len(results) < 3:
         options = []
         if intent.budget_max_vnd is not None:
-            budget = ceil(intent.budget_max_vnd * 11 / 10 / 50000) * 50000
+            budget = ((intent.budget_max_vnd * 11 + 499999) // 500000) * 50000
             options.append(("budget_max_vnd", budget, f"Nới lên {total.format_vnd(budget)}"))
         if intent.deliver_by:
             date = intent.deliver_by + timedelta(days=2)

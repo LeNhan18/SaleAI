@@ -21,7 +21,7 @@ def create_app(config: Settings = settings) -> FastAPI:
     async def lifespan(app: FastAPI):
         engine = profiles.initialize(config.db_path)
         app.state.engine = engine
-        app.state.shop = ShopService(MockMarketplaceAdapter(config.catalog_dir), engine)
+        app.state.shop = ShopService(MockMarketplaceAdapter(config.catalog_dir), engine, config)
         try:
             yield
         finally:

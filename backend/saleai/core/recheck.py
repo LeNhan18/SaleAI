@@ -1,3 +1,4 @@
+from saleai.core.total import format_vnd
 from saleai.schemas.shop import CheckResult, FieldChange, RankedOffer
 
 
@@ -21,6 +22,17 @@ def status(result: RankedOffer, changes: list[FieldChange]) -> str:
     if any(check.status == "fail" for check in result.checks):
         return "no_longer_fits"
     return "changed" if changes else "unchanged"
+
+
+def describe_changes(result: RankedOffer, changes: list[FieldChange]) -> RankedOffer:
+    if result.all_pass:
+        for change in changes:
+            if change.field == "price_vnd" and change.after is not None and change.before is not None:
+                increase = change.after - change.before
+                if increase > 0:
+                    return result.model_copy(update={"reasons": ["Đủ mọi điều kiện",
+                                                                f"Giá vừa tăng {format_vnd(increase)}"]})
+    return result
 
 
 def stale(result: RankedOffer) -> RankedOffer:
