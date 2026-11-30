@@ -15,29 +15,42 @@ html {
   animation: chip-flash 1.2s ease-out 2;
 }
 
-/* Voice orb — trạng thái idle: thở nhịp chậm, mềm mại */
+/* Voice orb — chuyển động mây lỏng 3D kiểu ChatGPT voice mode */
 @keyframes orb-breathe {
-  0%, 100% {
-    transform: scale(1);
-    border-radius: 50% 50% 50% 50% / 50% 50% 50% 50%;
-  }
-  50% {
-    transform: scale(1.06);
-    border-radius: 54% 46% 52% 48% / 48% 54% 46% 52%;
-  }
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.045); }
 }
 
-/* Voice orb — trạng thái processing: quay nhẹ liên tục */
+@keyframes orb-blob-a {
+  0%, 100% { transform: translate(-18%, -16%) scale(1) rotate(0deg); }
+  33% { transform: translate(22%, -8%) scale(1.18) rotate(120deg); }
+  66% { transform: translate(-6%, 20%) scale(0.92) rotate(240deg); }
+}
+
+@keyframes orb-blob-b {
+  0%, 100% { transform: translate(20%, 18%) scale(1.08) rotate(0deg); }
+  33% { transform: translate(-20%, 10%) scale(0.9) rotate(-120deg); }
+  66% { transform: translate(10%, -22%) scale(1.15) rotate(-240deg); }
+}
+
+@keyframes orb-blob-c {
+  0%, 100% { transform: translate(0%, -24%) scale(0.95); }
+  50% { transform: translate(-14%, 18%) scale(1.2); }
+}
+
 @keyframes orb-spin {
-  0% { transform: rotate(0deg) scale(1); }
-  50% { transform: rotate(180deg) scale(1.04); }
-  100% { transform: rotate(360deg) scale(1); }
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
 }
 
-/* Hào quang ngoài của voice orb */
 @keyframes orb-halo {
-  0%, 100% { transform: scale(1); opacity: 0.45; }
-  50% { transform: scale(1.16); opacity: 0.18; }
+  0%, 100% { transform: scale(0.96); opacity: 0.55; }
+  50% { transform: scale(1.12); opacity: 0.3; }
+}
+
+@keyframes orb-wave {
+  0%, 100% { transform: scaleY(0.45); opacity: 0.75; }
+  50% { transform: scaleY(1); opacity: 1; }
 }
 
 /* Hoạt ảnh dễ thương cho linh vật SaleAI */
@@ -73,13 +86,31 @@ html {
 }
 
 .orb-breathe {
-  animation: orb-breathe 3.6s ease-in-out infinite;
+  animation: orb-breathe 4s ease-in-out infinite;
+}
+.orb-blob-a {
+  animation: orb-blob-a 7.5s ease-in-out infinite;
+}
+.orb-blob-b {
+  animation: orb-blob-b 9s ease-in-out infinite;
+}
+.orb-blob-c {
+  animation: orb-blob-c 6s ease-in-out infinite;
+}
+.orb-blob-fast-a {
+  animation: orb-blob-a 3.2s ease-in-out infinite;
+}
+.orb-blob-fast-b {
+  animation: orb-blob-b 3.8s ease-in-out infinite;
 }
 .orb-spin {
-  animation: orb-spin 1.8s linear infinite;
+  animation: orb-spin 2.2s linear infinite;
 }
 .orb-halo {
-  animation: orb-halo 3.2s ease-in-out infinite;
+  animation: orb-halo 3.6s ease-in-out infinite;
+}
+.orb-wave {
+  animation: orb-wave 1.5s ease-in-out infinite;
 }
 .mascot-float {
   animation: mascot-float 2.8s ease-in-out infinite;
@@ -107,8 +138,14 @@ html {
 @media (prefers-reduced-motion: reduce) {
   .chip-flash,
   .orb-breathe,
+  .orb-blob-a,
+  .orb-blob-b,
+  .orb-blob-c,
+  .orb-blob-fast-a,
+  .orb-blob-fast-b,
   .orb-spin,
   .orb-halo,
+  .orb-wave,
   .mascot-float,
   .mascot-bounce,
   .mascot-tilt,
