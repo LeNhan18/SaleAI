@@ -1,0 +1,129 @@
+"use client";
+
+import { useState } from "react";
+import {
+  ApiError,
+  getAnonId,
+  parseIntent,
+  search,
+  type SearchResponse,
+  type ShoppingIntent,
+} from "@/lib/api";
+import { ConditionChips } from "./ConditionChips";
+import { ErrorState } from "./ErrorState";
+import { LoadingState } from "./LoadingState";
+import { VoiceRequestBox } from "./VoiceRequestBox";
+
+export function ShopWorkspace() {
+  const [intent, setIntent] = useState<ShoppingIntent | null>(null);
+  const [lastMode, setLastMode] = useState<"new" | "delta" | null>(null);
+  const [changedFields, setChangedFields] = useState<string[]>([]);
+  const [flashVersion, setFlashVersion] = useState(0);
+  const [needsClarification, setNeedsClarification] = useState<string[]>([]);
+  const [searchData, setSearchData] = useState<SearchResponse | null>(null);
+  const [loadingMessage, setLoadingMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [retryAction, setRetryAction] = useState<(() => void) | null>(null);
+
+  async function runSearch(targetIntent: ShoppingIntent) {
+    setErrorMessage(null);
+    setRetryAction(() => () => void runSearch(targetIntent));
+    setLoadingMessage("Đang kiểm tra size, tổng tiền cả ship và hạn giao…");
+    try {
+      const anonId = getAnonId();
+      const found = await search(targetIntent, anonId, null);
+      setSearchData(found);
+      setIntent(found.intent);
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : "Chưa tải được kết quả kiểm chứng. Bạn thử lại nhé.";
+      setErrorMessage(msg);
+    } finally {
+      setLoadingMessage(null);
+    }
+  }
+
+  async function handleSubmitText(text: string) {
+    setErrorMessage(null);
+    setRetryAction(() => () => void handleSubmitText(text));
+    setLoadingMessage("Đang hiểu yêu cầu của bạn…");
+    try {
+      const anonId = getAnonId();
+      const parsed = await parseIntent(text, intent, anonId);
+      setIntent(parsed.intent);
+      setLastMode(parsed.mode);
+      setChangedFields(parsed.changed_fields);
+      if (parsed.mode === "delta") {
+        setFlashVersion((v) => v + 1);
+      }
+      setNeedsClarification(parsed.needs_clarification);
+
+      if (parsed.needs_clarification.length > 0) {
+        setSearchData(null);
+        return;
+      }
+
+      setLoadingMessage("Đang kiểm tra size, tổng tiền cả ship và hạn giao…");
+      const found = await search(parsed.intent, anonId, null);
+      setSearchData(found);
+      setIntent(found.intent);
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : "Chưa xử lý được yêu cầu lúc này. Bạn thử lại nhé.";
+      setErrorMessage(msg);
+    } finally {
+      setLoadingMessage(null);
+    }
+  }
+
+  function handleChipUpdate(nextIntent: ShoppingIntent) {
+    setIntent(nextIntent);
+    setLastMode(null);
+    setChangedFields([]);
+    void runSearch(nextIntent);
+  }
+
+  return (
+    <div className="space-y-4 pb-8">
+      <VoiceRequestBox
+        hasIntent={intent !== null}
+        isBusy={loadingMessage !== null}
+        needsClarification={needsClarification}
+        onSubmitText={(text) => void handleSubmitText(text)}
+      />
+
+      {intent ? (
+        <ConditionChips
+          intent={intent}
+          lastMode={lastMode}
+          changedFields={changedFields}
+          flashVersion={flashVersion}
+          isBusy={loadingMessage !== null}
+          onUpdateIntent={handleChipUpdate}
+        />
+      ) : null}
+
+      {loadingMessage ? (
+        <LoadingState
+          title={loadingMessage}
+          hint="SaleAI chỉ giữ lại những mẫu đạt điều kiện đã kiểm chứng."
+        />
+      ) : null}
+
+      {errorMessage ? (
+        <ErrorState message={errorMessage} onRetry={retryAction ?? undefined} />
+      ) : null}
+
+      {!loadingMessage && searchData ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-700 shadow-sm">
+          Đã kiểm chứng xong: tìm thấy{" "}
+          <strong className="text-teal-700">{searchData.results.length}</strong> mẫu phù hợp.
+        </section>
+      ) : null}
+    </div>
+  );
+}
