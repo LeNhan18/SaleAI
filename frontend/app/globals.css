@@ -14,6 +14,47 @@ html {
 .chip-flash {
   animation: chip-flash 1.2s ease-out 2;
 }
+
+/* Voice orb — trạng thái idle: thở nhịp chậm, mềm mại */
+@keyframes orb-breathe {
+  0%, 100% {
+    transform: scale(1);
+    border-radius: 50% 50% 50% 50% / 50% 50% 50% 50%;
+  }
+  50% {
+    transform: scale(1.06);
+    border-radius: 54% 46% 52% 48% / 48% 54% 46% 52%;
+  }
+}
+
+/* Voice orb — trạng thái processing: quay nhẹ liên tục */
+@keyframes orb-spin {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.04); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+/* Hào quang ngoài của voice orb */
+@keyframes orb-halo {
+  0%, 100% { transform: scale(1); opacity: 0.45; }
+  50% { transform: scale(1.16); opacity: 0.18; }
+}
+
+.orb-breathe {
+  animation: orb-breathe 3.6s ease-in-out infinite;
+}
+.orb-spin {
+  animation: orb-spin 1.8s linear infinite;
+}
+.orb-halo {
+  animation: orb-halo 3.2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .chip-flash { animation: none; }
+  .chip-flash,
+  .orb-breathe,
+  .orb-spin,
+  .orb-halo {
+    animation: none;
+  }
 }
