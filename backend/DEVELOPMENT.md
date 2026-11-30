@@ -35,7 +35,7 @@ message/summary và timestamp kiểm tra thực tế. Test toàn luồng gọi i
 search trắng → delta → search xanh → recheck, sau khi lưu hồ sơ demo.
 
 Đã kiểm HTTP qua Uvicorn ở mock và ngày ghim: trắng 3 mẫu; xanh 2 mẫu
-429.000đ/397.000đ; tăng giá Oxford cho tổng 449.000đ và score 0,86.
+409.000đ/397.000đ sau voucher MoMo; tăng giá Oxford cho tổng 429.000đ và score 0,86.
 Frontend chỉ hiển thị các giá trị API này; kiểm tsc/build bằng biến tiến trình
 `NEXT_PUBLIC_USE_MOCKS=1` như quy định AGENTS.md. Chưa kiểm thao tác UI trên điện thoại.
 
@@ -70,3 +70,41 @@ thuần từ vector được truyền vào, ngưỡng cố định 0,6. Chỉ th
 khi chưa khớp chuỗi title/material; không đổi score, thứ tự, checks hoặc all_pass.
 Test dùng encoder giả, không tải model thật; chất lượng tiếng Việt chưa đo.
 API tham chiếu: https://sbert.net/docs/package_reference/sentence_transformer/model.html
+
+## OCR bảng size (mục 13, thử nghiệm)
+
+Hợp đồng người dùng đã duyệt, ghi trong `docs/tasks/codex-questions.md`:
+`POST /shop/ocr/size-chart` nhận multipart `image` PNG/JPEG <=5MB và
+`measure_type=garment|body` bắt buộc; trả SizeChart. Mặc định `OCR_ENABLED=0`
+trả 404. Khi bật nhưng AI_MODE=mock, từ chối đọc ảnh bằng 422, không bịa bảng mẫu.
+
+Live cần extra `.[paddle]`, runtime Paddle tương thích và hai model local:
+`OCR_LAYOUT_MODEL_DIR` và `OCR_VL_MODEL_DIR`. Không tự tải trong request.
+Provider dùng PaddleOCRVL v1.6 trên CPU, đưa ndarray trong RAM vào predict,
+chỉ đọc một table block từ JSON; không gọi hàm lưu/print/render. Timeout HTTP
+15 giây; inference đang chạy trong thread có thể kết thúc muộn hơn rồi giải phóng ảnh.
+Một inference tại một thời điểm, request khác nhận lỗi an toàn và có thể nhập thủ công.
+
+Ảnh giới hạn 4 triệu pixel, cạnh <=4096, một frame; kiểm format bằng Pillow.
+Multipart có ngưỡng spool cao hơn tổng request bị chặn nên không ghi ảnh xuống đĩa.
+Parser thuần ở core hỗ trợ bảng Markdown/plain và HTML không gộp ô: Size,
+Ngực/Vòng ngực, Vai, Dài, Eo (có/không dấu); phải nêu cm rõ ràng. Không đổi
+inch, không nhân đôi ngang ngực, không chọn số từ khoảng 98–104 hoặc sửa OCR 1O4.
+Thiếu dữ kiện, nhiều bảng, số mơ hồ, size trùng đều trả 422; OCR thiếu/lỗi trả 502.
+API chỉ trả bảng trích xuất để người dùng kiểm tra/xác nhận, không tự lưu hoặc
+thay chart trong catalog và không tạo check pass từ ảnh. Chưa đo độ đúng model thật.
+
+Pillow thêm vào dev để kiểm upload thật, ảnh lỗi/pixel và không spool ra đĩa;
+runtime production OCR đã có Pillow trong extra paddle. Không cài Paddle/GPU trong test.
+Tham chiếu: https://paddlepaddle.github.io/PaddleOCR/main/en/version3.x/pipeline_usage/PaddleOCR-VL.html
+
+## Kiểm tra sau mục 9–13 (30/11/2026)
+
+- 116 test pass; ruff backend và eval sạch. Các mục chạm core đã qua correctness-reviewer;
+  AI/upload qua security-reviewer. Không chạy model/GPU thật trong test.
+- Judge: 24/24 câu sai bị chặn, 0/24 câu đúng bị chặn oan trong bộ ca cố định.
+- HTTP Uvicorn mock/ngày ghim 04/12 khớp snapshot fixture mới: Oxford 409.000đ,
+  drift 429.000đ; Linen 397.000đ, chênh 12.000đ; stock fail và xóa hồ sơ chạy đúng.
+- Frontend nguồn hiện tại từ E:/SaleAI: tsc sạch; build ở workspace chung bị khóa
+  `.next/trace`, nên build và tsc trên bản sao nguồn riêng (bỏ mọi file env) đã sạch.
+  Không sửa frontend hoặc dừng tiến trình giữ lock. Chưa kiểm thao tác UI trên điện thoại.
