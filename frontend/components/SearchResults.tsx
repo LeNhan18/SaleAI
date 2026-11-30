@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { RankedOffer, RelaxSuggestion } from "@/lib/api";
 import { OfferCard } from "./OfferCard";
 
@@ -11,6 +12,79 @@ export type SearchResultsProps = {
   onApplyRelax: (suggestion: RelaxSuggestion) => void;
 };
 
+function TrustCompareBlock() {
+  const [open, setOpen] = useState(true);
+
+  return (
+    <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-3.5">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-expanded={open}
+        className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left"
+      >
+        <span className="text-xs font-bold uppercase tracking-wide text-teal-800">
+          Vì sao SaleAI khác chatbot mua sắm thường?
+        </span>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 20 20"
+          fill="currentColor"
+          className={`h-4 w-4 shrink-0 text-teal-700 transition ${open ? "rotate-180" : ""}`}
+        >
+          <path
+            fillRule="evenodd"
+            d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z"
+            clipRule="evenodd"
+          />
+        </svg>
+      </button>
+
+      {open ? (
+        <div className="mt-2.5 space-y-2 text-sm">
+          <p className="text-[11px] font-medium text-teal-700">
+            Ví dụ minh họa (không phải số liệu của mẫu đang xem):
+          </p>
+          <div className="flex items-start gap-2 text-slate-500">
+            <span aria-hidden="true" className="mt-0.5 shrink-0 font-bold text-slate-400">
+              ✗
+            </span>
+            <p className="leading-snug line-through">
+              Chatbot thường: &ldquo;Áo này vừa bạn, size M nhé&rdquo; — đoán size, không xem bảng
+              size shop.
+            </p>
+          </div>
+          <div className="flex items-start gap-2 text-teal-900">
+            <span aria-hidden="true" className="mt-0.5 shrink-0 font-bold text-teal-700">
+              ✓
+            </span>
+            <p className="leading-snug font-medium">
+              SaleAI: so ngực áo bạn cần với đúng bảng size của shop này, có bằng chứng
+              (&ldquo;Vì sao?&rdquo;) cho mỗi mẫu.
+            </p>
+          </div>
+          <div className="flex items-start gap-2 text-slate-500">
+            <span aria-hidden="true" className="mt-0.5 shrink-0 font-bold text-slate-400">
+              ✗
+            </span>
+            <p className="leading-snug line-through">
+              Chatbot thường: báo giá sản phẩm, quên tính thêm ship vào tổng tiền.
+            </p>
+          </div>
+          <div className="flex items-start gap-2 text-teal-900">
+            <span aria-hidden="true" className="mt-0.5 shrink-0 font-bold text-teal-700">
+              ✓
+            </span>
+            <p className="leading-snug font-medium">
+              SaleAI: luôn hiện tổng tiền đến tay đã gồm ship, không để bạn bất ngờ khi thanh toán.
+            </p>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function SearchResults({
   results,
   relaxSuggestions,
@@ -20,6 +94,8 @@ export function SearchResults({
 }: SearchResultsProps) {
   return (
     <section aria-label="Kết quả kiểm chứng" className="space-y-3">
+      {results.length > 0 ? <TrustCompareBlock /> : null}
+
       <div className="flex items-baseline justify-between gap-2 px-1">
         <h2 className="text-base font-extrabold text-slate-900">
           {results.length > 0
