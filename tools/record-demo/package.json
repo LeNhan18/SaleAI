@@ -1,0 +1,13 @@
+{
+  "name": "saleai-record-demo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Quay video demo SaleAI tự động bằng Playwright",
+  "scripts": {
+    "setup": "playwright install chromium",
+    "record": "node record.js"
+  },
+  "dependencies": {
+    "playwright": "1.48.2"
+  }
+}

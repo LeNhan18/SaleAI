@@ -47,6 +47,50 @@ Từ lúc dừng nói tới lúc có transcript + intent phải nhanh nhất có
 - **Tầng 0** (luôn làm, không rủi ro): chỉnh tham số faster-whisper (`int8`/`float16`, `beam_size=1`) và vLLM (`temperature=0`, giới hạn `max_tokens`) để xử lý nhanh hơn mà không đổi API.
 - **Tầng 1** (tùy chọn, rủi ro thời gian cao nhất toàn roadmap): ghi/nhận audio theo đoạn gần thời gian thực qua `WS /shop/transcribe/stream` + tự chạy ngầm `/shop/intent` ngay khi hết câu (speculative), hiển thị kết quả ngay khi người dùng xác nhận — độ trễ cảm nhận gần như 0. Đường cũ (`POST /shop/transcribe`) luôn giữ nguyên làm phương án an toàn.
 
+## Đối chiếu đề thi MoMo Tech Contest 2026 (techday.momo.vn/topic.html)
+- Chủ đề: **Trợ lý AI → Trợ lý mua sắm** ("đại diện người dùng trong hành trình mua sắm trực tuyến"); đề định nghĩa trợ lý là sản phẩm "hiểu nhu cầu **và hành động thay người dùng**".
+- Sản phẩm phải **dùng được trực tuyến**, giám khảo tự dùng thử không cần máy của đội, AI là lõi tạo giá trị. Chấm theo: **Sáng tạo · Chất lượng & mức độ hoàn thiện · Tiềm năng tác động** (Điều 18 Thể lệ).
+- Hệ quả: giám khảo đến "lạnh", tự gõ câu của họ, trên điện thoại hoặc laptop. Trải nghiệm 30 giây đầu quyết định điểm "hoàn thiện". Các tính năng dưới đây xếp theo đúng ưu tiên đó.
+
+## Trải nghiệm ưu tiên khi giám khảo tự dùng thử
+Thứ tự = ưu tiên làm. Nhóm A là điều kiện để không mất điểm; B rẻ mà tăng cảm nhận rõ; C tăng điểm sáng tạo/tác động.
+
+### A. Bắt buộc cho người dùng lần đầu
+1. **Màn mở đầu 10 giây**: một dòng giới thiệu, 3 chip câu mẫu bấm là chạy (ca demo chủ đạo, đổi màu giữa chừng, mua cho người khác), voice orb và ô gõ chữ cạnh nhau. Không bắt vào `/profile` trước.
+2. **Hỏi số đo ngay trong luồng**: chưa có hồ sơ → hỏi gọn 2 thứ (vòng ngực, form thích) ngay dưới kết quả, kèm "Bỏ qua" (khi đó size là `unverified`, đúng luật không đoán). Có nút "Lưu cho lần sau" — chỉ lưu khi bấm.
+3. **Ngoài phạm vi thì nói rõ**: danh mục catalog chưa có (giày, điện thoại…) → "Bản demo hiện có áo sơ mi, áo thun, quần, váy của các shop hư cấu" + chip câu mẫu; không màn trắng, không câu lỗi kỹ thuật.
+4. **Trạng thái chờ có chữ**: "Đang nghe… / Đang hiểu yêu cầu… / Đang kiểm tra 30 mẫu…" thay cho spinner trơn, để chờ 2–3 giây LLM vẫn thấy có tiến triển.
+
+### B. Rẻ, tăng cảm nhận "trợ lý thật"
+5. **Đọc to câu tóm tắt** bằng `speechSynthesis` của trình duyệt (giọng tiếng Việt nếu máy có), nút tắt/bật nhớ trong phiên. Biến luồng thành hội thoại giọng nói hai chiều, không tốn server.
+6. **Chữ hiện ngay khi đang nói** bằng Web Speech API (Chrome, Edge, Safari) làm lớp hiển thị tức thì; faster-whisper ở backend vẫn là bản chốt khi trình duyệt không hỗ trợ. Lưu ý: trên Chrome, Web Speech API gửi âm thanh tới máy chủ nhận dạng của Google → phải khai báo trong README và cho tắt.
+7. **"Quay lại yêu cầu trước"**: lưu lịch sử intent trong phiên (bộ nhớ, không localStorage), một chạm để hoàn tác lượt delta vừa rồi.
+8. **Một tay, chữ lớn, phản hồi xúc giác**: vùng chạm ≥44px (đã có), rung nhẹ `navigator.vibrate` khi bắt đầu/dừng nghe trên Android, tương phản đủ đọc ngoài trời.
+
+### C. Tăng điểm sáng tạo và tác động
+9. **Hành động thay người dùng — "Chuẩn bị đơn"** (khớp đúng định nghĩa trợ lý trong đề): sau re-check, gom thành phiếu đơn (món, màu, size, tổng tiền đến tay, ưu đãi MoMo, hạn giao, đổi trả) + nút **"Thanh toán bằng MoMo (mô phỏng)"** hiện màn xác nhận ghi rõ *mô phỏng, không trừ tiền*. Không thu thông tin thanh toán nào. Chạm thêm chủ đề "Trợ lý thanh toán".
+10. **Cảnh báo shop/giá bất thường** (chạm chủ đề **Chống lừa đảo**): `core/` thêm check `trust` dựa trên luật có số liệu — giá thấp hơn 50% trung vị cùng danh mục, shop dưới 20 đánh giá, link không khớp domain shop khai báo → nhãn vàng "Cần cẩn trọng" kèm lý do cụ thể. Luật thuần, có unit test, không để LLM phán xét. Catalog thêm 1–2 shop hư cấu "đáng ngờ" để có ca demo.
+11. **Báo khi có size/về giá** (lưu theo `anon_id`, kiểm tra khi người dùng quay lại; không cần push notification): cho câu chuyện "trợ lý làm việc thay bạn cả khi bạn không mở app".
+
+Mỗi mục là việc riêng, một commit; A làm trước khi deploy đóng băng, C chỉ làm khi A + deploy xong. Phân việc ở `docs/tasks/agy-frontend.md` mục 8 và `docs/tasks/codex-backend.md` mục 16.
+
+## Mở rộng sang mảng khác (cho slide "Tiềm năng tác động" — không làm trong bản nộp)
+Thứ dùng lại được không phải giọng nói mà là chuỗi **AI hiểu yêu cầu → code kiểm chứng dữ kiện → kiểm tra lại ngay trước khi hành động**. Mảng mới = thêm adapter nguồn dữ liệu + vài luật kiểm tra trong `core/`; lớp AI, xếp hạng, re-check, giao diện giữ nguyên.
+
+| Mảng | Câu người dùng nói | Code kiểm chứng gì | Chủ đề đề thi |
+|---|---|---|---|
+| Vé phim, máy bay, tàu xe (có sẵn trong app MoMo) | "2 vé tối thứ Sáu, ngồi cạnh nhau, dưới 300 nghìn" | Ghế còn, tổng tiền gồm phí dịch vụ, giờ chiếu kịp | Trợ lý mua sắm/thanh toán |
+| Hoá đơn, nạp tiền | "Trả tiền điện nước tháng này" | Số tiền so với các kỳ trước, cảnh báo tăng bất thường, nhắc trước hạn | Trợ lý thanh toán/tài chính |
+| Chuyển tiền bằng giọng nói | "Chuyển cho mẹ 500 nghìn" | Người nhận khớp danh bạ đã lưu, cảnh báo người nhận mới hoặc số lớn bất thường; luôn có bước xác nhận do người dùng bấm | Trợ lý thanh toán + Chống lừa đảo |
+| Kiểm tra trước khi trả tiền | Dán link shop/tin nhắn | Giá thấp bất thường, shop ít đánh giá, link không khớp domain (check `trust` đã thiết kế) | Chống lừa đảo |
+| Khoản vay, ví trả sau | "Vay 10 triệu trả trong 6 tháng" | Tổng chi phí thật (lãi + phí) so với quảng cáo "0%" — nhạy cảm pháp lý, chỉ ở lộ trình | Trợ lý tài chính + Chống lừa đảo |
+| Đồ ăn, đi chợ | "Bữa tối 4 người dưới 300 nghìn, giao trước 7 giờ, không hải sản" | Dị ứng là kiểm tra cứng, tổng tiền, giờ giao | Trợ lý mua sắm |
+| Khách sạn, du lịch | "Đà Lạt 2 đêm, dưới 1 triệu/đêm, huỷ miễn phí" | Chính sách huỷ, tổng tiền gồm thuế phí | Trợ lý mua sắm |
+| Trợ lý cho người bán | Shop chụp bảng size | Sinh `SizeChart` chuẩn (PaddleOCR), soát mô tả khớp dữ liệu → giảm đổi trả | Trợ lý bán hàng |
+| Người lớn tuổi, khiếm thị | Toàn bộ luồng bằng giọng nói | Như trên, kèm đọc to kết quả | Tác động xã hội |
+
+Gợi ý trang slide: một sơ đồ "lõi kiểm chứng ở giữa, các adapter xung quanh" + 3 mảng gần MoMo nhất (vé, chuyển tiền an toàn, kiểm tra trước khi trả tiền).
+
 ## Dữ liệu
 Không sàn nào công khai API cho bên thứ ba lấy tồn kho theo biến thể, bảng size, ngày giao. Bản demo dùng **catalog hư cấu** (`data/catalog/`) qua lớp adapter; code kiểm chứng chạy thật trên dữ liệu đó. Lộ trình: adapter cho nguồn đối tác chính thức, không đổi lõi.
 
@@ -58,9 +102,9 @@ Hồ sơ: ngực 92, eo 78, vai 44, cao 172, nặng 65, form regular, TP.HCM, ng
    - **Mẫu A** — Sơ mi trắng Basic, Áo Đẹp Sài Gòn (HƯ CẤU): 459.000 + ship 55.000 = **514.000đ** → `budget` fail.
    - **Mẫu B** — Sơ mi trắng Slim, Xưởng Áo Mộc (HƯ CẤU): 449.000 + 30.000 = 479.000đ; bảng size áo L ngực 98, XL 104; cần ≥100 → XL; XL trắng hết → `stock` fail.
 3. Nói: *"Đổi sang xanh nhạt, giữ mọi thứ khác."* → chỉ `color` đổi. Còn **2** mẫu:
-   - Sơ mi Oxford xanh nhạt, Nhà May Gió (HƯ CẤU): 399.000 + 30.000 = **429.000đ**, size L (ngực áo 102), giao 05–06/12 → đạt hết.
+   - Sơ mi Oxford xanh nhạt, Nhà May Gió (HƯ CẤU): 399.000 + 30.000 − voucher MoMo 20.000 = **409.000đ**, size L (ngực áo 102), giao 05–06/12 → đạt hết.
    - Sơ mi Linen xanh nhạt, Tiệm Vải Lam (HƯ CẤU): 369.000 + 28.000 = 397.000đ, giao 06–08/12 → `Có thể giao trễ`.
-4. Chọn mẫu Oxford → re-check: giá vẫn 399.000, size L còn 3 → `Mở trên sàn`.
+4. Chọn mẫu Oxford → re-check: giá vẫn 399.000 (tổng 409.000đ), size L còn 3 → `Mở trên sàn`. Màn đổi giá (`DEMO_MODE`): 419.000 → tổng 429.000đ, vẫn trong ngân sách.
 
 ## Chỉ số
 1. Thời gian tới món đầu tiên đạt 100% điều kiện.

@@ -15,6 +15,7 @@ import {
 import { formatTimeHm } from "@/lib/labels";
 import { ErrorState } from "./ErrorState";
 import { LoadingState } from "./LoadingState";
+import { ProductVisual } from "./ProductVisual";
 import { SaleMascot } from "./SaleMascot";
 
 export type RecheckSheetProps = {
@@ -30,6 +31,7 @@ const FIELD_LABELS: Record<string, string> = {
   total_vnd: "Tổng tiền cả ship",
   stock: "Tồn kho",
   stock_by_size: "Tồn kho theo size",
+  in_stock: "Tình trạng còn hàng",
   eta_from: "Ngày giao sớm nhất",
   eta_to: "Ngày giao muộn nhất",
 };
@@ -69,7 +71,7 @@ export function RecheckSheet({ ranked, intent, tempProfile, onClose }: RecheckSh
         ranked.offer.offer_id,
         intent,
         anonId,
-        ranked.recommended_size,
+        ranked.recommended_size ?? ranked.offer.variant_size ?? null,
         intent.profile_mode === "temp" ? tempProfile : null,
       );
       setData(res);
@@ -82,7 +84,7 @@ export function RecheckSheet({ ranked, intent, tempProfile, onClose }: RecheckSh
     } finally {
       setLoading(false);
     }
-  }, [ranked.offer.offer_id, ranked.recommended_size, intent, tempProfile]);
+  }, [ranked.offer.offer_id, ranked.offer.variant_size, ranked.recommended_size, intent, tempProfile]);
 
   useEffect(() => {
     void runRecheck();
@@ -98,20 +100,22 @@ export function RecheckSheet({ ranked, intent, tempProfile, onClose }: RecheckSh
 
   const effectiveResult = data?.result ?? ranked;
   const effectiveOffer = effectiveResult.offer;
-  const recSize = effectiveResult.recommended_size;
+  const recSize = effectiveResult.recommended_size ?? effectiveOffer.variant_size;
   const stockCount =
     recSize && effectiveOffer.stock_by_size
       ? effectiveOffer.stock_by_size[recSize]
       : undefined;
   const checkedTime = data ? formatTimeHm(data.checked_at) : "";
-  const openUrl = data?.open_url ?? ranked.offer.url;
+  const realProduct = effectiveOffer.source === "woocommerce";
+  const openUrl = data?.status === "unavailable" && realProduct ? ranked.offer.url : data?.open_url ?? ranked.offer.url;
   const canOpenSafeUrl = isSafeExternalUrl(openUrl);
 
-  const sizeStockText = recSize
-    ? typeof stockCount === "number" && stockCount > 0
-      ? `còn ${stockCount} áo size ${recSize}`
-      : `còn size ${recSize}`
-    : "đã kiểm tra tồn kho";
+  const stockCheck = effectiveResult.checks.find((check) => check.name === "stock");
+  const sizeStockText = stockCheck?.status === "pass"
+    ? typeof stockCount === "number" && recSize
+      ? `còn ${stockCount} sản phẩm size ${recSize}`
+      : stockCheck.message
+    : "chưa xác minh tồn kho";
 
   return (
     <div
@@ -125,8 +129,9 @@ export function RecheckSheet({ ranked, intent, tempProfile, onClose }: RecheckSh
         className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 shadow-xl sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Thanh kéo trên mobile + nút đóng */}
+        {/* Thanh kéo trên mobile + hình sản phẩm + nút đóng */}
         <div className="mb-3 flex items-center justify-between gap-3">
+          <ProductVisual offer={effectiveOffer} compact />
           <div className="min-w-0 flex-1">
             <h2 id="recheck-sheet-title" className="truncate text-lg font-extrabold text-slate-900">
               {effectiveOffer.title}
@@ -161,7 +166,7 @@ export function RecheckSheet({ ranked, intent, tempProfile, onClose }: RecheckSh
         {loading ? (
           <LoadingState
             title="Đang kiểm tra lại giá & tồn kho…"
-            hint="SaleAI xác nhận lại với shop trước khi bạn chuyển sang sàn."
+            hint="SaleAI kiểm tra lại với shop trước khi bạn mở trang mua."
           />
         ) : null}
 
@@ -184,7 +189,7 @@ export function RecheckSheet({ ranked, intent, tempProfile, onClose }: RecheckSh
                 <SaleMascot mood="celebrate" size="sm" />
                 <div className="min-w-0 flex-1">
                   <p className="text-base font-bold leading-snug">
-                    ✓ Giá vẫn {formatVnd(effectiveOffer.price_vnd)}, {sizeStockText}, kiểm tra lúc{" "}
+                    Giá hiện tại {formatVnd(effectiveOffer.price_vnd)} · {sizeStockText} · kiểm tra lúc{" "}
                     {checkedTime}
                   </p>
                   {effectiveResult.total_vnd !== null ? (
@@ -201,7 +206,9 @@ export function RecheckSheet({ ranked, intent, tempProfile, onClose }: RecheckSh
             {data.status === "changed" ? (
               <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
                 <p className="text-base font-bold leading-snug">
-                  Có thay đổi nhỏ lúc {checkedTime}, nhưng vẫn đạt điều kiện
+                  {effectiveResult.all_pass
+                    ? `Có thay đổi lúc ${checkedTime}, các điều kiện vẫn đạt`
+                    : `Có thay đổi lúc ${checkedTime}, một số điều kiện chưa xác minh`}
                 </p>
                 {data.changes.length > 0 ? (
                   <ul className="mt-2 space-y-1 text-sm font-medium">
@@ -260,7 +267,7 @@ export function RecheckSheet({ ranked, intent, tempProfile, onClose }: RecheckSh
                 </span>
                 <p className="mt-2 text-sm leading-relaxed">
                   Không kết nối được nguồn shop lúc {checkedTime} để kiểm tra lại giá và tồn kho.
-                  Bạn vẫn có thể mở sang sàn để tự kiểm tra trực tiếp trước khi thanh toán.
+                  Bạn có thể kiểm tra trực tiếp tại shop trước khi thanh toán.
                 </p>
               </div>
             ) : null}
@@ -279,7 +286,7 @@ export function RecheckSheet({ ranked, intent, tempProfile, onClose }: RecheckSh
                   rel="noopener noreferrer"
                   className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-3 text-base font-bold text-white shadow-sm transition hover:bg-teal-800 active:bg-teal-900"
                 >
-                  <span>Mở trên sàn</span>
+                  <span>{realProduct ? "Mở trang mua của shop" : "Mở trên sàn"}</span>
                   <svg
                     aria-hidden="true"
                     viewBox="0 0 24 24"

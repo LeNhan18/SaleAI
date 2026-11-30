@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { formatVnd, type CheckResult, type RankedOffer } from "@/lib/api";
 import { formatEtaRange, getUnverifiedLabel } from "@/lib/labels";
+import { ProductVisual } from "./ProductVisual";
 
 export type OfferCardProps = {
   ranked: RankedOffer;
@@ -45,6 +46,8 @@ export function OfferCard({ ranked, onSelect }: OfferCardProps) {
   const { offer, total_vnd, recommended_size, checks, all_pass, reasons, summary } = ranked;
 
   const unverifiedChecks = checks.filter((c) => c.status === "unverified");
+  const realProduct = offer.source === "woocommerce";
+  const productUrl = realProduct && offer.url.startsWith("https://") ? offer.url : null;
   const priceLine =
     offer.shipping_fee_vnd !== null
       ? `giá ${formatVnd(offer.price_vnd)} + ship ${formatVnd(offer.shipping_fee_vnd)}`
@@ -52,6 +55,33 @@ export function OfferCard({ ranked, onSelect }: OfferCardProps) {
 
   return (
     <article className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm transition hover:border-teal-300">
+      {/* Ảnh / minh hoạ sản phẩm luôn hiển thị trực quan */}
+      {productUrl ? (
+        <a
+          href={productUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="block"
+          aria-label={`Xem ${offer.title} tại ${offer.shop_name}`}
+        >
+          <ProductVisual
+            offer={offer}
+            recommendedSize={recommended_size ?? offer.variant_size ?? null}
+          />
+        </a>
+      ) : (
+        <button
+          type="button"
+          onClick={() => onSelect?.(ranked)}
+          className="block w-full text-left"
+          aria-label={`Kiểm tra lại ${offer.title}`}
+        >
+          <ProductVisual
+            offer={offer}
+            recommendedSize={recommended_size ?? offer.variant_size ?? null}
+          />
+        </button>
+      )}
       {/* Vùng chạm chính của thẻ để mở re-check */}
       <div
         role={onSelect ? "button" : undefined}
@@ -84,17 +114,19 @@ export function OfferCard({ ranked, onSelect }: OfferCardProps) {
 
           <div className="shrink-0 text-right">
             <div className="text-lg font-extrabold text-teal-700">
-              {total_vnd !== null ? formatVnd(total_vnd) : "Chưa rõ tổng"}
+              {total_vnd !== null ? formatVnd(total_vnd) : realProduct ? formatVnd(offer.price_vnd) : "Chưa rõ tổng"}
             </div>
-            <div className="mt-0.5 text-xs text-slate-500">{priceLine}</div>
+            <div className="mt-0.5 text-xs text-slate-500">
+              {realProduct && total_vnd === null ? "Giá sản phẩm · chưa rõ phí ship" : priceLine}
+            </div>
             {offer.verified_discount_vnd > 0 ? (
               <div className="text-xs font-medium text-emerald-700">
                 đã trừ {formatVnd(offer.verified_discount_vnd)}
               </div>
             ) : null}
-            {(offer.momo_voucher_vnd ?? 0) > 0 ? (
+            {offer.momo_voucher_vnd > 0 ? (
               <div className="text-xs font-bold text-teal-700">
-                − Voucher MoMo {formatVnd(offer.momo_voucher_vnd ?? 0)}
+                − Voucher MoMo {formatVnd(offer.momo_voucher_vnd)}
               </div>
             ) : null}
           </div>
@@ -103,9 +135,11 @@ export function OfferCard({ ranked, onSelect }: OfferCardProps) {
         {/* Size gợi ý + ngày giao */}
         <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm">
           <div>
-            <span className="block text-xs text-slate-500">Size gợi ý</span>
+            <span className="block text-xs text-slate-500">
+              {recommended_size ? "Size gợi ý" : offer.variant_size ? "Size của biến thể" : "Size gợi ý"}
+            </span>
             <span className="font-bold text-slate-900">
-              {recommended_size ? `Size ${recommended_size}` : "Chưa xác định"}
+              {recommended_size ?? offer.variant_size ?? "Chưa xác định"}
             </span>
           </div>
           <div>
@@ -179,6 +213,17 @@ export function OfferCard({ ranked, onSelect }: OfferCardProps) {
             />
           </svg>
         </button>
+
+        {productUrl ? (
+          <a
+            href={productUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-lg px-2 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-50"
+          >
+            Xem tại shop ↗
+          </a>
+        ) : null}
 
         {onSelect ? (
           <button
