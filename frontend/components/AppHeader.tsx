@@ -17,7 +17,8 @@ export function AppHeader() {
         </Link>
         <Link
           href="/profile"
-          className="inline-flex min-h-[40px] items-center rounded-full bg-teal-50 px-3 py-1.5 text-sm font-semibold text-teal-800 hover:bg-teal-100"
+          aria-current={pathname === "/profile" ? "page" : undefined}
+          className="inline-flex min-h-[44px] items-center rounded-full bg-teal-50 px-3.5 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-100"
         >
           Hồ sơ số đo
         </Link>

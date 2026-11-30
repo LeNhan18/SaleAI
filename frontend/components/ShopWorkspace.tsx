@@ -46,7 +46,6 @@ export function ShopWorkspace() {
       const anonId = getAnonId();
       const found = await search(targetIntent, anonId, activeTemp);
       setSearchData(found);
-      setIntent(found.intent);
     } catch (err) {
       const msg =
         err instanceof ApiError
