@@ -8,6 +8,7 @@ export type SearchResultsProps = {
   results: RankedOffer[];
   relaxSuggestions: RelaxSuggestion[];
   isBusy: boolean;
+  rejectedCount?: number;
   onSelectOffer?: (ranked: RankedOffer) => void;
   onApplyRelax: (suggestion: RelaxSuggestion) => void;
 };
@@ -89,6 +90,7 @@ export function SearchResults({
   results,
   relaxSuggestions,
   isBusy,
+  rejectedCount = 0,
   onSelectOffer,
   onApplyRelax,
 }: SearchResultsProps) {
@@ -106,6 +108,12 @@ export function SearchResults({
           <span className="text-xs font-medium text-slate-500">Chạm thẻ để kiểm tra lại</span>
         ) : null}
       </div>
+
+      {rejectedCount > 0 ? (
+        <p className="px-1 text-xs font-bold text-teal-800">
+          Đã tránh {rejectedCount} đơn sai size/ngân sách/tồn kho
+        </p>
+      ) : null}
 
       {results.length > 0 ? (
         <div className="space-y-3">

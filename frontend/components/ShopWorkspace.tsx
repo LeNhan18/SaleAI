@@ -181,6 +181,7 @@ export function ShopWorkspace() {
             results={searchData.results}
             relaxSuggestions={searchData.relax_suggestions}
             isBusy={loadingMessage !== null}
+            rejectedCount={searchData.rejected.length}
             onSelectOffer={(ranked) => setSelectedOffer(ranked)}
             onApplyRelax={handleApplyRelax}
           />
