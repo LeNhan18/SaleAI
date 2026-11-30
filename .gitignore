@@ -9,6 +9,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 backend/.data/
+*.egg-info/
 # Node
 node_modules/
 .next/

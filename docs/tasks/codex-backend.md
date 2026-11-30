@@ -46,5 +46,50 @@ Làm theo thứ tự, mỗi mục một commit, test xanh trước khi sang mụ
 ## 8. Eval — `eval/intent/cases.jsonl` (≥30 ca) + `eval/run_intent_eval.py`
 Câu mới, delta, đổi ngân sách/ngày, phủ định chất liệu, mua cho người khác, lưu hồ sơ, câu thiếu danh mục. Chấm theo `eval/intent/README.md`.
 
+## 9. (Tùy chọn, điểm nhấn thi đấu — xem `docs/product.md` mục "Điểm nhấn để thắng cuộc thi") `momo_voucher_vnd`
+Chỉ làm sau khi mục 1–8 xanh. Hợp đồng đã cập nhật ở `docs/api-contract.md`.
+- Thêm field `momo_voucher_vnd: int = 0` vào `Offer` trong `saleai/schemas/shop.py` (và vào catalog mock cho sản phẩm `gio-oxford` ở `data/catalog/products.json`, giá trị `20000`, khớp số frontend đang demo bằng mock trong `frontend/mocks/search_white.json`/`search_lightblue.json`/`recheck_*.json`).
+- Sửa `saleai/core/total.py`: `total_vnd = price_vnd + shipping_fee_vnd − verified_discount_vnd − momo_voucher_vnd` (không âm; giữ nguyên hành vi `None` khi `shipping_fee_vnd` null).
+- Cập nhật message của check `budget` khi `momo_voucher_vnd > 0` để liệt kê rõ khoản trừ (ví dụ: `"399.000đ + ship 30.000đ − voucher MoMo 20.000đ = 409.000đ, trong ngân sách 500.000đ"`).
+- Test: thêm ca `momo_voucher_vnd > 0` vào `backend/tests/core/` (trừ đúng vào total, không âm khi voucher lớn hơn giá), và 1 ca API ở `TestClient` khớp đúng số mock frontend đang dùng cho `gio-oxford` (409.000đ ở cả hai màu, 429.000đ khi drift giá 419.000đ).
+- Không bắt buộc cho "Xong khi" — bỏ qua an toàn nếu hết thời gian, không chặn nộp bài.
+
+## 10. (Tùy chọn, rủi ro thấp) Constrained decoding cho LLM
+Thiết kế đầy đủ ở `docs/ARCHITECTURE.md` mục 9.1.
+- `saleai/ai/llm_client.py`: `chat_json` gửi kèm `extra_body={"guided_json": <schema>}` cho vLLM (OpenAI-compatible, backend `outlines`/`xgrammar`). Bắt lỗi nếu server không hỗ trợ → rơi về đường cũ (gửi thường + retry 1 lần), log 1 dòng cảnh báo, không raise.
+- Chỉ ảnh hưởng `AI_MODE=live`. Test: mock HTTP request, assert payload có `guided_json` khi flag bật; assert vẫn hoạt động (rơi về đường cũ) khi server trả lỗi "unknown parameter".
+
+## 11. (Tùy chọn, rủi ro thấp) Bộ test đối nghịch cho judge
+Thiết kế đầy đủ ở `docs/ARCHITECTURE.md` mục 9.2.
+- `eval/judge/cases.jsonl`: ≥15 case, mỗi case có `numbers` (đã kiểm chứng) + `bad_summary` (câu bịa — sai size/tiền/ngày) + `good_summary` (câu đúng).
+- `eval/judge/run_judge_eval.py`: chạy `judge.check` trên cả `bad_summary` và `good_summary` của mỗi case, in tỷ lệ chặn đúng (case xấu bị chặn) và tỷ lệ qua nhầm (case tốt bị chặn oan). Không cần LLM/GPU thật.
+
+## 12. (Tùy chọn, rủi ro trung bình — cần `correctness-reviewer` duyệt) So khớp ngữ nghĩa trong `core/match.py`
+Thiết kế đầy đủ ở `docs/ARCHITECTURE.md` mục 9.3. Chỉ làm sau mục 1–8 xanh.
+- Thêm so khớp embedding (CPU, lazy-load, ví dụ `sentence-transformers/all-MiniLM-L6-v2`) cho `keywords` khi không khớp chuỗi chính xác với `material`/`title`. Ngưỡng cosine cố định (ví dụ 0.6). Chỉ cộng vào `reasons`, **tuyệt đối không đổi** `all_pass` hay bất kỳ check cứng nào (budget/size/stock/delivery/color/category giữ nguyên hành vi).
+- Bắt buộc có đường lùi: model không tải được → bỏ qua lặng lẽ, không raise, hành vi giống như trước khi có mục này.
+- Test: case có embedding → `reasons` có câu khớp phong cách; giả lập model lỗi (monkeypatch) → không exception, hành vi giống bản chưa thêm.
+
+## 13. (Tùy chọn, rủi ro cao — chỉ làm nếu dư thời gian) PaddleOCR-VL đọc ảnh bảng size
+Thiết kế đầy đủ ở `docs/ARCHITECTURE.md` mục 10.4. Dừng ngay nếu lấn giờ Giai đoạn 3 trong `docs/ROADMAP.md`.
+- `POST /shop/ocr/size-chart` (multipart ảnh) → PaddleOCR-VL lấy text → parser đơn giản theo layout bảng phổ biến → trả `SizeChart`. Không ghi ảnh ra đĩa.
+- Chỉ cần đúng với layout rõ cột, không cần tổng quát hoá.
+
+## 14. (Ưu tiên cao, rủi ro thấp) Tốc độ xử lý — Tầng 0
+Thiết kế đầy đủ ở `docs/ARCHITECTURE.md` mục 9.1. Làm **trước** mục 10–13, có thể làm song song với mục 1–8 vì không đổi API/kiến trúc.
+- `ai/stt.py`: `compute_type="int8"` (CPU) hoặc `"float16"` (GPU), `beam_size=1`, `condition_on_previous_text=False`, giữ `vad_filter=True`.
+- `ai/llm_client.py` (`AI_MODE=live`): `temperature=0`, giới hạn `max_tokens` đúng kích thước schema intent.
+- Thêm đo `stt_ms`/`intent_ms` ở log debug — **chỉ log số, tuyệt đối không log nội dung transcript**.
+- Không đổi `docs/api-contract.md`. Test: thời gian chạy test hiện có không tăng (tham số chỉ ảnh hưởng `AI_MODE=live`, không ảnh hưởng mock).
+
+## 15. (Tùy chọn, rủi ro cao nhất) Tốc độ xử lý — Tầng 1: `WS /shop/transcribe/stream`
+Thiết kế đầy đủ ở `docs/ARCHITECTURE.md` mục 9.2–9.3. Chỉ làm sau mục 1–8 và mục 14 đã xanh, và sau khi Giai đoạn 2 trong `docs/ROADMAP.md` READY.
+- Endpoint mới theo `docs/api-contract.md` mục `WS /shop/transcribe/stream` — **thêm**, giữ nguyên `POST /shop/transcribe`.
+- Nhận chunk audio nhị phân liên tục; chạy VAD để cắt thành đoạn ngắn, chạy `faster-whisper` một lần cho mỗi đoạn mới (không decode lại từ đầu buffer), gửi `partial`; im lặng dài hơn → gửi `final` rồi đóng kết nối.
+- `AI_MODE=mock`: đóng kết nối với `error` thông báo không nhận giọng nói (giống hành vi `POST /shop/transcribe`), trừ `DEMO_MODE=1` → trả `final` bằng transcript mẫu.
+- Không ghi audio ra đĩa, không log transcript, giữ đúng giới hạn 60 giây/10MB theo phiên.
+- Test bằng `TestClient.websocket_connect`: gửi chunk giả → nhận đúng thứ tự `partial*` rồi `final`; vượt giới hạn thời gian/kích thước → `error` rồi đóng; `AI_MODE=mock` không `DEMO_MODE` → `error` ngay.
+- Dừng ngay, báo lại trong `docs/tasks/codex-questions.md`, nếu thấy không kịp Giai đoạn 3 — `POST /shop/transcribe` đã đủ để nộp bài.
+
 ## Xong khi
 `python -m pytest -q && ruff check .` sạch; `uvicorn saleai.main:app` + frontend `NEXT_PUBLIC_USE_MOCKS=0` chạy được ca demo 4 bước ở mock. Câu hỏi → `docs/tasks/codex-questions.md`.

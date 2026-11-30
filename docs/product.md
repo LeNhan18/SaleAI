@@ -23,6 +23,30 @@ AI mua sắm hiện nay nói chuyện hay nhưng đoán ba thứ quyết định
 
 P1/roadmap: tìm theo ảnh tham chiếu, dán link "có đáng mua không", đọc ảnh bảng size bằng PaddleOCR-VL, trọn bộ trong một ngân sách, nối API đối tác (affiliate/shop), mini app MoMo.
 
+## Điểm nhấn để thắng cuộc thi (ngoài P0, làm nếu còn thời gian — xem `docs/ROADMAP.md` Giai đoạn 2.5)
+Ba tính năng rẻ để làm, không phá kiến trúc, đánh trúng "kiểm chứng trước khi gợi ý" và hệ sinh thái MoMo:
+
+1. **"Soi sai của AI thường"** — trong kết quả, thêm khối tĩnh đối chiếu: câu một chatbot mua sắm thường sẽ trả lời (đoán size, quên ship) đặt cạnh câu SaleAI đã kiểm chứng cho đúng ca demo. Chỉ là UI + 1–2 câu minh họa viết sẵn, ghi rõ "ví dụ minh họa" — không bịa số thật, không đổi backend.
+2. **Ưu đãi MoMo vào tổng tiền đến tay** — field mới `momo_voucher_vnd` (mock, optional) trên `Offer`/`RankedOffer`, trừ trực tiếp vào `total_vnd`; hiện dòng "– Voucher MoMo 20.000đ" trong thẻ kết quả. Nối thẳng use-case vào ví MoMo thay vì chỉ là app mua sắm chung.
+3. **"Đã tránh N đơn sai"** — đếm số mẫu trong `rejected` (đã có sẵn trong response `/shop/search`), hiển thị như chỉ số niềm tin trên đầu màn kết quả (ví dụ "Đã tránh 2 đơn sai size/vượt ngân sách"), không cần đổi backend.
+
+Không đưa vào "Xong khi" của P0 — là điểm cộng kể chuyện cho video/slide, không chặn nộp bài nếu thiếu thời gian.
+
+## Điểm nhấn sáng tạo kỹ thuật (ngoài P0, xem thiết kế chi tiết ở `docs/ARCHITECTURE.md` mục 9)
+Bốn hướng chứng minh chiều sâu kỹ thuật (khác với điểm nhấn kể chuyện ở trên), xếp theo độ rủi ro tăng dần. Tất cả đều có đường lùi an toàn — không hoạt động thì tự rơi về hành vi hiện tại, không làm hỏng ca demo:
+
+1. **Constrained decoding cho LLM** — bắt vLLM sinh JSON đúng schema 100% (qua `guided_json`), bỏ cơ chế "đoán rồi validate rồi retry".
+2. **Bộ test đối nghịch cho judge** — đo bằng số liệu thật tỷ lệ `judge.check` chặn được câu tóm tắt bị cho bịa số (size/tiền sai), biến tuyên bố "không bịa số" thành một con số đo được.
+3. **So khớp ngữ nghĩa nhẹ (embedding local)** cho từ khóa/chất liệu trong `core/match.py` khi chuỗi không khớp tuyệt đối (ví dụ "công sở" ~ "business casual") — chỉ ảnh hưởng điểm xếp hạng/lý do gợi ý, không chạm lọc cứng (budget/size/stock/delivery vẫn chính xác tuyệt đối).
+4. **PaddleOCR-VL đọc ảnh bảng size** → tự sinh `SizeChart` có cấu trúc (OCR + parse bảng), rủi ro thời gian cao nhất, chỉ làm nếu các giai đoạn trước xong sớm.
+
+Việc của Codex trên `feat/backend-codex` — xem `docs/tasks/codex-backend.md` mục 10–13.
+
+## Tốc độ xử lý giọng nói thời gian thực (ưu tiên cao — xem `docs/ARCHITECTURE.md` mục 9)
+Từ lúc dừng nói tới lúc có transcript + intent phải nhanh nhất có thể, không đổi nguyên tắc "LLM chỉ hiểu ý định, core tính sự thật":
+- **Tầng 0** (luôn làm, không rủi ro): chỉnh tham số faster-whisper (`int8`/`float16`, `beam_size=1`) và vLLM (`temperature=0`, giới hạn `max_tokens`) để xử lý nhanh hơn mà không đổi API.
+- **Tầng 1** (tùy chọn, rủi ro thời gian cao nhất toàn roadmap): ghi/nhận audio theo đoạn gần thời gian thực qua `WS /shop/transcribe/stream` + tự chạy ngầm `/shop/intent` ngay khi hết câu (speculative), hiển thị kết quả ngay khi người dùng xác nhận — độ trễ cảm nhận gần như 0. Đường cũ (`POST /shop/transcribe`) luôn giữ nguyên làm phương án an toàn.
+
 ## Dữ liệu
 Không sàn nào công khai API cho bên thứ ba lấy tồn kho theo biến thể, bảng size, ngày giao. Bản demo dùng **catalog hư cấu** (`data/catalog/`) qua lớp adapter; code kiểm chứng chạy thật trên dữ liệu đó. Lộ trình: adapter cho nguồn đối tác chính thức, không đổi lõi.
 
