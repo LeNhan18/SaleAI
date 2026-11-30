@@ -30,6 +30,7 @@ class Settings:
     catalog_dir: Path = Path(os.getenv("CATALOG_DIR", str(REPO_ROOT / "data" / "catalog")))
     db_path: Path = Path(os.getenv("DB_PATH", str(REPO_ROOT / "backend" / ".data" / "saleai.sqlite3")))
     demo_mode: bool = os.getenv("DEMO_MODE", "0") == "1"
+    semantic_matching: bool = os.getenv("SEMANTIC_MATCHING", "0") == "1"
     today: date | None = field(default_factory=_today_override)
 
 

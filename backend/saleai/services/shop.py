@@ -23,7 +23,7 @@ from saleai.schemas.shop import (
     SearchResponse,
     ShoppingIntent,
 )
-from saleai.services import profiles, summary
+from saleai.services import profiles, semantic, summary
 
 
 class ShopService:
@@ -87,6 +87,7 @@ class ShopService:
         profile, used = self.profile(request)
         intent = self.normalize(request.intent, profile)
         results, rejected, relax = rank.run(self.adapter.list_offers(today()), intent, profile)
+        results = semantic.enrich(results, intent, self.config)
         for result in results + rejected:
             result.summary = summary.generate(result, self.config)
             self._remember(request, intent, result)
@@ -107,6 +108,7 @@ class ShopService:
         result = rank.evaluate(offer, intent, profile, request.size)
         changes = recheck.compare(previous, result, request.size)
         result = recheck.describe_changes(result, changes)
+        result = (await asyncio.to_thread(semantic.enrich, [result], intent, self.config))[0]
         result.summary = await asyncio.to_thread(summary.generate, result, self.config)
         self._remember(request, intent, result)
         return RecheckResponse(status=recheck.status(result, changes), changes=changes, result=result,

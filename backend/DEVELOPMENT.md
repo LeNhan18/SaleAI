@@ -56,3 +56,17 @@ payload cũ, log một dòng cố định, không log phản hồi hay nội dun
 Validate Pydantic và retry của intent vẫn giữ nguyên.
 
 Tham chiếu: https://docs.vllm.ai/en/stable/features/structured_outputs/
+
+## So khớp phong cách (mục 12)
+
+Tùy chọn `.[semantic]` thêm sentence-transformers để encode CPU. Mặc định tắt;
+chỉ live với `SEMANTIC_MATCHING=1` mới dùng. Cần model
+`sentence-transformers/all-MiniLM-L6-v2` đã có trong cache local. Không tự tải khi
+đang xử lý request. Nếu thiếu thư viện/model hoặc encode lỗi thì bỏ qua im lặng;
+lỗi được ghi nhớ đến khi khởi động lại để không nạp lặp gây chậm demo.
+
+Model lazy-load ở `ai/`, orchestration ở `services/`; core/match chỉ tính cosine
+thuần từ vector được truyền vào, ngưỡng cố định 0,6. Chỉ thêm lý do phong cách
+khi chưa khớp chuỗi title/material; không đổi score, thứ tự, checks hoặc all_pass.
+Test dùng encoder giả, không tải model thật; chất lượng tiếng Việt chưa đo.
+API tham chiếu: https://sbert.net/docs/package_reference/sentence_transformer/model.html
