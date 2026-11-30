@@ -68,3 +68,11 @@ def test_selected_size_must_fit_measurements():
     assert next(c for c in unknown.checks if c.name == "size").status == "unverified"
     larger = rank.evaluate(offer, intent, profile, "XL")
     assert larger.all_pass and larger.recommended_size == "XL"
+
+
+def test_incomplete_deadline_is_unverified():
+    offer = MockMarketplaceAdapter().get_offer("gio-oxford-xanhnhat", date(2026, 12, 4))
+    intent = ShoppingIntent(deadline={"kind": "weekday"})
+    result = rank.evaluate(offer, intent, None)
+    check = next(c for c in result.checks if c.name == "delivery")
+    assert check.status == "unverified" and check.reason == "eta_unknown"

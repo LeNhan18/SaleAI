@@ -6,7 +6,7 @@ from datetime import timedelta
 from math import ceil
 
 from saleai.core import delivery, match, size, stock, total
-from saleai.schemas.shop import Offer, Profile, RankedOffer, RelaxSuggestion, ShoppingIntent
+from saleai.schemas.shop import CheckResult, Offer, Profile, RankedOffer, RelaxSuggestion, ShoppingIntent
 
 # Hiệu chỉnh chất liệu hư cấu cho fixture, không phụ thuộc ID hoặc tên shop.
 MATERIAL_FIT = {
@@ -41,9 +41,13 @@ def evaluate(offer: Offer, intent: ShoppingIntent, profile: Profile | None,
         recommended, need, row, size_check = size.verify_selected(
             offer.size_chart, profile.measurements if profile else None, fit, selected_size,
         )
+    delivery_check = delivery.check(offer, intent.deliver_by)
+    if intent.deadline is not None and intent.deliver_by is None:
+        delivery_check = CheckResult(name="delivery", status="unverified", reason="eta_unknown",
+                                     message="Chưa xác định được hạn nhận hàng.")
     checks = [total.check_budget(offer, intent.budget_max_vnd), size_check,
               stock.check(offer, selected_size if selected_size is not None else recommended),
-              delivery.check(offer, intent.deliver_by), match.check_color(offer, intent.color)]
+              delivery_check, match.check_color(offer, intent.color)]
     category_check = match.check_category(offer, intent.category)
     if category_check.status == "fail":
         checks.append(category_check)
@@ -56,7 +60,7 @@ def evaluate(offer: Offer, intent: ShoppingIntent, profile: Profile | None,
     value = total.compute(offer)
     summary = f"Tổng {total.format_vnd(value)} cả ship. " if value is not None else "Chưa xác minh tổng tiền. "
     summary += f"Size {recommended} theo bảng shop. " if recommended else "Chưa xác nhận độ vừa. "
-    summary += delivery.check(offer, intent.deliver_by).message
+    summary += delivery_check.message
     return RankedOffer(offer=offer, total_vnd=value, recommended_size=recommended, checks=checks,
                        all_pass=all_pass, score=score(offer, intent, need, row), reasons=reasons, summary=summary)
 
