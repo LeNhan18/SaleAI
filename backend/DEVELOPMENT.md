@@ -1,5 +1,26 @@
 # Chạy backend demo
 
+## Mở danh mục thật
+
+Trong PowerShell ở thư mục `backend` của nhánh backend:
+
+```powershell
+$env:SALEAI_CATALOG = 'live'
+$env:AI_MODE = 'mock'
+.\.venv\Scripts\python.exe -m uvicorn saleai.main:app --port 8000
+```
+
+Chạy frontend ở nhánh frontend với `NEXT_PUBLIC_USE_MOCKS=0`. Thử “Tìm áo sơ mi
+trắng dưới 500.000đ”, “Tìm áo thun dưới 350k” và “Tìm túi xách màu đen”.
+Luồng AI mock ở cấu hình này hiểu câu tìm đơn giản bằng tiếng Việt. AI live
+cần model đã cấu hình nếu muốn hiểu câu tự do.
+
+SaleAI đọc WooCommerce Store API công khai từ POLIDO, MYO, ELLY. Mỗi lượt tìm
+đọc một trang sản phẩm mỗi shop phù hợp và tối đa 32 SKU trong trang. Kết quả
+gợi ý cần có ảnh và link mua từ shop. Recheck đọc lại SKU. Nguồn lỗi có cảnh báo.
+Giá niêm yết vẫn hiển thị khi chưa có phí ship. Người dùng xem phí ship, ngày
+giao, ưu đãi áp dụng và xác nhận đơn trên trang shop.
+
 Worktree backend: `E:\SaleAI-backend-codex`, nhánh `feat/backend-codex`.
 Workspace `E:\SaleAI` dành cho frontend đang làm đồng thời; không đổi nhánh ở đó.
 

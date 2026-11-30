@@ -23,6 +23,9 @@ def check_budget(offer: Offer, budget_max_vnd: int | None) -> CheckResult:
         return CheckResult(name="budget", status="unverified", reason="no_budget",
                            message="Chưa có trần ngân sách.", numbers=numbers)
     if total is None:
+        if offer.source == "woocommerce" and offer.price_vnd > budget_max_vnd:
+            return CheckResult(name="budget", status="fail", reason="over_budget", numbers=numbers,
+                               message="Riêng giá sản phẩm đã vượt ngân sách, chưa tính phí giao hàng.")
         return CheckResult(name="budget", status="unverified", reason="ok",
                            message="Chưa xác minh phí giao hàng và tổng tiền.", numbers=numbers)
     passed = total <= budget_max_vnd

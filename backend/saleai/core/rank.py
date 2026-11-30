@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import deque
 from datetime import timedelta
 
 from saleai.core import delivery, match, size, stock, total
@@ -41,18 +42,25 @@ def evaluate(offer: Offer, intent: ShoppingIntent, profile: Profile | None,
         recommended, need, row, size_check = size.verify_selected(
             offer.size_chart, profile.measurements if profile else None, fit, selected_size,
         )
+        if offer.variant_size is not None and offer.variant_size != selected_size:
+            size_check = CheckResult(name="size", status="fail", reason="size_not_found",
+                                     message="Size của biến thể không còn khớp size bạn đã chọn.")
     delivery_check = delivery.check(offer, intent.deliver_by)
     if intent.deadline is not None and intent.deliver_by is None:
         delivery_check = CheckResult(name="delivery", status="unverified", reason="eta_unknown",
                                      message="Chưa xác định được hạn nhận hàng.")
     checks = [total.check_budget(offer, intent.budget_max_vnd), size_check,
-              stock.check(offer, selected_size if selected_size is not None else recommended),
+              stock.check(offer, selected_size or recommended or offer.variant_size),
               delivery_check, match.check_color(offer, intent.color)]
     category_check = match.check_category(offer, intent.category)
     if category_check.status == "fail":
         checks.append(category_check)
     all_pass = all(check.status == "pass" for check in checks)
-    reason_labels = {"over_budget": "Vượt ngân sách sau khi cộng ship", "out_of_stock": "Hết đúng size bạn cần"}
+    reason_labels = {}
+    if offer.shipping_fee_vnd is not None:
+        reason_labels["over_budget"] = "Vượt ngân sách sau khi cộng ship"
+    if offer.source == "mock_catalog":
+        reason_labels["out_of_stock"] = "Hết đúng size bạn cần"
     reasons = ["Đủ mọi điều kiện"] if all_pass else [
         reason_labels.get(c.reason, c.message.rstrip(".")) for c in checks if c.status != "pass"
     ]
@@ -76,10 +84,11 @@ def _partition(offers: list[Offer], intent: ShoppingIntent, profile: Profile | N
                ) -> tuple[list[RankedOffer], list[RankedOffer]]:
     candidates = [evaluate(o, intent, profile) for o in offers
                   if (intent.category is None or o.category == intent.category)
-                  and (intent.color is None or o.color == intent.color)]
+                  and (intent.color is None or o.color is None or o.color == intent.color)]
     results = [r for r in candidates if not any(c.status == "fail" for c in r.checks)]
     rejected = [r for r in candidates if any(c.status == "fail" for c in r.checks)]
-    results.sort(key=lambda r: (not r.all_pass, -r.score, r.offer.offer_id))
+    results.sort(key=lambda r: (not r.all_pass, r.offer.color is None and intent.color is not None,
+                                -r.score, r.offer.offer_id))
     if results:
         top_total = results[0].total_vnd
         known_totals = [r.total_vnd for r in results if r.total_vnd is not None]
@@ -97,8 +106,14 @@ def _partition(offers: list[Offer], intent: ShoppingIntent, profile: Profile | N
 def run(offers: list[Offer], intent: ShoppingIntent, profile: Profile | None
         ) -> tuple[list[RankedOffer], list[RankedOffer], list[RelaxSuggestion]]:
     results, rejected = _partition(offers, intent, profile)
+    live = any(offer.source == "woocommerce" for offer in offers)
+
+    def result_ids(rows: list[RankedOffer]) -> set[str]:
+        return {r.offer.product_id if live else r.offer.offer_id for r in rows}
+
+    previous = result_ids(results)
     relax = []
-    if len(results) < 3:
+    if len(previous) < 3:
         options = []
         if intent.budget_max_vnd is not None:
             budget = ((intent.budget_max_vnd * 11 + 499999) // 500000) * 50000
@@ -106,10 +121,27 @@ def run(offers: list[Offer], intent: ShoppingIntent, profile: Profile | None
         if intent.deliver_by:
             date = intent.deliver_by + timedelta(days=2)
             options.append(("deliver_by", date, f"Nhận đến {date.isoformat()}"))
-        previous = {r.offer.offer_id for r in results}
         for field, value, label in options:
             updated = intent.model_copy(update={field: value})
-            extra = len({r.offer.offer_id for r in _partition(offers, updated, profile)[0]} - previous)
+            extra = len(result_ids(_partition(offers, updated, profile)[0]) - previous)
             if extra:
                 relax.append(RelaxSuggestion(field=field, new_value=value, label=label, extra_results=extra))
+    if live:
+        # Lần lượt lấy mẫu tốt nhất của từng shop trong cùng nhóm kiểm chứng.
+        groups: dict[tuple[bool, bool], dict[str, deque[RankedOffer]]] = {}
+        seen = set()
+        for item in results:
+            if item.offer.product_id in seen:
+                continue
+            seen.add(item.offer.product_id)
+            priority = not item.all_pass, item.offer.color is None and intent.color is not None
+            queues = groups.setdefault(priority, {})
+            queues.setdefault(item.offer.shop_id, deque()).append(item)
+        visible: list[RankedOffer] = []
+        for queues in groups.values():
+            while len(visible) < 5 and any(queues.values()):
+                for queue in queues.values():
+                    if queue and len(visible) < 5:
+                        visible.append(queue.popleft())
+        return visible, rejected[:5], relax
     return results[:5], rejected[:5], relax

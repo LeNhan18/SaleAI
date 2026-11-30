@@ -34,6 +34,9 @@ def semantic_reasons(keywords: list[str], text: str, vectors: Mapping[str, Seque
 
 
 def check_color(offer: Offer, color: Color | None) -> CheckResult:
+    if color is not None and offer.color is None:
+        return CheckResult(name="color", status="unverified", reason="color_unknown",
+                           message="Chưa xác minh màu của biến thể.")
     passed = color is None or offer.color == color
     return CheckResult(name="color", status="pass" if passed else "fail",
                        reason="ok" if passed else "color_mismatch", message=f"Màu {offer.color_label}.")

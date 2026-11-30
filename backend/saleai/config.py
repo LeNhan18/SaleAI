@@ -28,6 +28,7 @@ class Settings:
     whisper_model: str = os.getenv("WHISPER_MODEL", "large-v3-turbo")
     whisper_device: str = os.getenv("WHISPER_DEVICE", "cuda")
     catalog_dir: Path = Path(os.getenv("CATALOG_DIR", str(REPO_ROOT / "data" / "catalog")))
+    catalog_mode: str = field(default_factory=lambda: os.getenv("SALEAI_CATALOG", "mock"))
     db_path: Path = Path(os.getenv("DB_PATH", str(REPO_ROOT / "backend" / ".data" / "saleai.sqlite3")))
     demo_mode: bool = os.getenv("DEMO_MODE", "0") == "1"
     semantic_matching: bool = os.getenv("SEMANTIC_MATCHING", "0") == "1"

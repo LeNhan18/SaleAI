@@ -10,11 +10,15 @@ def compare(before: RankedOffer | None, after: RankedOffer, size: str | None) ->
         old, new = getattr(before.offer, field), getattr(after.offer, field)
         if old != new:
             changes.append(FieldChange(field=field, before=old, after=new))
-    selected = size or after.recommended_size
+    selected = size or after.recommended_size or after.offer.variant_size
     old = (before.offer.stock_by_size or {}).get(selected)
     new = (after.offer.stock_by_size or {}).get(selected)
     if old != new:
         changes.append(FieldChange(field=f"stock_by_size.{selected}", before=old, after=new))
+    elif before.offer.in_stock != after.offer.in_stock:
+        labels = {True: "Còn hàng", False: "Hết hàng", None: None}
+        changes.append(FieldChange(field="in_stock", before=labels[before.offer.in_stock],
+                                   after=labels[after.offer.in_stock]))
     return changes
 
 

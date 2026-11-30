@@ -8,7 +8,7 @@ router = APIRouter(prefix="/shop/demo")
 
 @router.post("/drift")
 def drift(body: DriftRequest, request: Request) -> dict[str, bool]:
-    if not request.app.state.settings.demo_mode:
+    if not request.app.state.settings.demo_mode or request.app.state.settings.catalog_mode == "live":
         raise HTTPException(404, "Không tìm thấy chức năng.")
     adapter = request.app.state.shop.adapter
     if body.reset:

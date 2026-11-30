@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from sqlalchemy import Engine
 
 from saleai.adapters.mock_catalog import VN, MockMarketplaceAdapter
+from saleai.adapters.woocommerce import WooCommerceCatalog
 from saleai.config import Settings, settings, today
 from saleai.core import rank, recheck
 from saleai.core.intent import finalize
@@ -31,10 +32,12 @@ class ShopService:
     snapshot_ttl = 300.0
     snapshot_limit = 512
 
-    def __init__(self, adapter: MockMarketplaceAdapter, engine: Engine, config: Settings = settings) -> None:
+    def __init__(self, adapter: MockMarketplaceAdapter, engine: Engine, config: Settings = settings,
+                 catalog: WooCommerceCatalog | None = None) -> None:
         self.adapter = adapter
         self.engine = engine
         self.config = config
+        self.catalog = catalog
         self._snapshots: OrderedDict[tuple[str, str, str], tuple[float, RankedOffer]] = OrderedDict()
         self._lock = RLock()
 
@@ -86,20 +89,28 @@ class ShopService:
     def search(self, request: SearchRequest) -> SearchResponse:
         profile, used = self.profile(request)
         intent = self.normalize(request.intent, profile)
-        results, rejected, relax = rank.run(self.adapter.list_offers(today()), intent, profile)
+        if self.catalog:
+            offers, unavailable = self.catalog.search(intent)
+            if not offers and unavailable:
+                raise HTTPException(503, "Tạm thời chưa lấy được sản phẩm từ shop. Bạn thử lại nhé.")
+        else:
+            offers, unavailable = self.adapter.list_offers(today()), []
+        results, rejected, relax = rank.run(offers, intent, profile)
         results = semantic.enrich(results, intent, self.config)
         for result in results + rejected:
             result.summary = summary.generate(result, self.config)
             self._remember(request, intent, result)
         return SearchResponse(intent=intent, results=results, rejected=rejected, relax_suggestions=relax,
-                              profile_used=used, checked_at=datetime.now(VN))
+                              profile_used=used, checked_at=datetime.now(VN), unavailable_shops=unavailable)
 
     async def recheck(self, offer_id: str, request: RecheckRequest) -> RecheckResponse:
         profile, _ = self.profile(request)
         intent = self.normalize(request.intent, profile)
         previous = self._previous(request, intent, offer_id)
         try:
-            offer = await asyncio.wait_for(asyncio.to_thread(self.adapter.get_offer, offer_id, today()), self.timeout)
+            fetch = (asyncio.to_thread(self.catalog.get_offer, offer_id) if self.catalog
+                     else asyncio.to_thread(self.adapter.get_offer, offer_id, today()))
+            offer = await asyncio.wait_for(fetch, self.timeout)
         except Exception:
             return RecheckResponse(status="unavailable", result=recheck.stale(previous) if previous else None,
                                    open_url="", checked_at=datetime.now(VN))

@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from saleai.adapters.mock_catalog import MockMarketplaceAdapter
+from saleai.adapters.woocommerce import WooCommerceCatalog
 from saleai.config import Settings, settings
 from saleai.routers import demo, ocr, profile, shop, voice
 from saleai.services import profiles
@@ -21,7 +22,8 @@ def create_app(config: Settings = settings) -> FastAPI:
     async def lifespan(app: FastAPI):
         engine = profiles.initialize(config.db_path)
         app.state.engine = engine
-        app.state.shop = ShopService(MockMarketplaceAdapter(config.catalog_dir), engine, config)
+        catalog = WooCommerceCatalog() if config.catalog_mode == "live" else None
+        app.state.shop = ShopService(MockMarketplaceAdapter(config.catalog_dir), engine, config, catalog)
         try:
             yield
         finally:

@@ -19,7 +19,11 @@ def setup_search(client, name="search_lightblue"):
 
 def comparable(value):
     if isinstance(value, dict):
-        return {k: comparable(v) for k, v in value.items() if k not in {"message", "summary", "checked_at"}}
+        return {
+            k: comparable(v) for k, v in value.items()
+            if k not in {"message", "summary", "checked_at"}
+            and not (k in {"variant_size", "in_stock", "unavailable_shops"} and v in (None, []))
+        }
     if isinstance(value, list):
         return [comparable(v) for v in value]
     return value
