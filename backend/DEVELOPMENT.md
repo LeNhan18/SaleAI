@@ -1,5 +1,29 @@
 # Chạy backend demo
 
+## Chuẩn bị mua trên Shopee và TikTok Shop
+
+Chạy backend ở `AI_MODE=mock`, mở [Swagger UI](http://127.0.0.1:8000/docs)
+và dùng `POST /shop/marketplaces/prepare`. Endpoint hoạt động cùng catalog demo
+và catalog WooCommerce.
+
+1. Gửi `{"category":"ao_so_mi","color":"xanh_nhat","budget_max_vnd":500000}`.
+   Mở link Shopee theo từ khóa tương ứng hoặc dùng `search_term` để tìm trong
+   tab Cửa hàng của TikTok.
+2. Dùng Chia sẻ → Sao chép liên kết từ trang sản phẩm. Gửi lại request, bổ sung
+   tối đa năm mục trong `candidates` gồm `url`, `price_vnd` và
+   `shipping_fee_vnd`. Nhập tiền theo biến thể đã chọn. Bỏ trống số chưa biết
+   bằng `null`, dùng `0` nếu sàn đã báo miễn phí giao hàng.
+3. `recommended_index` là vị trí từ 0 trong `candidates` của phương án có
+   tổng đã nhập thấp nhất trong ngân sách. Khi chưa có ngân sách, dùng tổng đã
+   nhập thấp nhất. `null` nghĩa là chưa có phương án đủ dữ kiện và đạt trần.
+   Mở `open_url` để kiểm tra lại biến thể, phí giao, ưu đãi và xác nhận đơn
+   trên sàn.
+
+`link_kind=shared_link` là link chia sẻ do sàn cung cấp. SaleAI giữ nguyên mã
+chia sẻ và xử lý link cục bộ. Giá, phí ship và kết quả ngân sách chỉ phản ánh
+số người dùng nhập. Tồn kho, size, hạn giao, ảnh và giá hiện tại cần kiểm tra
+trên sàn. Luồng này hoạt động qua Swagger trong lúc chờ nối giao diện mua sắm.
+
 ## Mở danh mục thật
 
 Trong PowerShell ở thư mục `backend` của nhánh backend:
