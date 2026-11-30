@@ -102,9 +102,9 @@ Hồ sơ: ngực 92, eo 78, vai 44, cao 172, nặng 65, form regular, TP.HCM, ng
    - **Mẫu A** — Sơ mi trắng Basic, Áo Đẹp Sài Gòn (HƯ CẤU): 459.000 + ship 55.000 = **514.000đ** → `budget` fail.
    - **Mẫu B** — Sơ mi trắng Slim, Xưởng Áo Mộc (HƯ CẤU): 449.000 + 30.000 = 479.000đ; bảng size áo L ngực 98, XL 104; cần ≥100 → XL; XL trắng hết → `stock` fail.
 3. Nói: *"Đổi sang xanh nhạt, giữ mọi thứ khác."* → chỉ `color` đổi. Còn **2** mẫu:
-   - Sơ mi Oxford xanh nhạt, Nhà May Gió (HƯ CẤU): 399.000 + 30.000 = **429.000đ**, size L (ngực áo 102), giao 05–06/12 → đạt hết.
+   - Sơ mi Oxford xanh nhạt, Nhà May Gió (HƯ CẤU): 399.000 + 30.000 − voucher MoMo 20.000 = **409.000đ**, size L (ngực áo 102), giao 05–06/12 → đạt hết.
    - Sơ mi Linen xanh nhạt, Tiệm Vải Lam (HƯ CẤU): 369.000 + 28.000 = 397.000đ, giao 06–08/12 → `Có thể giao trễ`.
-4. Chọn mẫu Oxford → re-check: giá vẫn 399.000, size L còn 3 → `Mở trên sàn`.
+4. Chọn mẫu Oxford → re-check: giá vẫn 399.000 (tổng 409.000đ), size L còn 3 → `Mở trên sàn`. Màn đổi giá (`DEMO_MODE`): 419.000 → tổng 429.000đ, vẫn trong ngân sách.
 
 ## Chỉ số
 1. Thời gian tới món đầu tiên đạt 100% điều kiện.

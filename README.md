@@ -12,7 +12,7 @@ Trợ lý mua sắm bằng giọng nói cho MoMo Tech Contest 2026. **AI hiểu 
 ```
 Mic → faster-whisper → transcript (sửa được)
 Chữ → Qwen2.5-7B (vLLM, JSON schema) → ShoppingIntent | IntentDelta → backend áp delta, tính hạn giao
-Intent + hồ sơ → Adapter (catalog hư cấu) → Offer[] → core kiểm chứng: Đạt / Không đạt / Chưa xác minh
+Intent + hồ sơ → Adapter (catalog hư cấu | WooCommerce công khai của 3 shop) → Offer[] → core kiểm chứng: Đạt / Không đạt / Chưa xác minh
      → lọc cứng → xếp hạng → top ≤ 5 + mẫu bị loại + gợi ý nới điều kiện → câu tóm tắt (LLM + judge)
 Chọn món → re-check giá & tồn kho → Mở trên sàn
 ```
@@ -25,6 +25,9 @@ uv venv --python 3.12 .venv; .\.venv\Scripts\activate
 uv pip install -e ".[dev]"
 $env:SALEAI_TODAY="2026-12-04"; $env:DEMO_MODE="1"
 uvicorn saleai.main:app --reload
+
+# Tuỳ chọn: sản phẩm thật của POLIDO/MYO/ELLY thay cho catalog hư cấu (ca demo chỉ đúng số ở chế độ mock)
+$env:SALEAI_CATALOG="live"
 
 # Backend với AI thật (GPU + server vLLM)
 uv pip install -e ".[dev,voice]"
@@ -43,11 +46,12 @@ npm run dev
 ## Khai báo dữ liệu (Điều 11–12 Thể lệ)
 | Dữ liệu | Nguồn | Phạm vi sử dụng | Căn cứ được phép dùng |
 |---|---|---|---|
-| Catalog sản phẩm, shop, bảng size, tồn kho, phí ship (`data/catalog/`) | **Đội tự tạo, hoàn toàn hư cấu.** Mọi shop có hậu tố "(HƯ CẤU)", link trỏ `example.com/saleai-demo` | Chỉ để demo và chấm thi | Dữ liệu tự tạo, không sao chép hay cào từ sàn thương mại điện tử nào |
+| Catalog sản phẩm, shop, bảng size, tồn kho, phí ship (`data/catalog/`) — **nguồn mặc định** (`SALEAI_CATALOG=mock`) và nguồn của ca demo | **Đội tự tạo, hoàn toàn hư cấu.** Mọi shop có hậu tố "(HƯ CẤU)", link trỏ `example.com/saleai-demo` | Demo và chấm thi | Dữ liệu tự tạo, không sao chép hay cào từ sàn thương mại điện tử nào |
+| Sản phẩm thật của **POLIDO (polido.vn), MYO (myo.vn), ELLY (elly.vn)**: tên, giá niêm yết, ảnh, link sản phẩm, biến thể size/màu, trạng thái còn hàng — **chỉ khi bật** `SALEAI_CATALOG=live` | WooCommerce Store API **công khai** của từng shop (`/wp-json/wc/store/v1/products`), không cần đăng nhập; không cào HTML | Đọc lúc người dùng tìm và khi kiểm tra lại (mỗi lượt tối đa 1 trang/shop, ≤ 32 SKU); chỉ để so với điều kiện của người dùng và dẫn link về đúng trang shop. **Không lưu xuống đĩa, không đưa vào repo, không đưa vào prompt LLM.** Ảnh hiển thị trực tiếp từ máy chủ của shop, kèm tên shop | Dữ liệu công khai do chính shop công bố (Thể lệ Điều 12.4). Nhãn hiệu, ảnh, mô tả thuộc quyền của các shop; SaleAI không tuyên bố hợp tác hay được bảo trợ bởi các shop này. Phí ship, ngày giao, bảng size không có trong API nên luôn hiển thị "Chưa xác minh"; người dùng xác nhận và thanh toán trên trang shop |
 | Số đo cơ thể, khu vực, ngân sách (hồ sơ) | Người dùng tự nhập, có thể bỏ trống | Chỉ để chọn size/tính hạn giao cho chính người đó | Người dùng chủ động nhập; khoá bằng `anon_id` ngẫu nhiên, không đăng ký, không thu thập tên/SĐT/email; xoá được bất cứ lúc nào (`DELETE /shop/profile`) |
 | Giọng nói | Người dùng ghi âm khi bấm mic | Chuyển thành chữ rồi bỏ | Xử lý trong bộ nhớ, không ghi file, không log transcript |
 
-Không dùng dữ liệu cá nhân hay dữ liệu doanh nghiệp thật nào.
+Không dùng dữ liệu cá nhân thật nào. Dữ liệu doanh nghiệp thật duy nhất là dữ liệu sản phẩm công khai của 3 shop trên, chỉ khi bật chế độ `live`.
 
 ## Công nghệ sử dụng
 - Backend: Python 3.12, FastAPI, Pydantic v2, SQLModel/SQLite.

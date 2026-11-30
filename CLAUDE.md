@@ -25,7 +25,7 @@ Harness hoạt động theo ba cách:
 ## Kiến trúc cốt lõi (không được phá)
 - `backend/saleai/core/` — code thuần: tổng tiền, size, hạn giao, tồn kho, xếp hạng, áp delta intent, quy đổi hạn giao ra ngày. **Mọi con số và mọi trạng thái Đạt/Không đạt/Chưa xác minh đến từ đây, có unit test bắt buộc.**
 - `backend/saleai/ai/` — chỉ (1) chuyển lời nói/chữ thành `ShoppingIntent`/`IntentDelta` theo JSON schema và (2) viết câu tóm tắt từ kết quả đã kiểm chứng; câu tóm tắt qua `judge.check`, trượt thì dùng template. LLM không bao giờ tạo ra giá, size, ngày.
-- `backend/saleai/adapters/` — mọi nguồn sản phẩm trả về `Offer` chuẩn. Bản demo: `MockMarketplaceAdapter` đọc `data/catalog/` (shop **hư cấu**). Thiếu dữ kiện → trường `None` → trạng thái `unverified`, không đoán.
+- `backend/saleai/adapters/` — mọi nguồn sản phẩm trả về `Offer` chuẩn. Mặc định (`SALEAI_CATALOG=mock`): `MockMarketplaceAdapter` đọc `data/catalog/` (shop **hư cấu**, nguồn của ca demo). `SALEAI_CATALOG=live`: `WooCommerceCatalog` đọc API công khai của đúng 3 shop POLIDO, MYO, ELLY — nguồn thật duy nhất được phép (AGENTS.md luật 5). Thiếu dữ kiện → trường `None` → trạng thái `unverified`, không đoán.
 - Hồ sơ lâu dài chỉ bị ghi đè khi người dùng yêu cầu lưu; "mua cho người khác" dùng hồ sơ tạm, không ghi xuống SQLite.
 - Ngân sách là trần người dùng tự đặt; không đọc số dư ví.
 - Âm thanh/ảnh xử lý trong bộ nhớ, không ghi đĩa, không log.
@@ -95,7 +95,7 @@ Phiên chính: sonnet. Chỉ `security-reviewer` dùng opus.
 - Endpoint LLM chỉ lấy từ cấu hình backend, không nhận từ request.
 
 ## Environment Variables
-Backend (đặt trong tiến trình, không commit `.env`; xem `.env.example`): `AI_MODE` (`mock`|`live`), `LLM_BASE_URL`, `LLM_MODEL_NAME`, `LLM_API_KEY`, `WHISPER_MODEL`, `WHISPER_DEVICE`, `CATALOG_DIR`, `DB_PATH`, `DEMO_MODE`, `SALEAI_TODAY`.
+Backend (đặt trong tiến trình, không commit `.env`; xem `.env.example`): `AI_MODE` (`mock`|`live`), `SALEAI_CATALOG` (`mock`|`live`), `LLM_BASE_URL`, `LLM_MODEL_NAME`, `LLM_API_KEY`, `WHISPER_MODEL`, `WHISPER_DEVICE`, `CATALOG_DIR`, `DB_PATH`, `DEMO_MODE`, `SALEAI_TODAY`.
 Frontend (`frontend/.env.local`): `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_USE_MOCKS`.
 
 ## Escape hatches
@@ -105,6 +105,6 @@ Frontend (`frontend/.env.local`): `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_USE_MOCKS`
 Ghi lỗi thật vào `.claude/BUGS.md` (triệu chứng · nguyên nhân · sửa · test chặn tái phát).
 
 ## Gotchas
-- Dữ liệu sàn: không có API công khai cho tồn kho theo biến thể, bảng size, ngày giao. Bản demo dùng catalog hư cấu qua adapter; không cào dữ liệu sàn thật.
+- Dữ liệu sàn: không có API công khai cho tồn kho theo biến thể, bảng size, ngày giao. Ca demo dùng catalog hư cấu; nguồn thật duy nhất là WooCommerce Store API công khai của POLIDO/MYO/ELLY (`SALEAI_CATALOG=live`), không có phí ship/ngày giao/bảng size nên các check đó là `unverified`. Không cào HTML, không thêm sàn khác.
 - `SALEAI_TODAY` phải ghim khi quay video để "trước thứ Hai" khớp catalog.
 - `DEMO_MODE=1` mới bật `POST /shop/demo/drift` (giả lập đổi giá/hết hàng cho bước re-check).

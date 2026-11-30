@@ -1,4 +1,6 @@
-# Hợp đồng API SaleAI — v1.0 (30/11/2026)
+# Hợp đồng API SaleAI — v1.1 (30/11/2026)
+
+v1.1: thêm nguồn thật WooCommerce (POLIDO/MYO/ELLY, `SALEAI_CATALOG=live`), danh mục `tui_xach`, `Offer.color` nullable + `color_unknown`, `Offer.variant_size`/`in_stock`, `SearchResponse.unavailable_shops`, `momo_voucher_vnd`, luật budget/stock cho nguồn thật. Mọi trường mới backend luôn trả về (có mặc định).
 
 Nguồn chuẩn cho `backend/saleai/schemas/shop.py` và `frontend/lib/api.ts`. Agent không sửa file này; cần đổi → ghi vào `docs/tasks/<agent>-questions.md`.
 
@@ -33,7 +35,7 @@ Quy ước: tiền là `int` VND; ngày là chuỗi ISO `YYYY-MM-DD`; thời đi
 }
 ```
 - `inferred_fields`: trường AI suy ra từ ngữ cảnh mà người dùng không nói thẳng ("áo phỏng vấn" → `ao_so_mi`, màu `trang`). Frontend hiện chip có chữ "(gợi ý)". Người dùng nói rõ giá trị nào thì bỏ trường đó khỏi danh sách.
-- `category`: `"ao_so_mi" | "ao_thun" | "quan_tay" | "quan_jean" | "vay" | "khac"` hoặc `null`.
+- `category`: `"ao_so_mi" | "ao_thun" | "quan_tay" | "quan_jean" | "vay" | "tui_xach" | "khac"` hoặc `null`. `tui_xach` chỉ có hàng ở nguồn thật (ELLY).
 - `color`: mã màu chuẩn hoá: `"trang" | "den" | "xanh_nhat" | "xanh_navy" | "xam" | "be" | "hong" | "khac"` hoặc `null`.
 - `budget_max_vnd`: trần **tổng tiền đến tay** (đã gồm ship).
 - `deliver_by`: hạn cuối nhận hàng (ngày cuối còn chấp nhận) — **backend tính** từ `deadline` + hôm nay; LLM không điền.
@@ -91,11 +93,17 @@ Mọi trường trong `measurements` có thể `null`.
   "rating": 4.8,
   "review_count": 312,
   "return_days": 7,
+  "variant_size": null,
+  "in_stock": null,
   "source": "mock_catalog",
   "checked_at": "2026-12-04T20:47:00+07:00"
 }
 ```
 `stock_by_size`, `size_chart`, `eta_from/eta_to`, `shipping_fee_vnd` có thể `null` → kiểm tra tương ứng là `unverified`.
+- `source`: `"mock_catalog"` (catalog hư cấu) | `"woocommerce"` (sản phẩm thật của POLIDO/MYO/ELLY). Với `woocommerce`: `url`/`image_url` luôn `https://` đúng domain shop; `shipping_fee_vnd`, `eta_from/eta_to`, `size_chart`, `stock_by_size` là `null`; `verified_discount_vnd`, `momo_voucher_vnd` = 0; `offer_id` dạng `<polido|myo|elly>-<id>[-<variation_id>]`.
+- `color`: mã màu như `ShoppingIntent.color` hoặc **`null`** khi nguồn thật không ghi màu (check `color` → `unverified/color_unknown` nếu intent có màu).
+- `variant_size`: size của đúng biến thể SKU ở nguồn thật (chỉ là lựa chọn của shop, không phải size gợi ý), `null` ở mock.
+- `in_stock`: trạng thái còn hàng của SKU ở nguồn thật; `null` khi không xác định được size cụ thể hoặc ở mock.
 `momo_voucher_vnd` (mặc định `0`, điểm nhấn thi đấu — xem `docs/product.md`): số tiền ưu đãi MoMo mock, trừ trực tiếp vào `total_vnd`; không bao giờ âm, không vượt `price_vnd + shipping_fee_vnd`.
 
 ### CheckResult
@@ -104,7 +112,7 @@ Mọi trường trong `measurements` có thể `null`.
 ```
 - `name`: `"budget" | "size" | "stock" | "delivery" | "color" | "category"`.
 - `status`: `"pass" | "fail" | "unverified"`.
-- `reason` (mã cố định): `ok`, `over_budget`, `no_budget`, `no_size_chart`, `no_measurements`, `size_not_found`, `out_of_stock`, `stock_unknown`, `late`, `may_be_late`, `eta_unknown`, `no_deadline`, `color_mismatch`, `category_mismatch`.
+- `reason` (mã cố định): `ok`, `over_budget`, `no_budget`, `no_size_chart`, `no_measurements`, `size_not_found`, `out_of_stock`, `stock_unknown`, `late`, `may_be_late`, `eta_unknown`, `no_deadline`, `color_mismatch`, `color_unknown`, `category_mismatch`.
 - `message`: câu tiếng Việt do **template code** sinh (không phải LLM).
 
 ### RankedOffer
@@ -181,6 +189,7 @@ Response:
 ```
 - `rejected`: tối đa 5 offer cùng danh mục/màu bị loại, ưu tiên offer bị loại vì đúng **một** điều kiện (để demo "vì sao bị loại").
 - `relax_suggestions`: chỉ có khi `results` < 3.
+- `unavailable_shops`: tên shop thật không đọc được ở lượt này (lỗi mạng/quá thời gian), luôn có, mặc định `[]`; frontend báo "Chưa đọc được dữ liệu từ …". Ở mock luôn `[]`.
 
 ### `POST /shop/offers/{offer_id}/recheck`
 Request: `{ "intent": { "…" }, "anon_id": "8f6c…", "temp_profile": null, "size": "L" }`
@@ -205,8 +214,8 @@ Response:
 `{ "offer_id": "gio-oxford-xanhnhat", "price_vnd": 419000, "stock_by_size": { "L": 0 } }` → `{"ok": true}`. `{"reset": true}` khôi phục catalog gốc.
 
 ## 3. Quy tắc tính (backend/saleai/core)
-- `total_vnd = price_vnd + shipping_fee_vnd − verified_discount_vnd − momo_voucher_vnd` (không âm). `shipping_fee_vnd` null → `budget` unverified (`no_budget` dùng khi intent không có trần).
+- `total_vnd = price_vnd + shipping_fee_vnd − verified_discount_vnd − momo_voucher_vnd` (không âm). Intent không có trần → `unverified/no_budget`. `shipping_fee_vnd` null → `budget` `unverified` (reason hiện là `ok`, message "Chưa xác minh phí giao hàng và tổng tiền"), **trừ** nguồn `woocommerce` có `price_vnd` > trần → `fail/over_budget` ("Riêng giá sản phẩm đã vượt ngân sách, chưa tính phí giao hàng") — đúng vì nguồn thật không có giảm giá/voucher nên tổng chắc chắn ≥ giá.
 - Size: `need_chest = chest_cm + ease[fit]` với `ease = {om: 4, regular: 8, rong: 14}` khi `measure_type=garment`; `body` thì so trực tiếp `chest_cm`. Chọn size nhỏ nhất có `row.chest_cm ≥ need_chest`; nếu bảng có `shoulder_cm` và hồ sơ có `shoulder_cm` thì loại size có `row.shoulder_cm < shoulder_cm − 1`. Không bảng size → `unverified/no_size_chart`; không số đo → `unverified/no_measurements`; không size nào đủ → `fail/size_not_found`.
-- Stock: theo `recommended_size` của đúng offer (màu đã cố định). `0` → `fail/out_of_stock`; khoá không có hoặc `stock_by_size` null → `unverified/stock_unknown`.
+- Stock: theo `recommended_size` của đúng offer (màu đã cố định). `0` → `fail/out_of_stock`; khoá không có hoặc `stock_by_size` null → `unverified/stock_unknown`. Nguồn `woocommerce`: khi `stock_by_size` null nhưng `in_stock` có giá trị và size cần kiểm là `null` hoặc trùng `variant_size` → `in_stock` true = `pass`, false = `fail/out_of_stock`; còn lại `unverified/stock_unknown` (trạng thái chung của sản phẩm nhiều lựa chọn không chứng minh còn một size cụ thể).
 - Delivery: `eta_to ≤ deliver_by` → pass; `eta_from > deliver_by` → `fail/late`; còn lại → `unverified/may_be_late`. Thiếu ETA → `unverified/eta_unknown`; intent không hạn → `pass/no_deadline`.
 - Score (0–1): 0,35 độ vừa (khoảng cách `row.chest_cm − need_chest`, gần 0–4cm là tốt nhất) + 0,25 đánh giá (rating/5, phạt nếu `review_count` < 20) + 0,20 đổi trả (`return_days`/7, tối đa 1) + 0,20 chất liệu (không thuộc `material_avoid`, cộng điểm nếu khớp `keywords`).
