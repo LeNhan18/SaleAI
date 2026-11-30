@@ -83,6 +83,7 @@ Mọi trường trong `measurements` có thể `null`.
   "price_vnd": 399000,
   "shipping_fee_vnd": 30000,
   "verified_discount_vnd": 0,
+  "momo_voucher_vnd": 0,
   "eta_from": "2026-12-05",
   "eta_to": "2026-12-06",
   "stock_by_size": { "M": 4, "L": 3, "XL": 0 },
@@ -95,6 +96,7 @@ Mọi trường trong `measurements` có thể `null`.
 }
 ```
 `stock_by_size`, `size_chart`, `eta_from/eta_to`, `shipping_fee_vnd` có thể `null` → kiểm tra tương ứng là `unverified`.
+`momo_voucher_vnd` (mặc định `0`, điểm nhấn thi đấu — xem `docs/product.md`): số tiền ưu đãi MoMo mock, trừ trực tiếp vào `total_vnd`; không bao giờ âm, không vượt `price_vnd + shipping_fee_vnd`.
 
 ### CheckResult
 ```json
@@ -128,6 +130,18 @@ Mọi trường trong `measurements` có thể `null`.
 `field`: `"budget_max_vnd"` | `"deliver_by"`. Backend tính `extra_results` bằng cách chạy lại bộ lọc.
 
 ## 2. Endpoint
+
+### `WS /shop/transcribe/stream` (tùy chọn, điểm nhấn kỹ thuật — xem `docs/ARCHITECTURE.md` mục 9.2; **thêm**, không thay thế `POST /shop/transcribe`)
+Client gửi từng chunk audio nhị phân (webm/ogg, ~800–1200ms/chunk) ngay khi `MediaRecorder` phát ra, không chờ dừng ghi. Server trả JSON text frame cho mỗi tin:
+```json
+{ "type": "partial", "text": "Tìm áo phỏng vấn" }
+{ "type": "final", "text": "Tìm áo phỏng vấn, dưới 500 nghìn cả ship, nhận trước thứ Hai.", "duration_ms": 3400 }
+{ "type": "error", "detail": "<câu tiếng Việt an toàn để hiển thị>" }
+```
+- `partial`: đoạn vừa nhận diện xong (ranh giới do khoảng lặng ngắn ~300–500ms), có thể còn đổi ở đoạn kế tiếp — chỉ để hiển thị tạm, không dùng để gọi `/shop/intent`.
+- `final`: hết câu (khoảng lặng dài hơn ~800–1000ms) hoặc client gửi `{"type":"stop"}` để chủ động kết thúc. Sau `final`, server đóng kết nối.
+- Giới hạn như `POST /shop/transcribe`: ≤60 giây, ≤10MB tổng theo phiên; không ghi audio ra đĩa; không log transcript.
+- `AI_MODE=mock`: đóng kết nối ngay với `error` "Chế độ thử không nhận giọng nói, hãy gõ yêu cầu." (giống hành vi 422 của bản multipart) trừ khi `DEMO_MODE=1` thì trả `final` bằng transcript mẫu sau một khoảng trễ giả lập ngắn.
 
 ### `GET /health` → `{"status": "ok", "ai_mode": "mock"}`
 
@@ -191,7 +205,7 @@ Response:
 `{ "offer_id": "gio-oxford-xanhnhat", "price_vnd": 419000, "stock_by_size": { "L": 0 } }` → `{"ok": true}`. `{"reset": true}` khôi phục catalog gốc.
 
 ## 3. Quy tắc tính (backend/saleai/core)
-- `total_vnd = price_vnd + shipping_fee_vnd − verified_discount_vnd` (không âm). `shipping_fee_vnd` null → `budget` unverified (`no_budget` dùng khi intent không có trần).
+- `total_vnd = price_vnd + shipping_fee_vnd − verified_discount_vnd − momo_voucher_vnd` (không âm). `shipping_fee_vnd` null → `budget` unverified (`no_budget` dùng khi intent không có trần).
 - Size: `need_chest = chest_cm + ease[fit]` với `ease = {om: 4, regular: 8, rong: 14}` khi `measure_type=garment`; `body` thì so trực tiếp `chest_cm`. Chọn size nhỏ nhất có `row.chest_cm ≥ need_chest`; nếu bảng có `shoulder_cm` và hồ sơ có `shoulder_cm` thì loại size có `row.shoulder_cm < shoulder_cm − 1`. Không bảng size → `unverified/no_size_chart`; không số đo → `unverified/no_measurements`; không size nào đủ → `fail/size_not_found`.
 - Stock: theo `recommended_size` của đúng offer (màu đã cố định). `0` → `fail/out_of_stock`; khoá không có hoặc `stock_by_size` null → `unverified/stock_unknown`.
 - Delivery: `eta_to ≤ deliver_by` → pass; `eta_from > deliver_by` → `fail/late`; còn lại → `unverified/may_be_late`. Thiếu ETA → `unverified/eta_unknown`; intent không hạn → `pass/no_deadline`.

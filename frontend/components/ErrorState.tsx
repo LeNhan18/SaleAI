@@ -1,5 +1,7 @@
 "use client";
 
+import { SaleMascot } from "./SaleMascot";
+
 export type ErrorStateProps = {
   title?: string;
   message: string;
@@ -23,24 +25,7 @@ export function ErrorState({
       className="rounded-2xl border border-amber-300 bg-amber-50/90 p-5 text-slate-900 shadow-sm"
     >
       <div className="flex items-start gap-3">
-        <span
-          aria-hidden="true"
-          className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-200/80 text-amber-950"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2.2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="h-5 w-5"
-          >
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 8v4" />
-            <path d="M12 16h.01" />
-          </svg>
-        </span>
+        <SaleMascot mood="oops" size="sm" />
 
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-bold leading-snug text-amber-950">{title}</h2>

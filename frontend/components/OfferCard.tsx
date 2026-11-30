@@ -1,0 +1,212 @@
+"use client";
+
+import { useState } from "react";
+import { formatVnd, type CheckResult, type RankedOffer } from "@/lib/api";
+import { formatEtaRange, getUnverifiedLabel } from "@/lib/labels";
+
+export type OfferCardProps = {
+  ranked: RankedOffer;
+  onSelect?: (ranked: RankedOffer) => void;
+};
+
+function CheckIcon({ status }: { status: CheckResult["status"] }) {
+  if (status === "pass") {
+    return (
+      <span
+        aria-label="Đạt"
+        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800"
+      >
+        ✓
+      </span>
+    );
+  }
+  if (status === "fail") {
+    return (
+      <span
+        aria-label="Không đạt"
+        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-rose-100 text-xs font-bold text-rose-800"
+      >
+        ✗
+      </span>
+    );
+  }
+  return (
+    <span
+      aria-label="Chưa xác minh"
+      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-100 text-xs font-bold text-amber-900"
+    >
+      ?
+    </span>
+  );
+}
+
+export function OfferCard({ ranked, onSelect }: OfferCardProps) {
+  const [showChecks, setShowChecks] = useState(false);
+  const { offer, total_vnd, recommended_size, checks, all_pass, reasons, summary } = ranked;
+
+  const unverifiedChecks = checks.filter((c) => c.status === "unverified");
+  const priceLine =
+    offer.shipping_fee_vnd !== null
+      ? `giá ${formatVnd(offer.price_vnd)} + ship ${formatVnd(offer.shipping_fee_vnd)}`
+      : `giá ${formatVnd(offer.price_vnd)} + ship chưa rõ`;
+
+  return (
+    <article className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm transition hover:border-teal-300">
+      {/* Vùng chạm chính của thẻ để mở re-check */}
+      <div
+        role={onSelect ? "button" : undefined}
+        tabIndex={onSelect ? 0 : undefined}
+        onClick={() => onSelect?.(ranked)}
+        onKeyDown={(e) => {
+          if (onSelect && (e.key === "Enter" || e.key === " ")) {
+            e.preventDefault();
+            onSelect(ranked);
+          }
+        }}
+        className={`p-4 ${onSelect ? "cursor-pointer active:bg-slate-50/70" : ""}`}
+      >
+        {/* Hàng trên: tên sản phẩm + tổng tiền */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-base font-bold leading-snug text-slate-900">{offer.title}</h3>
+            <p className="mt-0.5 text-sm text-slate-600">{offer.shop_name}</p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
+              <span className="rounded-md bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
+                Màu: {offer.color_label}
+              </span>
+              {offer.material ? (
+                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-slate-600">
+                  {offer.material}
+                </span>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="shrink-0 text-right">
+            <div className="text-lg font-extrabold text-teal-700">
+              {total_vnd !== null ? formatVnd(total_vnd) : "Chưa rõ tổng"}
+            </div>
+            <div className="mt-0.5 text-xs text-slate-500">{priceLine}</div>
+            {offer.verified_discount_vnd > 0 ? (
+              <div className="text-xs font-medium text-emerald-700">
+                đã trừ {formatVnd(offer.verified_discount_vnd)}
+              </div>
+            ) : null}
+            {(offer.momo_voucher_vnd ?? 0) > 0 ? (
+              <div className="text-xs font-bold text-teal-700">
+                − Voucher MoMo {formatVnd(offer.momo_voucher_vnd ?? 0)}
+              </div>
+            ) : null}
+          </div>
+        </div>
+
+        {/* Size gợi ý + ngày giao */}
+        <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm">
+          <div>
+            <span className="block text-xs text-slate-500">Size gợi ý</span>
+            <span className="font-bold text-slate-900">
+              {recommended_size ? `Size ${recommended_size}` : "Chưa xác định"}
+            </span>
+          </div>
+          <div>
+            <span className="block text-xs text-slate-500">Dự kiến nhận</span>
+            <span className="font-semibold text-slate-900">
+              {formatEtaRange(offer.eta_from, offer.eta_to)}
+            </span>
+          </div>
+        </div>
+
+        {/* Nhãn trạng thái kiểm chứng (xanh nếu đạt hết, vàng cho unverified) */}
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {all_pass ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800 ring-1 ring-inset ring-emerald-200">
+              ✓ Đạt đủ điều kiện
+            </span>
+          ) : null}
+
+          {unverifiedChecks.map((chk) => (
+            <span
+              key={`${chk.name}-${chk.reason}`}
+              className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-900 ring-1 ring-inset ring-amber-300"
+            >
+              ? {getUnverifiedLabel(chk.reason)}
+            </span>
+          ))}
+        </div>
+
+        {/* Tóm tắt */}
+        {summary ? (
+          <p className="mt-2.5 text-sm leading-relaxed text-slate-700">{summary}</p>
+        ) : null}
+
+        {/* Reasons dạng tag */}
+        {reasons.length > 0 ? (
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {reasons.map((reason) => (
+              <span
+                key={reason}
+                className="rounded-lg bg-teal-50/80 px-2.5 py-1 text-xs font-medium text-teal-900"
+              >
+                {reason}
+              </span>
+            ))}
+          </div>
+        ) : null}
+      </div>
+
+      {/* Thanh hành động dưới thẻ: "Vì sao?" + gợi ý chạm xem */}
+      <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-3 py-1.5">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowChecks((prev) => !prev);
+          }}
+          aria-expanded={showChecks}
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold text-teal-700 hover:bg-teal-50"
+        >
+          <span>{showChecks ? "Ẩn chi tiết kiểm tra" : "Vì sao?"}</span>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            fill="currentColor"
+            className={`h-4 w-4 transition ${showChecks ? "rotate-180" : ""}`}
+          >
+            <path
+              fillRule="evenodd"
+              d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z"
+              clipRule="evenodd"
+            />
+          </svg>
+        </button>
+
+        {onSelect ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect(ranked);
+            }}
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-sm font-bold text-white shadow-sm hover:bg-teal-800 active:bg-teal-900"
+          >
+            <span>Kiểm tra &amp; mua</span>
+          </button>
+        ) : null}
+      </div>
+
+      {/* Danh sách checks khi bấm "Vì sao?" */}
+      {showChecks ? (
+        <div className="border-t border-slate-200/80 bg-white px-4 py-3">
+          <ul className="space-y-2">
+            {checks.map((chk) => (
+              <li key={`${chk.name}-${chk.reason}`} className="flex items-start gap-2.5 text-sm">
+                <CheckIcon status={chk.status} />
+                <span className="leading-snug text-slate-800">{chk.message}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </article>
+  );
+}

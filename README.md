@@ -4,6 +4,8 @@ Trợ lý mua sắm bằng giọng nói cho MoMo Tech Contest 2026. **AI hiểu 
 
 - Ý tưởng, tính năng, ca demo: [`docs/product.md`](docs/product.md)
 - Hợp đồng API: [`docs/api-contract.md`](docs/api-contract.md)
+- Kiến trúc hệ thống chi tiết: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- Kế hoạch thực hiện tới hạn nộp: [`docs/ROADMAP.md`](docs/ROADMAP.md)
 - Quy ước cho người và agent: [`AGENTS.md`](AGENTS.md), [`CLAUDE.md`](CLAUDE.md)
 
 ## Kiến trúc

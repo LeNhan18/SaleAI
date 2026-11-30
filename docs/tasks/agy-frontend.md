@@ -6,6 +6,26 @@ Khung đã có: Next.js 15 + Tailwind (màu hồng MoMo trong `tailwind.config.t
 
 Mỗi mục một commit; `npx tsc --noEmit && npm run build` sạch trước khi sang mục sau. Mobile-first (thử khung 390×844), vùng chạm ≥ 44px.
 
+## 0. Phong cách UI — hiện đại, kiểu "voice mode" của ChatGPT
+Áp dụng cho màn hình chính (mục 1), không đổi logic/dữ liệu đã có — chỉ thay cách trình bày trạng thái giọng nói.
+- **Voice orb** thay cho nút mic phẳng: một hình cầu/blob gradient (dùng bảng màu hồng MoMo `teal-*` đã cấu hình trong `tailwind.config.ts`, không thêm màu ngoài token), chiếm phần lớn màn hình khi ở trạng thái nghe — giống trải nghiệm "voice mode" của ChatGPT: tối giản, full-screen, ít chữ, chuyển động là trọng tâm.
+- 4 trạng thái của orb, chuyển bằng CSS animation/transition (không cần thêm thư viện animation nếu CSS thuần đủ đẹp; nếu cần mượt hơn và đã có sẵn trong `package.json` thì dùng, không thêm dependency mới chỉ cho việc này):
+  - `idle`: orb "thở" nhẹ (scale nhịp chậm).
+  - `listening`: orb pulse theo biên độ âm thanh thật — dùng Web Audio API `AnalyserNode` trên chính luồng `MediaRecorder` ở client (không gửi gì thêm lên server, không đổi hợp đồng API) để lấy mức âm lượng, map sang scale/glow của orb.
+  - `processing` (đang gọi `transcribe`/`parseIntent`): orb chuyển động quay/loading nhẹ.
+  - `done`: orb mờ dần, thu nhỏ lại, nhường chỗ cho transcript + chip điều kiện (mục 1–2 giữ nguyên hành vi).
+- Vẫn giữ nguyên: giữ/chạm để ghi âm, ô gõ chữ thay thế luôn có sẵn (có nút rõ ràng để chuyển từ voice orb sang gõ chữ, không bắt buộc dùng giọng nói), transcript hiện ra chạm để sửa được, `needs_clarification` hỏi lại một câu ngắn.
+- Không phá quy tắc cứng: không `localStorage` gì ngoài `anon_id`, không `console.log`, không tự tính tiền/size/ngày, vùng chạm ≥44px, component client có `"use client"`, không `any`.
+- Làm **sau khi** mục 1–7 bên dưới đã chạy đúng chức năng và test sạch — đây là lớp "skin" lại trải nghiệm nhập liệu giọng nói, không phải thay logic. Nếu hết thời gian, giữ nguyên nút mic hiện tại (không chặn "Xong khi" của đề bài).
+
+## 0.1 (Tùy chọn, rủi ro cao nhất toàn đề bài) Ghi theo đoạn gần thời gian thực + speculative intent
+Thiết kế đầy đủ ở `docs/ARCHITECTURE.md` mục 9.2. Chỉ làm sau mục 0 và 1–7 đã xong, sau khi backend có `WS /shop/transcribe/stream` (mục 15 của Codex) chạy được — nếu backend chưa có, bỏ qua an toàn, giữ `POST /shop/transcribe` như cũ.
+- `MediaRecorder` dùng `timeslice` ~800–1200ms, gửi từng chunk qua `WebSocket` tới `/shop/transcribe/stream` ngay khi có (không chờ dừng ghi).
+- Nhận `{"type":"partial",...}` → hiện tạm trong voice orb (không coi là transcript cuối, không gọi `/shop/intent`); nhận `{"type":"final",...}` → đây mới là transcript hiển thị để sửa (như mục 1).
+- **Speculative**: ngay khi nhận `final`, gọi ngầm `parseIntent(text, current)` (hàm có sẵn trong `lib/api.ts`, không đổi) bằng `AbortController` lưu lại; vẫn hiện transcript cho người dùng sửa như bình thường. Người dùng sửa chữ → abort fetch cũ. Người dùng bấm "Dùng câu này" mà không sửa gì → dùng ngay kết quả đã fetch sẵn (không gọi lại), coi như độ trễ ~0. Có sửa → gọi `parseIntent` lại với câu đã sửa như luồng hiện tại.
+- Trình duyệt không hỗ trợ WebSocket hoặc kết nối lỗi → tự rơi về `MediaRecorder` + `transcribe` (mục 1) như cũ, không báo lỗi gây gián đoạn.
+- Không đổi quy tắc cứng: không log gì ra console, không lưu audio/transcript vào localStorage.
+
 ## 1. Màn hình chính `/` — ô yêu cầu
 - Nút mic lớn (giữ hoặc chạm để ghi, `MediaRecorder` → `transcribe`), có trạng thái đang nghe/đang xử lý; ô gõ chữ thay thế (luôn có).
 - **Transcript** hiện ngay dưới mic, chạm để sửa, nút "Dùng câu này" → `parseIntent(text, current)`.

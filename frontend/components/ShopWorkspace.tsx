@@ -1,0 +1,205 @@
+"use client";
+
+import { useState } from "react";
+import {
+  ApiError,
+  getAnonId,
+  parseIntent,
+  search,
+  type Profile,
+  type RankedOffer,
+  type RelaxSuggestion,
+  type SearchResponse,
+  type ShoppingIntent,
+} from "@/lib/api";
+import { ConditionChips } from "./ConditionChips";
+import { ErrorState } from "./ErrorState";
+import { LoadingState } from "./LoadingState";
+import { RecheckSheet } from "./RecheckSheet";
+import { RejectedOffers } from "./RejectedOffers";
+import { SearchResults } from "./SearchResults";
+import { TempProfileCard } from "./TempProfileCard";
+import { VoiceRequestBox } from "./VoiceRequestBox";
+
+export function ShopWorkspace() {
+  const [intent, setIntent] = useState<ShoppingIntent | null>(null);
+  const [lastMode, setLastMode] = useState<"new" | "delta" | null>(null);
+  const [changedFields, setChangedFields] = useState<string[]>([]);
+  const [flashVersion, setFlashVersion] = useState(0);
+  const [needsClarification, setNeedsClarification] = useState<string[]>([]);
+  const [searchData, setSearchData] = useState<SearchResponse | null>(null);
+  const [loadingMessage, setLoadingMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [retryAction, setRetryAction] = useState<(() => void) | null>(null);
+  const [selectedOffer, setSelectedOffer] = useState<RankedOffer | null>(null);
+  const [tempProfile, setTempProfile] = useState<Profile | null>(null);
+
+  async function runSearch(targetIntent: ShoppingIntent, overrideTempProfile?: Profile | null) {
+    setErrorMessage(null);
+    const activeTemp =
+      targetIntent.profile_mode === "temp"
+        ? (overrideTempProfile !== undefined ? overrideTempProfile : tempProfile)
+        : null;
+    setRetryAction(() => () => void runSearch(targetIntent, activeTemp));
+    setLoadingMessage("Đang kiểm tra size, tổng tiền cả ship và hạn giao…");
+    try {
+      const anonId = getAnonId();
+      const found = await search(targetIntent, anonId, activeTemp);
+      setSearchData(found);
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : "Chưa tải được kết quả kiểm chứng. Bạn thử lại nhé.";
+      setErrorMessage(msg);
+    } finally {
+      setLoadingMessage(null);
+    }
+  }
+
+  async function handleSubmitText(text: string) {
+    setErrorMessage(null);
+    setRetryAction(() => () => void handleSubmitText(text));
+    setLoadingMessage("Đang hiểu yêu cầu của bạn…");
+    try {
+      const anonId = getAnonId();
+      const parsed = await parseIntent(text, intent, anonId);
+      setIntent(parsed.intent);
+      setLastMode(parsed.mode);
+      setChangedFields(parsed.changed_fields);
+      if (parsed.mode === "delta") {
+        setFlashVersion((v) => v + 1);
+      }
+      setNeedsClarification(parsed.needs_clarification);
+
+      if (parsed.needs_clarification.length > 0) {
+        setSearchData(null);
+        return;
+      }
+
+      setLoadingMessage("Đang kiểm tra size, tổng tiền cả ship và hạn giao…");
+      const activeTemp = parsed.intent.profile_mode === "temp" ? tempProfile : null;
+      const found = await search(parsed.intent, anonId, activeTemp);
+      setSearchData(found);
+      setIntent(found.intent);
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : "Chưa xử lý được yêu cầu lúc này. Bạn thử lại nhé.";
+      setErrorMessage(msg);
+    } finally {
+      setLoadingMessage(null);
+    }
+  }
+
+  function handleChipUpdate(nextIntent: ShoppingIntent) {
+    setIntent(nextIntent);
+    setLastMode(null);
+    setChangedFields([]);
+    void runSearch(nextIntent);
+  }
+
+  function handleApplyRelax(suggestion: RelaxSuggestion) {
+    if (!intent) return;
+    let nextIntent: ShoppingIntent;
+    if (suggestion.field === "budget_max_vnd" && typeof suggestion.new_value === "number") {
+      nextIntent = {
+        ...intent,
+        budget_max_vnd: suggestion.new_value,
+        inferred_fields: intent.inferred_fields.filter((f) => f !== "budget_max_vnd"),
+      };
+    } else if (suggestion.field === "deliver_by" && typeof suggestion.new_value === "string") {
+      nextIntent = {
+        ...intent,
+        deadline: {
+          kind: "date",
+          weekday: null,
+          inclusive: true,
+          date: suggestion.new_value,
+          days: null,
+        },
+        deliver_by: suggestion.new_value,
+        inferred_fields: intent.inferred_fields.filter((f) => f !== "deadline"),
+      };
+    } else {
+      return;
+    }
+
+    setIntent(nextIntent);
+    setLastMode("delta");
+    setChangedFields([suggestion.field]);
+    setFlashVersion((v) => v + 1);
+    void runSearch(nextIntent);
+  }
+
+  return (
+    <div className="space-y-4 pb-8">
+      <VoiceRequestBox
+        hasIntent={intent !== null}
+        isBusy={loadingMessage !== null}
+        needsClarification={needsClarification}
+        onSubmitText={(text) => void handleSubmitText(text)}
+      />
+
+      {intent ? (
+        <ConditionChips
+          intent={intent}
+          lastMode={lastMode}
+          changedFields={changedFields}
+          flashVersion={flashVersion}
+          isBusy={loadingMessage !== null}
+          onUpdateIntent={handleChipUpdate}
+        />
+      ) : null}
+
+      {intent?.profile_mode === "temp" ? (
+        <TempProfileCard
+          value={tempProfile}
+          isBusy={loadingMessage !== null}
+          onApply={(nextTemp) => {
+            setTempProfile(nextTemp);
+            void runSearch(intent, nextTemp);
+          }}
+        />
+      ) : null}
+
+      {loadingMessage ? (
+        <LoadingState
+          title={loadingMessage}
+          hint="SaleAI chỉ giữ lại những mẫu đạt điều kiện đã kiểm chứng."
+        />
+      ) : null}
+
+      {errorMessage ? (
+        <ErrorState message={errorMessage} onRetry={retryAction ?? undefined} />
+      ) : null}
+
+      {!loadingMessage && searchData ? (
+        <>
+          <SearchResults
+            results={searchData.results}
+            relaxSuggestions={searchData.relax_suggestions}
+            isBusy={loadingMessage !== null}
+            rejectedCount={searchData.rejected.length}
+            onSelectOffer={(ranked) => setSelectedOffer(ranked)}
+            onApplyRelax={handleApplyRelax}
+          />
+          <RejectedOffers
+            key={searchData.checked_at}
+            rejected={searchData.rejected}
+          />
+        </>
+      ) : null}
+
+      {selectedOffer && intent ? (
+        <RecheckSheet
+          ranked={selectedOffer}
+          intent={intent}
+          tempProfile={tempProfile}
+          onClose={() => setSelectedOffer(null)}
+        />
+      ) : null}
+    </div>
+  );
+}
