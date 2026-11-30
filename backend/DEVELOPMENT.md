@@ -44,3 +44,15 @@ Eval 36 ca và cách chạy xem [eval/intent/README.md](../eval/intent/README.md
 Live intent/STT/summary được test bằng stub, chưa kiểm model thực. Chạy `/eval`
 khi server live sẵn sàng theo quy trình của dự án; không dùng kết quả mock để
 công bố độ chính xác model.
+
+## Constrained decoding (mục 10)
+
+Chỉ đường live dùng `LLM_STRUCTURED_MODE=guided_json` cho vLLM cũ hoặc
+`LLM_STRUCTURED_MODE=structured_outputs` cho vLLM mới; mặc định `off` giữ đường
+JSON schema đã có. `LLM_GUIDED_JSON=1` là bí danh bật guided_json khi chưa chọn mode.
+Với urllib, trường của `extra_body` được ghép ở top-level payload HTTP.
+Server trả 400/422 kèm lỗi tham số không hỗ trợ thì thử lại đúng một lần bằng
+payload cũ, log một dòng cố định, không log phản hồi hay nội dung người dùng.
+Validate Pydantic và retry của intent vẫn giữ nguyên.
+
+Tham chiếu: https://docs.vllm.ai/en/stable/features/structured_outputs/

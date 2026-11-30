@@ -3,12 +3,30 @@
 from __future__ import annotations
 
 import json
+import logging
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from saleai.ai.errors import AIUnavailable
 from saleai.config import settings
+
+logger = logging.getLogger(__name__)
+
+
+def _unsupported(error: HTTPError, parameter: str) -> bool:
+    if error.code not in {400, 422}:
+        return False
+    detail = error.read(8192).decode("utf-8", errors="replace").casefold()
+    return parameter in detail and any(marker in detail for marker in (
+        "unknown", "unrecognized", "unsupported", "not supported", "unexpected", "extra inputs", "not permitted",
+    ))
+
+
+def _post(payload: dict, headers: dict[str, str], timeout: int) -> bytes:
+    request = Request(endpoint(), data=json.dumps(payload).encode(), headers=headers, method="POST")
+    with build_opener(_NoRedirect()).open(request, timeout=timeout) as response:
+        return response.read(200_001)
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -49,10 +67,24 @@ def chat_json(system: str, user: str, *, max_tokens: int = 800, timeout: int = 3
     headers = {"Content-Type": "application/json"}
     if settings.llm_api_key:
         headers["Authorization"] = f"Bearer {settings.llm_api_key}"
-    request = Request(endpoint(), data=json.dumps(payload).encode(), headers=headers, method="POST")
+    ordinary = payload.copy()
+    mode = settings.llm_structured_mode if settings.ai_mode == "live" and json_schema is not None else "off"
+    if mode not in {"off", "guided_json", "structured_outputs"}:
+        raise AIUnavailable("Cấu hình JSON của AI chưa hợp lệ.")
+    if mode != "off":
+        payload.pop("response_format")
+        # extra_body của SDK được ghép vào top-level JSON khi gửi HTTP trực tiếp.
+        payload[mode] = json_schema if mode == "guided_json" else {"json": json_schema}
     try:
-        with build_opener(_NoRedirect()).open(request, timeout=timeout) as response:
-            raw = response.read(200_001)
+        try:
+            raw = _post(payload, headers, timeout)
+        except HTTPError as exc:
+            fallback = mode != "off" and _unsupported(exc, mode)
+            exc.close()
+            if not fallback:
+                raise
+            logger.warning("Server không hỗ trợ JSON constraint đã chọn; dùng định dạng JSON hiện tại.")
+            raw = _post(ordinary, headers, timeout)
         if len(raw) > 200_000:
             raise AIUnavailable("Phản hồi AI quá lớn.")
         data = json.loads(raw)

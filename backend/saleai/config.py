@@ -21,6 +21,9 @@ class Settings:
     ai_mode: str = os.getenv("AI_MODE", "mock")
     llm_base_url: str = os.getenv("LLM_BASE_URL", "")
     llm_model_name: str = os.getenv("LLM_MODEL_NAME", "qwen2.5-7b")
+    llm_structured_mode: str = os.getenv(
+        "LLM_STRUCTURED_MODE", "guided_json" if os.getenv("LLM_GUIDED_JSON", "0") == "1" else "off",
+    )
     llm_api_key: str = field(default_factory=lambda: os.getenv("LLM_API_KEY", ""), repr=False)
     whisper_model: str = os.getenv("WHISPER_MODEL", "large-v3-turbo")
     whisper_device: str = os.getenv("WHISPER_DEVICE", "cuda")
