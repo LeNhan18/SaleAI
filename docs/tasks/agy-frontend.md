@@ -60,7 +60,7 @@ Thiết kế đầy đủ ở `docs/ARCHITECTURE.md` mục 9.2. Chỉ làm sau m
 
 ## 7. Hoàn thiện
 - Loading/Error dùng component có sẵn; không màn trắng khi lỗi mạng.
-- Bỏ mọi chữ còn sót của AnTâm; metadata/manifest đã đổi sang SaleAI.
+- Metadata/manifest dùng tên SaleAI.
 
 ## 8. Trải nghiệm cho giám khảo dùng thử (theo đề thi — xem `docs/product.md` mục "Trải nghiệm ưu tiên")
 Làm theo thứ tự, mỗi việc một commit. **8.1–8.4 phải xong trước khi deploy đóng băng** (hạn 03/12).

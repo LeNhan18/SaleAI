@@ -96,7 +96,7 @@ Bốn hướng ở [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) mục 9 / [`docs/pr
 3. Quay video **≤ 3 phút, MP4**, quay sản phẩm chạy thật theo 4 bước trong `docs/product.md` (mục "Ca demo chủ đạo"). Gợi ý nhịp: 0:00–0:20 vấn đề · 0:20–2:20 demo 4 bước · 2:20–3:00 kiến trúc kiểm chứng + link dùng thử.
 4. Slide **≤ 10 trang, PDF** (dùng luôn cho chung kết, không sửa được): vấn đề → người dùng mục tiêu → giải pháp → demo (ảnh chụp) → kiến trúc "AI hiểu, code kiểm chứng" (`docs/ARCHITECTURE.md` mục 2) → điểm sáng tạo → số đo (eval intent, tỷ lệ judge chặn bịa số, độ trễ) → tác động & mở rộng → lộ trình.
 5. PDF hướng dẫn **1 trang A4**: link sản phẩm, 3 câu mẫu để thử ngay, cách nói/gõ, cách đổi yêu cầu giữa chừng, cách xoá dữ liệu; ghi rõ "không cần đăng nhập".
-6. Rà README theo đúng yêu cầu đề thi (đã có mục khai báo dữ liệu, công nghệ, thư viện, tài sản có sẵn, công cụ AI) — **xác nhận mục "Tài sản có sẵn"** trước khi nộp.
+6. Rà README theo đúng yêu cầu đề thi (đã có mục khai báo dữ liệu, công nghệ, thư viện, tài sản có sẵn, công cụ AI) — rà lại mục "Tài sản có sẵn" nếu có thêm thư viện/khung dựng sẵn trước khi nộp.
 
 ## Giai đoạn 4 — Nộp bài (03/12, mốc nội bộ 18:00, hạn chót 23:59:59)
 - `main` sạch (`/verify` READY), tạo .zip mã nguồn **không kèm** `.env`, `.venv/`, `node_modules/`, `.next/`, file DB.
@@ -130,4 +130,4 @@ Bốn hướng ở [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) mục 9 / [`docs/pr
 - [ ] Không có `.env` bị commit, không có shop thật trong catalog, không log transcript/số đo.
 - [ ] Link công khai chạy `AI_MODE=live`, dùng được từ điện thoại khác mạng, không cần đăng nhập.
 - [ ] Đủ 4 thành phần: PDF hướng dẫn 1 trang, .zip mã nguồn, slide ≤10 trang PDF, video ≤3 phút MP4.
-- [ ] README đã xác nhận mục "Tài sản có sẵn" và "Công cụ AI đã dùng".
+- [ ] README đủ mục "Tài sản có sẵn" và "Công cụ AI đã dùng", khớp thực tế.

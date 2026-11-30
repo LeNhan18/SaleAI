@@ -58,7 +58,6 @@ Không dùng dữ liệu cá nhân hay dữ liệu doanh nghiệp thật nào.
 FastAPI (MIT), Pydantic (MIT), SQLModel (MIT), Uvicorn (BSD-3), python-multipart (Apache-2.0), vLLM (Apache-2.0), faster-whisper (MIT), PaddleOCR (Apache-2.0), Next.js (MIT), React (MIT), Tailwind CSS (MIT), TypeScript (Apache-2.0), pytest (MIT), Ruff (MIT).
 
 ## Tài sản có sẵn (Điều 12.5, 28.1 Thể lệ)
-- **[CẦN ĐỘI XÁC NHẬN]** Khung giao diện ban đầu (Next.js + Tailwind, các component `LoadingState`, `ErrorState`, `BigButton`, `AppHeader`) có dấu vết tái sử dụng từ dự án trước tên "AnTâm". Nếu đúng, ghi rõ tên dự án, chủ sở hữu và phần đã tái sử dụng ở đây; nếu không, xoá dòng này.
 - Bộ harness phát triển trong `.claude/` (hook, agent, lệnh `/verify`, `/eval`) — công cụ hỗ trợ quy trình, không phải tính năng sản phẩm.
 
 Mọi phần còn lại được đội làm trong thời gian cuộc thi (từ 20/11/2026).
