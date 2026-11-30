@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, transcribe } from "@/lib/api";
 import { getClarificationQuestion } from "@/lib/labels";
+import { SaleMascot } from "./SaleMascot";
 import { VoiceOrb, type VoiceOrbState } from "./VoiceOrb";
 
 export type VoiceRequestBoxProps = {
@@ -325,10 +326,11 @@ export function VoiceRequestBox({
           aria-label="Chế độ giọng nói SaleAI"
           className="fixed inset-0 z-40 flex flex-col items-center justify-between bg-gradient-to-b from-teal-50 via-white to-teal-100/80 px-6 py-10"
         >
-          <div className="text-center">
-            <span className="inline-flex items-center rounded-full bg-teal-100 px-3 py-1 text-xs font-bold text-teal-800">
+          <div className="flex flex-col items-center gap-2 text-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-100 px-3 py-1 text-xs font-bold text-teal-800">
               SaleAI Voice
             </span>
+            <SaleMascot mood={isRecording ? "listening" : "thinking"} size="sm" />
           </div>
 
           <div className="flex flex-col items-center">
@@ -404,6 +406,14 @@ export function VoiceRequestBox({
         ) : (
           /* Trạng thái idle / processing: orb lớn làm trọng tâm tối giản */
           <div className="flex flex-col items-center py-4 text-center">
+            <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800 ring-1 ring-inset ring-teal-200/70">
+              <SaleMascot mood={orbState === "processing" ? "thinking" : "happy"} size="xs" />
+              <span>
+                {orbState === "processing"
+                  ? "Mình đang kiểm tra giúp bạn…"
+                  : "Chào bạn! Mình giúp chọn đúng size & đúng giá nhé"}
+              </span>
+            </div>
             <h1 className="text-lg font-extrabold text-slate-900">
               {hasIntent ? "Đổi yêu cầu bằng giọng nói" : "Bạn cần mua gì hôm nay?"}
             </h1>

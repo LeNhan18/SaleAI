@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { RankedOffer, RelaxSuggestion } from "@/lib/api";
 import { OfferCard } from "./OfferCard";
+import { SaleMascot } from "./SaleMascot";
 
 export type SearchResultsProps = {
   results: RankedOffer[];
@@ -98,12 +99,15 @@ export function SearchResults({
     <section aria-label="Kết quả kiểm chứng" className="space-y-3">
       {results.length > 0 ? <TrustCompareBlock /> : null}
 
-      <div className="flex items-baseline justify-between gap-2 px-1">
-        <h2 className="text-base font-extrabold text-slate-900">
-          {results.length > 0
-            ? `Có ${results.length} mẫu đạt đủ điều kiện`
-            : "Chưa có mẫu nào đạt đủ điều kiện"}
-        </h2>
+      <div className="flex items-center justify-between gap-2 px-1">
+        <div className="flex items-center gap-2">
+          <SaleMascot mood={results.length > 0 ? "celebrate" : "oops"} size="xs" />
+          <h2 className="text-base font-extrabold text-slate-900">
+            {results.length > 0
+              ? `Có ${results.length} mẫu đạt đủ điều kiện`
+              : "Chưa có mẫu nào đạt đủ điều kiện"}
+          </h2>
+        </div>
         {results.length > 0 ? (
           <span className="text-xs font-medium text-slate-500">Chạm thẻ để kiểm tra lại</span>
         ) : null}
@@ -118,11 +122,12 @@ export function SearchResults({
       {results.length > 0 ? (
         <div className="space-y-3">
           {results.map((ranked) => (
-            <OfferCard
-              key={ranked.offer.offer_id}
-              ranked={ranked}
-              onSelect={onSelectOffer}
-            />
+            <div key={ranked.offer.offer_id} className="card-pop">
+              <OfferCard
+                ranked={ranked}
+                onSelect={onSelectOffer}
+              />
+            </div>
           ))}
         </div>
       ) : (

@@ -14,6 +14,7 @@ import {
 } from "@/lib/api";
 import { ErrorState } from "@/components/ErrorState";
 import { LoadingState } from "@/components/LoadingState";
+import { SaleMascot } from "@/components/SaleMascot";
 import { FIT_LABELS } from "@/lib/labels";
 
 type FormFields = {
@@ -191,13 +192,16 @@ export default function ProfilePage() {
       </div>
 
       {/* Hướng dẫn đo ngắn bằng chữ */}
-      <section className="rounded-2xl border border-teal-200 bg-teal-50/60 p-4 text-sm text-teal-950">
-        <h2 className="font-bold text-teal-900">Hướng dẫn tự đo nhanh (đo sát cơ thể)</h2>
-        <ul className="mt-1.5 space-y-1 text-slate-700">
-          <li>• <strong>Vòng ngực:</strong> quấn thước dây ngang phần nở nhất của ngực, thở bình thường.</li>
-          <li>• <strong>Vòng eo:</strong> đo ngang chỗ nhỏ nhất trên rốn khoảng 2cm.</li>
-          <li>• <strong>Rộng vai:</strong> đo thẳng phía sau từ đầu xương vai trái sang đầu xương vai phải.</li>
-        </ul>
+      <section className="flex items-start gap-3 rounded-2xl border border-teal-200 bg-teal-50/60 p-4 text-sm text-teal-950">
+        <SaleMascot mood={notice?.kind === "success" ? "celebrate" : "happy"} size="sm" />
+        <div className="min-w-0 flex-1">
+          <h2 className="font-bold text-teal-900">Hướng dẫn tự đo nhanh (đo sát cơ thể)</h2>
+          <ul className="mt-1.5 space-y-1 text-slate-700">
+            <li>• <strong>Vòng ngực:</strong> quấn thước dây ngang phần nở nhất của ngực, thở bình thường.</li>
+            <li>• <strong>Vòng eo:</strong> đo ngang chỗ nhỏ nhất trên rốn khoảng 2cm.</li>
+            <li>• <strong>Rộng vai:</strong> đo thẳng phía sau từ đầu xương vai trái sang đầu xương vai phải.</li>
+          </ul>
+        </div>
       </section>
 
       {notice ? (

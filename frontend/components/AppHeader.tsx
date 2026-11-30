@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { SaleMascot } from "./SaleMascot";
 
 export function AppHeader() {
   const pathname = usePathname();
@@ -13,7 +14,8 @@ export function AppHeader() {
           aria-current={pathname === "/" ? "page" : undefined}
           className="inline-flex min-h-[44px] items-center gap-2 rounded-xl text-lg font-extrabold tracking-tight text-teal-700"
         >
-          SaleAI
+          <SaleMascot mood="happy" size="xs" />
+          <span>SaleAI</span>
         </Link>
         <Link
           href="/profile"

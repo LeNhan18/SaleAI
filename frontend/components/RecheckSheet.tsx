@@ -15,6 +15,7 @@ import {
 import { formatTimeHm } from "@/lib/labels";
 import { ErrorState } from "./ErrorState";
 import { LoadingState } from "./LoadingState";
+import { SaleMascot } from "./SaleMascot";
 
 export type RecheckSheetProps = {
   ranked: RankedOffer;
@@ -179,17 +180,20 @@ export function RecheckSheet({ ranked, intent, tempProfile, onClose }: RecheckSh
           <div className="space-y-4">
             {/* 1. UNCHANGED */}
             {data.status === "unchanged" ? (
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950">
-                <p className="text-base font-bold leading-snug">
-                  ✓ Giá vẫn {formatVnd(effectiveOffer.price_vnd)}, {sizeStockText}, kiểm tra lúc{" "}
-                  {checkedTime}
-                </p>
-                {effectiveResult.total_vnd !== null ? (
-                  <p className="mt-1 text-sm text-emerald-900">
-                    Tổng đến tay:{" "}
-                    <strong>{formatVnd(effectiveResult.total_vnd)}</strong> (đã gồm ship)
+              <div className="card-pop flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950">
+                <SaleMascot mood="celebrate" size="sm" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-base font-bold leading-snug">
+                    ✓ Giá vẫn {formatVnd(effectiveOffer.price_vnd)}, {sizeStockText}, kiểm tra lúc{" "}
+                    {checkedTime}
                   </p>
-                ) : null}
+                  {effectiveResult.total_vnd !== null ? (
+                    <p className="mt-1 text-sm text-emerald-900">
+                      Tổng đến tay:{" "}
+                      <strong>{formatVnd(effectiveResult.total_vnd)}</strong> (đã gồm ship)
+                    </p>
+                  ) : null}
+                </div>
               </div>
             ) : null}
 
@@ -217,10 +221,13 @@ export function RecheckSheet({ ranked, intent, tempProfile, onClose }: RecheckSh
 
             {/* 3. NO LONGER FITS */}
             {data.status === "no_longer_fits" ? (
-              <div className="rounded-2xl border border-rose-300 bg-rose-50 p-4 text-rose-950">
-                <p className="text-base font-bold leading-snug">
-                  Mẫu này không còn đạt điều kiện của bạn (kiểm tra lúc {checkedTime})
-                </p>
+              <div className="card-pop rounded-2xl border border-rose-300 bg-rose-50 p-4 text-rose-950">
+                <div className="flex items-start gap-3">
+                  <SaleMascot mood="oops" size="sm" />
+                  <p className="text-base font-bold leading-snug">
+                    Mẫu này không còn đạt điều kiện của bạn (kiểm tra lúc {checkedTime})
+                  </p>
+                </div>
                 {data.changes.length > 0 ? (
                   <ul className="mt-2 space-y-1 text-sm font-medium">
                     {data.changes.map((c) => (

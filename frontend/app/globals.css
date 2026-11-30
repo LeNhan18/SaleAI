@@ -40,6 +40,38 @@ html {
   50% { transform: scale(1.16); opacity: 0.18; }
 }
 
+/* Hoạt ảnh dễ thương cho linh vật SaleAI */
+@keyframes mascot-float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes mascot-bounce {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  40% { transform: translateY(-6px) scale(1.04); }
+  65% { transform: translateY(-2px) scale(0.98); }
+}
+
+@keyframes mascot-tilt {
+  0%, 100% { transform: rotate(-4deg) translateY(0px); }
+  50% { transform: rotate(4deg) translateY(-3px); }
+}
+
+@keyframes mascot-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.12); }
+}
+
+@keyframes mascot-sparkle {
+  0%, 100% { transform: scale(0.85) rotate(0deg); opacity: 0.55; }
+  50% { transform: scale(1.2) rotate(12deg); opacity: 1; }
+}
+
+@keyframes card-pop {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0px); }
+}
+
 .orb-breathe {
   animation: orb-breathe 3.6s ease-in-out infinite;
 }
@@ -49,12 +81,40 @@ html {
 .orb-halo {
   animation: orb-halo 3.2s ease-in-out infinite;
 }
+.mascot-float {
+  animation: mascot-float 2.8s ease-in-out infinite;
+}
+.mascot-bounce {
+  animation: mascot-bounce 1.5s ease-in-out infinite;
+}
+.mascot-tilt {
+  animation: mascot-tilt 2.2s ease-in-out infinite;
+}
+.mascot-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot-blink 4.2s ease-in-out infinite;
+}
+.mascot-sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot-sparkle 2.4s ease-in-out infinite;
+}
+.card-pop {
+  animation: card-pop 0.28s ease-out both;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .chip-flash,
   .orb-breathe,
   .orb-spin,
-  .orb-halo {
+  .orb-halo,
+  .mascot-float,
+  .mascot-bounce,
+  .mascot-tilt,
+  .mascot-blink,
+  .mascot-sparkle,
+  .card-pop {
     animation: none;
   }
 }
