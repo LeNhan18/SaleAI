@@ -8,7 +8,7 @@ Harness hoạt động theo ba cách:
 ## Project Overview
 **Sản phẩm:** SaleAI — trợ lý mua sắm bằng giọng nói: AI hiểu ý định, backend kiểm chứng dữ kiện (size theo bảng size từng shop, tổng tiền đến tay sau ship, hạn giao, tồn kho đúng biến thể) rồi mới gợi ý. MoMo Tech Contest 2026.
 **Stack:** Backend Python 3.12 + FastAPI + Pydantic v2 · AI tự host: Qwen2.5-7B-Instruct trên vLLM (intent + lời tóm tắt), faster-whisper (giọng nói → chữ), PaddleOCR-VL 1.6 (P1, đọc ảnh bảng size) · SQLite (hồ sơ) · Frontend Next.js 15 + React 19 + TypeScript strict + Tailwind 3 (PWA, mobile-first).
-**Chạy ở đâu:** local (Windows). Bản nộp 03/12/2026 là video + slide + repo; chưa deploy.
+**Chạy ở đâu:** dev trên local (Windows). **Đề thi bắt buộc sản phẩm chạy online**: giám khảo tự truy cập và dùng thử, không phụ thuộc máy local, giữ online tới hết 11/12/2026. Bài nộp gồm: PDF hướng dẫn 1 trang A4 có link sản phẩm, mã nguồn .zip (README khai báo cách chạy, công nghệ, tài sản có sẵn, thư viện, công cụ AI), slide PDF ≤10 trang, video MP4 ≤3 phút quay sản phẩm chạy thật. Xem `docs/ROADMAP.md`.
 **Hạn:** nộp trước 18:00 03/12/2026.
 **Tài liệu:** `docs/product.md` (ý tưởng, ca demo), `docs/api-contract.md` (hợp đồng API — nguồn chuẩn cho cả hai phía).
 

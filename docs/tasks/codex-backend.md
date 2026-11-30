@@ -91,5 +91,17 @@ Thiết kế đầy đủ ở `docs/ARCHITECTURE.md` mục 9.2–9.3. Chỉ làm
 - Test bằng `TestClient.websocket_connect`: gửi chunk giả → nhận đúng thứ tự `partial*` rồi `final`; vượt giới hạn thời gian/kích thước → `error` rồi đóng; `AI_MODE=mock` không `DEMO_MODE` → `error` ngay.
 - Dừng ngay, báo lại trong `docs/tasks/codex-questions.md`, nếu thấy không kịp Giai đoạn 3 — `POST /shop/transcribe` đã đủ để nộp bài.
 
+## 16. Theo đề thi: deploy được và "hành động thay người dùng" (xem `docs/ROADMAP.md` Giai đoạn 2.1, `docs/product.md` mục "Trải nghiệm ưu tiên")
+**Ưu tiên trên mục 9–15.** Thứ tự: 16.0 → 16.1 → 16.2.
+- 16.0 Sẵn sàng chạy công khai (bắt buộc):
+  - `AI_MODE=live` gọi được nhà cung cấp LLM có API tương thích OpenAI qua `LLM_BASE_URL`/`LLM_MODEL_NAME`/`LLM_API_KEY` (đã có), kiểm tra với một model thật ngoài vLLM tự host.
+  - Câu lạ ở `live` phải ra intent hợp lý hoặc `needs_clarification` gọn — chạy `/eval` trên model thật sẽ deploy, ghi số vào `eval/results/`.
+  - Giới hạn request theo IP/`anon_id` cho `/shop/intent`, `/shop/transcribe` (trả 429 kèm câu tiếng Việt an toàn), giới hạn độ dài `text`.
+  - CORS chỉ cho domain frontend (biến môi trường); `/shop/demo/drift` tắt khi `DEMO_MODE` không bật (đã có) — bản công khai không bật.
+  - Thêm `Dockerfile` (hoặc tài liệu chạy) cho backend, đường dẫn `DB_PATH` trên ổ đĩa bền.
+  - Qua `security-reviewer` trước khi deploy.
+- 16.1 "Chuẩn bị đơn" (mô phỏng): `POST /shop/order/prepare` nhận `offer_id`, `size`, intent → chạy lại re-check rồi trả phiếu đơn (dữ kiện đều từ `core/`, không từ LLM) + cờ `simulated: true`. Không có endpoint thanh toán thật, không nhận thông tin thanh toán. Cập nhật `docs/api-contract.md` qua `docs/tasks/codex-questions.md` trước.
+- 16.2 Check `trust` trong `core/` (chủ đề Chống lừa đảo): `unverified/price_anomaly` khi `price_vnd` < 50% trung vị cùng `category` trong catalog; `unverified/low_reviews` khi `review_count` < 20; `unverified/url_mismatch` khi host của `url` khác domain khai báo của shop. Chỉ ảnh hưởng nhãn cảnh báo và thứ tự (nhóm có `unverified`), không biến thành `fail`. Unit test đủ 3 luật + ca biên. Catalog thêm 1–2 sản phẩm hư cấu "đáng ngờ". Qua `correctness-reviewer` và `data-guard`.
+
 ## Xong khi
 `python -m pytest -q && ruff check .` sạch; `uvicorn saleai.main:app` + frontend `NEXT_PUBLIC_USE_MOCKS=0` chạy được ca demo 4 bước ở mock. Câu hỏi → `docs/tasks/codex-questions.md`.
