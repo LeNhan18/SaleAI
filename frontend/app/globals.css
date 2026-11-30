@@ -1,0 +1,19 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Chip vừa đổi sau lệnh delta: nháy sáng một lần */
+@keyframes chip-flash {
+  0% { box-shadow: 0 0 0 0 rgba(216, 45, 139, 0.6); background-color: #ffe0ef; }
+  100% { box-shadow: 0 0 0 10px rgba(216, 45, 139, 0); }
+}
+.chip-flash {
+  animation: chip-flash 1.2s ease-out 2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chip-flash { animation: none; }
+}

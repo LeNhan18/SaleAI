@@ -1,0 +1,12 @@
+{
+  "name": "SaleAI — Mua đúng ngay lần đầu",
+  "short_name": "SaleAI",
+  "description": "Trợ lý mua sắm bằng giọng nói, kiểm tra size, tổng tiền cả ship và hạn giao.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#A50064",
+  "lang": "vi",
+  "icons": []
+}

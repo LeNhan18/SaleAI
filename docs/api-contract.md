@@ -1,0 +1,198 @@
+# Hợp đồng API SaleAI — v1.0 (30/11/2026)
+
+Nguồn chuẩn cho `backend/saleai/schemas/shop.py` và `frontend/lib/api.ts`. Agent không sửa file này; cần đổi → ghi vào `docs/tasks/<agent>-questions.md`.
+
+Quy ước: tiền là `int` VND; ngày là chuỗi ISO `YYYY-MM-DD`; thời điểm là ISO 8601 có múi giờ `+07:00`; mọi body JSON; lỗi trả `{"detail": "<câu tiếng Việt an toàn để hiển thị>"}`.
+
+## 1. Kiểu dữ liệu
+
+### DeadlineSpec — hạn nhận hàng do LLM hiểu, **ngày do code tính**
+```json
+{ "kind": "weekday", "weekday": 0, "inclusive": false, "date": null, "days": null }
+```
+- `kind`: `"weekday"` | `"date"` | `"days"`.
+- `weekday`: 0=Thứ Hai … 6=Chủ nhật (khi `kind=weekday`, lấy lần gần nhất **sau** hôm nay).
+- `inclusive`: `false` = "trước thứ Hai" (hạn cuối là ngày hôm trước); `true` = "trong/đến thứ Hai".
+- `date`: ISO khi `kind=date`. `days`: số ngày tính từ hôm nay khi `kind=days`.
+
+### ShoppingIntent
+```json
+{
+  "category": "ao_so_mi",
+  "occasion": "phong_van",
+  "keywords": ["công sở"],
+  "color": "trang",
+  "budget_max_vnd": 500000,
+  "deadline": { "kind": "weekday", "weekday": 0, "inclusive": false, "date": null, "days": null },
+  "deliver_by": "2026-12-06",
+  "fit": null,
+  "material_avoid": [],
+  "profile_mode": "self",
+  "save_profile": false,
+  "inferred_fields": ["category", "color"]
+}
+```
+- `inferred_fields`: trường AI suy ra từ ngữ cảnh mà người dùng không nói thẳng ("áo phỏng vấn" → `ao_so_mi`, màu `trang`). Frontend hiện chip có chữ "(gợi ý)". Người dùng nói rõ giá trị nào thì bỏ trường đó khỏi danh sách.
+- `category`: `"ao_so_mi" | "ao_thun" | "quan_tay" | "quan_jean" | "vay" | "khac"` hoặc `null`.
+- `color`: mã màu chuẩn hoá: `"trang" | "den" | "xanh_nhat" | "xanh_navy" | "xam" | "be" | "hong" | "khac"` hoặc `null`.
+- `budget_max_vnd`: trần **tổng tiền đến tay** (đã gồm ship).
+- `deliver_by`: hạn cuối nhận hàng (ngày cuối còn chấp nhận) — **backend tính** từ `deadline` + hôm nay; LLM không điền.
+- `fit`: `"om" | "regular" | "rong" | null` (null → dùng form trong hồ sơ, không có thì `regular`).
+- `profile_mode`: `"self"` (hồ sơ lâu dài) | `"temp"` (mua cho người khác, hồ sơ tạm).
+- `save_profile`: `true` chỉ khi người dùng nói rõ "lưu…".
+
+### IntentDelta — khi đổi yêu cầu giữa chừng
+```json
+{ "set": { "color": "xanh_nhat" }, "unset": [] }
+```
+Chỉ các khoá của `ShoppingIntent` trừ `deliver_by`. Backend áp delta, tính lại `deliver_by`, trả danh sách trường đã đổi.
+
+### Measurements & Profile
+```json
+{
+  "anon_id": "8f6c…",
+  "measurements": { "chest_cm": 92, "waist_cm": 78, "shoulder_cm": 44, "height_cm": 172, "weight_kg": 65 },
+  "fit_pref": "regular",
+  "region": "TP.HCM",
+  "default_budget_vnd": 500000,
+  "updated_at": "2026-12-04T09:00:00+07:00"
+}
+```
+Mọi trường trong `measurements` có thể `null`.
+
+### SizeChart
+```json
+{ "measure_type": "garment", "rows": [ { "size": "L", "chest_cm": 98, "shoulder_cm": 44, "length_cm": 72, "waist_cm": null } ] }
+```
+- `measure_type`: `"garment"` (số đo áo) | `"body"` (số đo cơ thể người mặc).
+
+### Offer — một biến thể cụ thể từ adapter
+```json
+{
+  "offer_id": "gio-oxford-xanhnhat",
+  "product_id": "gio-oxford",
+  "shop_id": "nha-may-gio",
+  "shop_name": "Nhà May Gió (HƯ CẤU)",
+  "title": "Sơ mi Oxford tay dài",
+  "url": "https://example.com/saleai-demo/gio-oxford",
+  "image_url": null,
+  "color": "xanh_nhat",
+  "color_label": "Xanh nhạt",
+  "category": "ao_so_mi",
+  "material": "Cotton Oxford",
+  "price_vnd": 399000,
+  "shipping_fee_vnd": 30000,
+  "verified_discount_vnd": 0,
+  "eta_from": "2026-12-05",
+  "eta_to": "2026-12-06",
+  "stock_by_size": { "M": 4, "L": 3, "XL": 0 },
+  "size_chart": { "measure_type": "garment", "rows": [] },
+  "rating": 4.8,
+  "review_count": 312,
+  "return_days": 7,
+  "source": "mock_catalog",
+  "checked_at": "2026-12-04T20:47:00+07:00"
+}
+```
+`stock_by_size`, `size_chart`, `eta_from/eta_to`, `shipping_fee_vnd` có thể `null` → kiểm tra tương ứng là `unverified`.
+
+### CheckResult
+```json
+{ "name": "budget", "status": "fail", "reason": "over_budget", "message": "459.000đ + ship 55.000đ = 514.000đ, vượt 500.000đ", "numbers": { "total_vnd": 514000, "budget_max_vnd": 500000 } }
+```
+- `name`: `"budget" | "size" | "stock" | "delivery" | "color" | "category"`.
+- `status`: `"pass" | "fail" | "unverified"`.
+- `reason` (mã cố định): `ok`, `over_budget`, `no_budget`, `no_size_chart`, `no_measurements`, `size_not_found`, `out_of_stock`, `stock_unknown`, `late`, `may_be_late`, `eta_unknown`, `no_deadline`, `color_mismatch`, `category_mismatch`.
+- `message`: câu tiếng Việt do **template code** sinh (không phải LLM).
+
+### RankedOffer
+```json
+{
+  "offer": { "…": "Offer" },
+  "total_vnd": 429000,
+  "recommended_size": "L",
+  "checks": [ { "…": "CheckResult" } ],
+  "all_pass": true,
+  "score": 0.86,
+  "reasons": ["Đủ mọi điều kiện", "Đánh giá 4,8★ (312)", "Đổi trả 7 ngày"],
+  "summary": "Mẫu này 429.000đ cả ship, size L theo bảng size của shop, dự kiến giao Chủ nhật."
+}
+```
+- Kết quả chính chỉ gồm offer **không có check nào `fail`**. Thứ tự: mọi check `pass` trước, có `unverified` sau; trong nhóm xếp theo `score` giảm dần. Tối đa 5. Có ít hơn thì trả đúng số đó.
+- `summary`: LLM viết từ dữ kiện đã kiểm chứng, qua judge; trượt thì template.
+
+### RelaxSuggestion
+```json
+{ "field": "budget_max_vnd", "new_value": 550000, "label": "Nới lên 550.000đ", "extra_results": 2 }
+```
+`field`: `"budget_max_vnd"` | `"deliver_by"`. Backend tính `extra_results` bằng cách chạy lại bộ lọc.
+
+## 2. Endpoint
+
+### `GET /health` → `{"status": "ok", "ai_mode": "mock"}`
+
+### `POST /shop/transcribe` (multipart `audio`: webm/ogg/wav/m4a ≤ 60 giây, ≤ 10MB)
+→ `{ "transcript": "Tìm áo phỏng vấn, dưới 500 nghìn cả ship, nhận trước thứ Hai.", "duration_ms": 3400 }`
+Mock: trả 422 `"Chế độ thử không nhận giọng nói, hãy gõ yêu cầu."` hoặc transcript mẫu nếu `DEMO_MODE=1`.
+
+### `POST /shop/intent`
+Request:
+```json
+{ "text": "Đổi sang xanh nhạt, giữ mọi thứ khác", "current": { "…": "ShoppingIntent | null" }, "anon_id": "8f6c…" }
+```
+Response:
+```json
+{ "intent": { "…": "ShoppingIntent (đã áp delta, đã tính deliver_by)" }, "mode": "delta", "changed_fields": ["color"], "needs_clarification": [] }
+```
+- `mode`: `"new"` khi `current` null hoặc câu là yêu cầu mới; `"delta"` khi sửa.
+- `needs_clarification`: danh sách trường bắt buộc còn thiếu (`"category"`) — frontend hỏi lại, không tự đoán.
+- Nếu `budget_max_vnd` của intent kết quả là null và hồ sơ (`profile_mode=self`) có `default_budget_vnd` thì backend điền vào `budget_max_vnd` và ghi `"budget_max_vnd"` vào `changed_fields`.
+
+### `POST /shop/search`
+Request:
+```json
+{ "intent": { "…": "ShoppingIntent" }, "anon_id": "8f6c…", "temp_profile": null }
+```
+- `profile_mode=self` → backend lấy hồ sơ theo `anon_id`; `temp` → dùng `temp_profile` (không lưu).
+Response:
+```json
+{
+  "intent": { "…": "ShoppingIntent" },
+  "results": [ { "…": "RankedOffer" } ],
+  "rejected": [ { "…": "RankedOffer (có ít nhất một check fail)" } ],
+  "relax_suggestions": [ { "…": "RelaxSuggestion" } ],
+  "profile_used": "self",
+  "checked_at": "2026-12-04T20:46:10+07:00"
+}
+```
+- `rejected`: tối đa 5 offer cùng danh mục/màu bị loại, ưu tiên offer bị loại vì đúng **một** điều kiện (để demo "vì sao bị loại").
+- `relax_suggestions`: chỉ có khi `results` < 3.
+
+### `POST /shop/offers/{offer_id}/recheck`
+Request: `{ "intent": { "…" }, "anon_id": "8f6c…", "temp_profile": null, "size": "L" }`
+Response:
+```json
+{
+  "status": "unchanged",
+  "changes": [ { "field": "price_vnd", "before": 399000, "after": 419000 } ],
+  "result": { "…": "RankedOffer | null" },
+  "open_url": "https://example.com/saleai-demo/gio-oxford",
+  "checked_at": "2026-12-04T20:47:05+07:00"
+}
+```
+- `status`: `"unchanged"` | `"changed"` (còn đạt) | `"no_longer_fits"` (thay đổi làm một check fail) | `"unavailable"` (adapter lỗi/quá thời gian → `result` là dữ liệu lần trước, các check liên quan `unverified`).
+- Thời gian chờ adapter tối đa 3 giây.
+
+### `GET /shop/profile?anon_id=…` → `Profile` hoặc 404
+### `PUT /shop/profile` body `Profile` → `Profile`
+### `DELETE /shop/profile?anon_id=…` → `{"deleted": true}`
+
+### `POST /shop/demo/drift` (chỉ khi `DEMO_MODE=1`, ngược lại 404)
+`{ "offer_id": "gio-oxford-xanhnhat", "price_vnd": 419000, "stock_by_size": { "L": 0 } }` → `{"ok": true}`. `{"reset": true}` khôi phục catalog gốc.
+
+## 3. Quy tắc tính (backend/saleai/core)
+- `total_vnd = price_vnd + shipping_fee_vnd − verified_discount_vnd` (không âm). `shipping_fee_vnd` null → `budget` unverified (`no_budget` dùng khi intent không có trần).
+- Size: `need_chest = chest_cm + ease[fit]` với `ease = {om: 4, regular: 8, rong: 14}` khi `measure_type=garment`; `body` thì so trực tiếp `chest_cm`. Chọn size nhỏ nhất có `row.chest_cm ≥ need_chest`; nếu bảng có `shoulder_cm` và hồ sơ có `shoulder_cm` thì loại size có `row.shoulder_cm < shoulder_cm − 1`. Không bảng size → `unverified/no_size_chart`; không số đo → `unverified/no_measurements`; không size nào đủ → `fail/size_not_found`.
+- Stock: theo `recommended_size` của đúng offer (màu đã cố định). `0` → `fail/out_of_stock`; khoá không có hoặc `stock_by_size` null → `unverified/stock_unknown`.
+- Delivery: `eta_to ≤ deliver_by` → pass; `eta_from > deliver_by` → `fail/late`; còn lại → `unverified/may_be_late`. Thiếu ETA → `unverified/eta_unknown`; intent không hạn → `pass/no_deadline`.
+- Score (0–1): 0,35 độ vừa (khoảng cách `row.chest_cm − need_chest`, gần 0–4cm là tốt nhất) + 0,25 đánh giá (rating/5, phạt nếu `review_count` < 20) + 0,20 đổi trả (`return_days`/7, tối đa 1) + 0,20 chất liệu (không thuộc `material_avoid`, cộng điểm nếu khớp `keywords`).

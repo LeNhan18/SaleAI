@@ -1,0 +1,388 @@
+{
+  "intent": {
+    "category": "ao_so_mi",
+    "occasion": "phong_van",
+    "keywords": [
+      "công sở"
+    ],
+    "color": "xanh_nhat",
+    "budget_max_vnd": 500000,
+    "deadline": {
+      "kind": "weekday",
+      "weekday": 0,
+      "inclusive": false,
+      "date": null,
+      "days": null
+    },
+    "deliver_by": "2026-12-06",
+    "fit": null,
+    "material_avoid": [],
+    "profile_mode": "self",
+    "save_profile": false,
+    "inferred_fields": [
+      "category"
+    ]
+  },
+  "results": [
+    {
+      "offer": {
+        "offer_id": "gio-oxford-xanhnhat",
+        "product_id": "gio-oxford",
+        "shop_id": "nha-may-gio",
+        "shop_name": "Nhà May Gió (HƯ CẤU)",
+        "title": "Sơ mi Oxford tay dài",
+        "url": "https://example.com/saleai-demo/gio-oxford",
+        "image_url": null,
+        "color": "xanh_nhat",
+        "color_label": "Xanh nhạt",
+        "category": "ao_so_mi",
+        "material": "Cotton Oxford",
+        "price_vnd": 399000,
+        "shipping_fee_vnd": 30000,
+        "verified_discount_vnd": 0,
+        "eta_from": "2026-12-05",
+        "eta_to": "2026-12-06",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 2
+        },
+        "size_chart": {
+          "measure_type": "garment",
+          "rows": [
+            {
+              "size": "M",
+              "chest_cm": 96.0,
+              "shoulder_cm": 42.0,
+              "length_cm": 70.0,
+              "waist_cm": null
+            },
+            {
+              "size": "L",
+              "chest_cm": 102.0,
+              "shoulder_cm": 44.0,
+              "length_cm": 72.0,
+              "waist_cm": null
+            },
+            {
+              "size": "XL",
+              "chest_cm": 108.0,
+              "shoulder_cm": 46.0,
+              "length_cm": 74.0,
+              "waist_cm": null
+            }
+          ]
+        },
+        "rating": 4.8,
+        "review_count": 312,
+        "return_days": 7,
+        "source": "mock_catalog",
+        "checked_at": "2026-12-04T20:46:10+07:00"
+      },
+      "total_vnd": 429000,
+      "recommended_size": "L",
+      "checks": [
+        {
+          "name": "budget",
+          "status": "pass",
+          "reason": "ok",
+          "message": "399.000đ + ship 30.000đ = 429.000đ, trong ngân sách 500.000đ",
+          "numbers": {
+            "total_vnd": 429000,
+            "budget_max_vnd": 500000
+          }
+        },
+        {
+          "name": "size",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Size L theo bảng size của shop (số đo áo: ngực 102cm, bạn cần ≥ 100cm)",
+          "numbers": {
+            "size": "L",
+            "need_chest_cm": 100,
+            "row_chest_cm": 102
+          }
+        },
+        {
+          "name": "stock",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Còn 3 áo size L màu xanh nhạt",
+          "numbers": {
+            "size": "L",
+            "stock": 3
+          }
+        },
+        {
+          "name": "delivery",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Dự kiến giao Thứ Bảy–Chủ nhật, kịp trước Thứ Hai",
+          "numbers": {
+            "eta_from": "2026-12-05",
+            "eta_to": "2026-12-06",
+            "deliver_by": "2026-12-06"
+          }
+        },
+        {
+          "name": "color",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Màu xanh nhạt",
+          "numbers": {}
+        }
+      ],
+      "all_pass": true,
+      "score": 0.88,
+      "reasons": [
+        "Đủ mọi điều kiện",
+        "Đánh giá 4,8★ (312)",
+        "Đổi trả 7 ngày"
+      ],
+      "summary": "Mẫu này 429.000đ cả ship, size L theo bảng size của shop, dự kiến giao Chủ nhật."
+    },
+    {
+      "offer": {
+        "offer_id": "lam-linen-xanhnhat",
+        "product_id": "lam-linen",
+        "shop_id": "tiem-vai-lam",
+        "shop_name": "Tiệm Vải Lam (HƯ CẤU)",
+        "title": "Sơ mi linen pha",
+        "url": "https://example.com/saleai-demo/lam-linen",
+        "image_url": null,
+        "color": "xanh_nhat",
+        "color_label": "Xanh nhạt",
+        "category": "ao_so_mi",
+        "material": "Linen pha cotton",
+        "price_vnd": 369000,
+        "shipping_fee_vnd": 28000,
+        "verified_discount_vnd": 0,
+        "eta_from": "2026-12-06",
+        "eta_to": "2026-12-08",
+        "stock_by_size": {
+          "M": 2,
+          "L": 4,
+          "XL": 1
+        },
+        "size_chart": {
+          "measure_type": "body",
+          "rows": [
+            {
+              "size": "M",
+              "chest_cm": 90.0,
+              "shoulder_cm": null,
+              "length_cm": 70.0,
+              "waist_cm": null
+            },
+            {
+              "size": "L",
+              "chest_cm": 94.0,
+              "shoulder_cm": null,
+              "length_cm": 72.0,
+              "waist_cm": null
+            },
+            {
+              "size": "XL",
+              "chest_cm": 100.0,
+              "shoulder_cm": null,
+              "length_cm": 74.0,
+              "waist_cm": null
+            }
+          ]
+        },
+        "rating": 4.6,
+        "review_count": 64,
+        "return_days": 5,
+        "source": "mock_catalog",
+        "checked_at": "2026-12-04T20:46:10+07:00"
+      },
+      "total_vnd": 397000,
+      "recommended_size": "L",
+      "checks": [
+        {
+          "name": "budget",
+          "status": "pass",
+          "reason": "ok",
+          "message": "369.000đ + ship 28.000đ = 397.000đ, trong ngân sách 500.000đ",
+          "numbers": {
+            "total_vnd": 397000,
+            "budget_max_vnd": 500000
+          }
+        },
+        {
+          "name": "size",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Size L theo bảng size của shop (số đo cơ thể: ngực 94cm, bạn cần ≥ 92cm)",
+          "numbers": {
+            "size": "L",
+            "need_chest_cm": 92,
+            "row_chest_cm": 94
+          }
+        },
+        {
+          "name": "stock",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Còn 4 áo size L màu xanh nhạt",
+          "numbers": {
+            "size": "L",
+            "stock": 4
+          }
+        },
+        {
+          "name": "delivery",
+          "status": "unverified",
+          "reason": "may_be_late",
+          "message": "Sàn dự kiến giao Chủ nhật–Thứ Ba, có thể giao trễ",
+          "numbers": {
+            "eta_from": "2026-12-06",
+            "eta_to": "2026-12-08",
+            "deliver_by": "2026-12-06"
+          }
+        },
+        {
+          "name": "color",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Màu xanh nhạt",
+          "numbers": {}
+        }
+      ],
+      "all_pass": false,
+      "score": 0.73,
+      "reasons": [
+        "Rẻ hơn 32.000đ",
+        "Có thể giao trễ"
+      ],
+      "summary": "Mẫu này 397.000đ cả ship, size L theo bảng size của shop, nhưng có thể giao sau Thứ Hai."
+    }
+  ],
+  "rejected": [
+    {
+      "offer": {
+        "offer_id": "pho-premium-xanhnhat",
+        "product_id": "pho-premium",
+        "shop_id": "hang-ao-pho",
+        "shop_name": "Hãng Áo Phố (HƯ CẤU)",
+        "title": "Sơ mi Premium chống nhăn",
+        "url": "https://example.com/saleai-demo/pho-premium",
+        "image_url": null,
+        "color": "xanh_nhat",
+        "color_label": "Xanh nhạt",
+        "category": "ao_so_mi",
+        "material": "Cotton chống nhăn",
+        "price_vnd": 480000,
+        "shipping_fee_vnd": 40000,
+        "verified_discount_vnd": 0,
+        "eta_from": "2026-12-05",
+        "eta_to": "2026-12-06",
+        "stock_by_size": {
+          "M": 2,
+          "L": 3,
+          "XL": 2
+        },
+        "size_chart": {
+          "measure_type": "garment",
+          "rows": [
+            {
+              "size": "M",
+              "chest_cm": 95.0,
+              "shoulder_cm": 42.0,
+              "length_cm": 70.0,
+              "waist_cm": null
+            },
+            {
+              "size": "L",
+              "chest_cm": 101.0,
+              "shoulder_cm": 44.0,
+              "length_cm": 72.0,
+              "waist_cm": null
+            },
+            {
+              "size": "XL",
+              "chest_cm": 107.0,
+              "shoulder_cm": 46.0,
+              "length_cm": 74.0,
+              "waist_cm": null
+            }
+          ]
+        },
+        "rating": 4.9,
+        "review_count": 58,
+        "return_days": 7,
+        "source": "mock_catalog",
+        "checked_at": "2026-12-04T20:46:10+07:00"
+      },
+      "total_vnd": 520000,
+      "recommended_size": "L",
+      "checks": [
+        {
+          "name": "budget",
+          "status": "fail",
+          "reason": "over_budget",
+          "message": "480.000đ + ship 40.000đ = 520.000đ, vượt 500.000đ",
+          "numbers": {
+            "total_vnd": 520000,
+            "budget_max_vnd": 500000
+          }
+        },
+        {
+          "name": "size",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Size L theo bảng size của shop (số đo áo: ngực 101cm, bạn cần ≥ 100cm)",
+          "numbers": {
+            "size": "L",
+            "need_chest_cm": 100,
+            "row_chest_cm": 101
+          }
+        },
+        {
+          "name": "stock",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Còn 3 áo size L màu xanh nhạt",
+          "numbers": {
+            "size": "L",
+            "stock": 3
+          }
+        },
+        {
+          "name": "delivery",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Dự kiến giao Thứ Bảy–Chủ nhật, kịp trước Thứ Hai",
+          "numbers": {
+            "eta_from": "2026-12-05",
+            "eta_to": "2026-12-06",
+            "deliver_by": "2026-12-06"
+          }
+        },
+        {
+          "name": "color",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Màu xanh nhạt",
+          "numbers": {}
+        }
+      ],
+      "all_pass": false,
+      "score": 0.75,
+      "reasons": [
+        "Vượt ngân sách sau khi cộng ship"
+      ],
+      "summary": "Giá niêm yết 480.000đ, cộng ship thành 520.000đ, vượt ngân sách."
+    }
+  ],
+  "relax_suggestions": [
+    {
+      "field": "budget_max_vnd",
+      "new_value": 550000,
+      "label": "Nới lên 550.000đ",
+      "extra_results": 1
+    }
+  ],
+  "profile_used": "self",
+  "checked_at": "2026-12-04T20:46:40+07:00"
+}

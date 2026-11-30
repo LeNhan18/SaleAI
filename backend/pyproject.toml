@@ -1,0 +1,32 @@
+[project]
+name = "saleai"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.115",
+  "pydantic>=2.8",
+  "python-multipart>=0.0.9",
+  "sqlmodel>=0.0.22",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6", "httpx>=0.27", "uvicorn>=0.30"]
+# Giọng nói → chữ trên GPU; cài riêng khi chạy AI thật
+voice = ["faster-whisper>=1.1"]
+# P1: đọc ảnh bảng size
+paddle = ["paddleocr[doc-parser]>=3.6.0,<4", "Pillow>=10,<13", "numpy>=1.26,<3", "protobuf>=7.36.1,<8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "T20"]   # T20 = cấm print() trong code
+ignore = ["B008", "UP046"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["T20"]

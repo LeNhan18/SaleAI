@@ -1,0 +1,42 @@
+"""Cấu hình đọc từ biến môi trường của tiến trình. Không đọc .env, không hard-code khoá hay endpoint."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _today_override() -> date | None:
+    raw = os.getenv("SALEAI_TODAY", "").strip()
+    return date.fromisoformat(raw) if raw else None
+
+
+@dataclass(frozen=True)
+class Settings:
+    # mock: intent/tóm tắt theo mẫu cố định, không gọi LLM/whisper (dựng UI, chạy test)
+    ai_mode: str = os.getenv("AI_MODE", "mock")
+    llm_base_url: str = os.getenv("LLM_BASE_URL", "")
+    llm_model_name: str = os.getenv("LLM_MODEL_NAME", "qwen2.5-7b")
+    llm_api_key: str = field(default_factory=lambda: os.getenv("LLM_API_KEY", ""), repr=False)
+    whisper_model: str = os.getenv("WHISPER_MODEL", "large-v3-turbo")
+    whisper_device: str = os.getenv("WHISPER_DEVICE", "cuda")
+    catalog_dir: Path = Path(os.getenv("CATALOG_DIR", str(REPO_ROOT / "data" / "catalog")))
+    db_path: Path = Path(os.getenv("DB_PATH", str(REPO_ROOT / "backend" / ".data" / "saleai.sqlite3")))
+    demo_mode: bool = os.getenv("DEMO_MODE", "0") == "1"
+    today: date | None = field(default_factory=_today_override)
+
+
+settings = Settings()
+
+
+def today() -> date:
+    """Hôm nay theo giờ Việt Nam; ghim bằng SALEAI_TODAY khi test/quay demo."""
+    if settings.today:
+        return settings.today
+    from datetime import datetime, timedelta, timezone
+
+    return datetime.now(timezone(timedelta(hours=7))).date()
