@@ -6,12 +6,14 @@ import {
   getAnonId,
   parseIntent,
   search,
+  type RelaxSuggestion,
   type SearchResponse,
   type ShoppingIntent,
 } from "@/lib/api";
 import { ConditionChips } from "./ConditionChips";
 import { ErrorState } from "./ErrorState";
 import { LoadingState } from "./LoadingState";
+import { SearchResults } from "./SearchResults";
 import { VoiceRequestBox } from "./VoiceRequestBox";
 
 export function ShopWorkspace() {
@@ -87,6 +89,39 @@ export function ShopWorkspace() {
     void runSearch(nextIntent);
   }
 
+  function handleApplyRelax(suggestion: RelaxSuggestion) {
+    if (!intent) return;
+    let nextIntent: ShoppingIntent;
+    if (suggestion.field === "budget_max_vnd" && typeof suggestion.new_value === "number") {
+      nextIntent = {
+        ...intent,
+        budget_max_vnd: suggestion.new_value,
+        inferred_fields: intent.inferred_fields.filter((f) => f !== "budget_max_vnd"),
+      };
+    } else if (suggestion.field === "deliver_by" && typeof suggestion.new_value === "string") {
+      nextIntent = {
+        ...intent,
+        deadline: {
+          kind: "date",
+          weekday: null,
+          inclusive: true,
+          date: suggestion.new_value,
+          days: null,
+        },
+        deliver_by: suggestion.new_value,
+        inferred_fields: intent.inferred_fields.filter((f) => f !== "deadline"),
+      };
+    } else {
+      return;
+    }
+
+    setIntent(nextIntent);
+    setLastMode("delta");
+    setChangedFields([suggestion.field]);
+    setFlashVersion((v) => v + 1);
+    void runSearch(nextIntent);
+  }
+
   return (
     <div className="space-y-4 pb-8">
       <VoiceRequestBox
@@ -119,10 +154,12 @@ export function ShopWorkspace() {
       ) : null}
 
       {!loadingMessage && searchData ? (
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-700 shadow-sm">
-          Đã kiểm chứng xong: tìm thấy{" "}
-          <strong className="text-teal-700">{searchData.results.length}</strong> mẫu phù hợp.
-        </section>
+        <SearchResults
+          results={searchData.results}
+          relaxSuggestions={searchData.relax_suggestions}
+          isBusy={loadingMessage !== null}
+          onApplyRelax={handleApplyRelax}
+        />
       ) : null}
     </div>
   );
