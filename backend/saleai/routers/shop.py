@@ -1,8 +1,26 @@
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 
-from saleai.schemas.shop import RecheckRequest, RecheckResponse, SearchRequest, SearchResponse
+from saleai.ai.errors import AIUnavailable
+from saleai.schemas.shop import (
+    IntentRequest,
+    IntentResponse,
+    RecheckRequest,
+    RecheckResponse,
+    SearchRequest,
+    SearchResponse,
+)
+from saleai.services import intent, profiles
 
 router = APIRouter(prefix="/shop")
+
+
+@router.post("/intent", response_model=IntentResponse)
+def parse_intent(body: IntentRequest, request: Request) -> IntentResponse:
+    profile = profiles.get(request.app.state.engine, body.anon_id)
+    try:
+        return intent.parse(body, profile, request.app.state.settings)
+    except AIUnavailable as exc:
+        raise HTTPException(502, str(exc)) from None
 
 
 @router.post("/search", response_model=SearchResponse)
