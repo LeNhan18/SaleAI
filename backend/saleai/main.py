@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 
 from saleai.adapters.mock_catalog import MockMarketplaceAdapter
 from saleai.config import Settings, settings
-from saleai.routers import demo, profile, shop
+from saleai.routers import demo, profile, shop, voice
 from saleai.services import profiles
 from saleai.services.shop import ShopService
 
@@ -37,6 +37,7 @@ def create_app(config: Settings = settings) -> FastAPI:
     application.include_router(shop.router)
     application.include_router(profile.router)
     application.include_router(demo.router)
+    application.include_router(voice.router)
 
     @application.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
