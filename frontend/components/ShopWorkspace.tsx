@@ -184,7 +184,7 @@ export function ShopWorkspace() {
 
       {!loadingMessage && searchData ? (
         <div ref={resultsSectionRef} className="scroll-mt-16 space-y-4">
-          {searchData.unavailable_shops?.length ? (
+          {searchData.unavailable_shops.length ? (
             <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
               Chưa tải được {searchData.unavailable_shops.join(", ")}. Đây là kết quả từ các shop còn phản hồi.
             </p>

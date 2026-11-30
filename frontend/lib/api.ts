@@ -95,12 +95,12 @@ export type Offer = {
   price_vnd: number;
   shipping_fee_vnd: number | null;
   verified_discount_vnd: number;
-  momo_voucher_vnd?: number;
+  momo_voucher_vnd: number;
   eta_from: string | null;
   eta_to: string | null;
   stock_by_size: Record<string, number> | null;
-  variant_size?: string | null;
-  in_stock?: boolean | null;
+  variant_size: string | null;
+  in_stock: boolean | null;
   size_chart: SizeChart | null;
   rating: number | null;
   review_count: number;
@@ -170,7 +170,7 @@ export type SearchResponse = {
   relax_suggestions: RelaxSuggestion[];
   profile_used: "self" | "temp" | "none";
   checked_at: string;
-  unavailable_shops?: string[];
+  unavailable_shops: string[];
 };
 
 export type FieldChange = { field: string; before: number | string | null; after: number | string | null };

@@ -53,23 +53,23 @@
           "rows": [
             {
               "size": "M",
-              "chest_cm": 96.0,
-              "shoulder_cm": 42.0,
-              "length_cm": 70.0,
+              "chest_cm": 96,
+              "shoulder_cm": 42,
+              "length_cm": 70,
               "waist_cm": null
             },
             {
               "size": "L",
-              "chest_cm": 102.0,
-              "shoulder_cm": 44.0,
-              "length_cm": 72.0,
+              "chest_cm": 102,
+              "shoulder_cm": 44,
+              "length_cm": 72,
               "waist_cm": null
             },
             {
               "size": "XL",
-              "chest_cm": 108.0,
-              "shoulder_cm": 46.0,
-              "length_cm": 74.0,
+              "chest_cm": 108,
+              "shoulder_cm": 46,
+              "length_cm": 74,
               "waist_cm": null
             }
           ]
@@ -78,7 +78,9 @@
         "review_count": 312,
         "return_days": 7,
         "source": "mock_catalog",
-        "checked_at": "2026-12-04T20:46:10+07:00"
+        "checked_at": "2026-12-04T20:46:10+07:00",
+        "variant_size": null,
+        "in_stock": null
       },
       "total_vnd": 409000,
       "recommended_size": "L",
@@ -170,23 +172,23 @@
           "rows": [
             {
               "size": "M",
-              "chest_cm": 90.0,
+              "chest_cm": 90,
               "shoulder_cm": null,
-              "length_cm": 70.0,
+              "length_cm": 70,
               "waist_cm": null
             },
             {
               "size": "L",
-              "chest_cm": 94.0,
+              "chest_cm": 94,
               "shoulder_cm": null,
-              "length_cm": 72.0,
+              "length_cm": 72,
               "waist_cm": null
             },
             {
               "size": "XL",
-              "chest_cm": 100.0,
+              "chest_cm": 100,
               "shoulder_cm": null,
-              "length_cm": 74.0,
+              "length_cm": 74,
               "waist_cm": null
             }
           ]
@@ -195,7 +197,10 @@
         "review_count": 64,
         "return_days": 5,
         "source": "mock_catalog",
-        "checked_at": "2026-12-04T20:46:10+07:00"
+        "checked_at": "2026-12-04T20:46:10+07:00",
+        "momo_voucher_vnd": 0,
+        "variant_size": null,
+        "in_stock": null
       },
       "total_vnd": 397000,
       "recommended_size": "L",
@@ -288,23 +293,23 @@
           "rows": [
             {
               "size": "M",
-              "chest_cm": 95.0,
-              "shoulder_cm": 42.0,
-              "length_cm": 70.0,
+              "chest_cm": 95,
+              "shoulder_cm": 42,
+              "length_cm": 70,
               "waist_cm": null
             },
             {
               "size": "L",
-              "chest_cm": 101.0,
-              "shoulder_cm": 44.0,
-              "length_cm": 72.0,
+              "chest_cm": 101,
+              "shoulder_cm": 44,
+              "length_cm": 72,
               "waist_cm": null
             },
             {
               "size": "XL",
-              "chest_cm": 107.0,
-              "shoulder_cm": 46.0,
-              "length_cm": 74.0,
+              "chest_cm": 107,
+              "shoulder_cm": 46,
+              "length_cm": 74,
               "waist_cm": null
             }
           ]
@@ -313,7 +318,10 @@
         "review_count": 58,
         "return_days": 7,
         "source": "mock_catalog",
-        "checked_at": "2026-12-04T20:46:10+07:00"
+        "checked_at": "2026-12-04T20:46:10+07:00",
+        "momo_voucher_vnd": 0,
+        "variant_size": null,
+        "in_stock": null
       },
       "total_vnd": 520000,
       "recommended_size": "L",
@@ -385,5 +393,6 @@
     }
   ],
   "profile_used": "self",
-  "checked_at": "2026-12-04T20:46:40+07:00"
+  "checked_at": "2026-12-04T20:46:40+07:00",
+  "unavailable_shops": []
 }
