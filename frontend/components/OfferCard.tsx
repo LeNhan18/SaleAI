@@ -92,6 +92,11 @@ export function OfferCard({ ranked, onSelect }: OfferCardProps) {
                 đã trừ {formatVnd(offer.verified_discount_vnd)}
               </div>
             ) : null}
+            {(offer.momo_voucher_vnd ?? 0) > 0 ? (
+              <div className="text-xs font-bold text-teal-700">
+                − Voucher MoMo {formatVnd(offer.momo_voucher_vnd ?? 0)}
+              </div>
+            ) : null}
           </div>
         </div>
 
