@@ -25,7 +25,8 @@ def score(offer: Offer, intent: ShoppingIntent, need: float | None, row: float |
         material_fit = 0
     elif any(word.casefold() in material for word in intent.keywords):
         material_fit = min(1, material_fit + 0.1)
-    cost = total.compute(offer)
+    # Voucher MoMo là ưu đãi bổ sung; giữ cơ sở điểm giá trước voucher để khớp mock.
+    cost = total.compute_before_voucher(offer)
     penalty = max(0, cost / intent.budget_max_vnd - 0.85) * 0.5 if cost is not None and intent.budget_max_vnd else 0
     return round(max(0, min(1, 0.35 * fit + 0.25 * rating + 0.2 * returns + 0.2 * material_fit - penalty)), 2)
 

@@ -45,7 +45,7 @@ def test_search_and_rechecks_match_fixtures(client):
     assert result["status"] == "no_longer_fits"
     assert {"field": "stock_by_size.L", "before": 3, "after": 0} in result["changes"]
     assert client.post("/shop/demo/drift", json={"reset": True}).is_success
-    assert client.post(url, json=request).json()["result"]["total_vnd"] == 429000
+    assert client.post(url, json=request).json()["result"]["total_vnd"] == 409000
 
 
 def test_profile_persistence_isolation_temp_and_delete(client, tmp_path):

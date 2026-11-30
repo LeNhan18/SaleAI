@@ -17,11 +17,11 @@ def test_mock_never_calls_llm_and_live_judges_with_fallback(monkeypatch):
 
     def fake(system, user, **kwargs):
         calls.append(user)
-        return {"text": "429.000đ cả ship, size L."}
+        return {"text": "409.000đ cả ship, size L."}
 
     monkeypatch.setattr(summary.llm_client, "chat_json", fake)
     live = replace(settings, ai_mode="live")
-    assert summary.generate(result, live) == "429.000đ cả ship, size L."
+    assert summary.generate(result, live) == "409.000đ cả ship, size L."
     assert result.offer.title not in calls[0] and result.offer.shop_name not in calls[0]
     monkeypatch.setattr(summary.llm_client, "chat_json", lambda *a, **k: {"text": "Giao ngày 9"})
     assert summary.generate(result, live) == result.summary

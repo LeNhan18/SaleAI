@@ -1,0 +1,37 @@
+{
+  "intent": {
+    "category": "ao_so_mi",
+    "occasion": "phong_van",
+    "keywords": [
+      "công sở"
+    ],
+    "color": "trang",
+    "budget_max_vnd": 500000,
+    "deadline": {
+      "kind": "weekday",
+      "weekday": 0,
+      "inclusive": false,
+      "date": null,
+      "days": null
+    },
+    "deliver_by": "2026-12-06",
+    "fit": null,
+    "material_avoid": [],
+    "profile_mode": "self",
+    "save_profile": false,
+    "inferred_fields": [
+      "category",
+      "color"
+    ]
+  },
+  "mode": "new",
+  "changed_fields": [
+    "category",
+    "occasion",
+    "keywords",
+    "color",
+    "budget_max_vnd",
+    "deadline"
+  ],
+  "needs_clarification": []
+}

@@ -8,7 +8,7 @@ from saleai.adapters.mock_catalog import MockMarketplaceAdapter
 from saleai.core import rank
 from saleai.schemas.shop import Profile, ShoppingIntent
 
-MOCKS = Path(__file__).resolve().parents[3] / "frontend/mocks"
+MOCKS = Path(__file__).resolve().parents[1] / "fixtures/frontend"
 
 
 def fixture(name):

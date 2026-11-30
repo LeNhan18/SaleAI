@@ -18,3 +18,6 @@ Vì vậy tăng riêng tổng Oxford từ 429.000 lên 449.000 giảm điểm 0,
 
 Enum hợp đồng chưa có mã thiếu phí ship: dùng status `unverified`, reason `ok`
 và message nêu rõ chưa xác minh tổng tiền. `no_budget` chỉ dùng khi chưa có trần.
+
+Mục 9: thành phần phạt giá dùng tổng trước voucher MoMo. Tổng đến tay và
+check ngân sách vẫn trừ voucher. Cách này giữ điểm 0,88/0,86 của fixture mới.

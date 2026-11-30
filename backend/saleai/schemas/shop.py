@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime as dt
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Category = Literal["ao_so_mi", "ao_thun", "quan_tay", "quan_jean", "vay", "khac"]
 Color = Literal["trang", "den", "xanh_nhat", "xanh_navy", "xam", "be", "hong", "khac"]
@@ -101,6 +101,7 @@ class Offer(_Model):
     price_vnd: int = Field(ge=0)
     shipping_fee_vnd: int | None = Field(default=None, ge=0)
     verified_discount_vnd: int = Field(default=0, ge=0)
+    momo_voucher_vnd: int = Field(default=0, ge=0)
     eta_from: dt.date | None = None
     eta_to: dt.date | None = None
     stock_by_size: dict[str, int] | None = None
@@ -110,6 +111,12 @@ class Offer(_Model):
     return_days: int | None = Field(default=None, ge=0)
     source: Literal["mock_catalog"] = "mock_catalog"
     checked_at: dt.datetime
+
+    @model_validator(mode="after")
+    def voucher_within_gross(self) -> Offer:
+        if self.shipping_fee_vnd is not None and self.momo_voucher_vnd > self.price_vnd + self.shipping_fee_vnd:
+            raise ValueError("Voucher không được vượt giá và phí giao hàng.")
+        return self
 
 
 class CheckResult(_Model):

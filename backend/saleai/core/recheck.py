@@ -6,7 +6,7 @@ def compare(before: RankedOffer | None, after: RankedOffer, size: str | None) ->
     if before is None:
         return []
     changes = []
-    for field in ["price_vnd", "shipping_fee_vnd"]:
+    for field in ["price_vnd", "shipping_fee_vnd", "momo_voucher_vnd"]:
         old, new = getattr(before.offer, field), getattr(after.offer, field)
         if old != new:
             changes.append(FieldChange(field=field, before=old, after=new))

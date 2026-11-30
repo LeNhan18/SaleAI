@@ -19,7 +19,7 @@ def test_summary_provenance_for_numbers_sizes_dates_and_risks():
     result = verified()
     data, numbers, sizes = facts(result)
     assert "title" not in data and "shop_name" not in data
-    assert acceptable("429.000đ cả ship, size L, giao Chủ nhật.", result, numbers, sizes)
+    assert acceptable("409.000đ cả ship, size L, giao Chủ nhật.", result, numbers, sizes)
     assert not acceptable("Giao ngày 9", result, numbers, sizes)
     assert not acceptable("Giao ngày 12", result, numbers, sizes)
     assert not acceptable("Giao 2026-12-12", result, numbers, sizes)
@@ -35,7 +35,7 @@ def test_summary_provenance_for_numbers_sizes_dates_and_risks():
     assert not acceptable("XL rất đẹp", result, numbers, sizes)
     assert not acceptable("Cam kết vừa", result, numbers, sizes)
     result.all_pass = False
-    assert not acceptable("429.000đ cả ship", result, numbers, sizes)
+    assert not acceptable("409.000đ cả ship", result, numbers, sizes)
 
 
 def test_price_change_reason():

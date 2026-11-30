@@ -31,9 +31,9 @@ def test_deadline(spec, expected):
 
 
 def test_total_boundary_missing_discount(offer):
-    assert total.compute(offer) == 429000
-    assert total.check_budget(offer, 429000).status == "pass"
-    assert total.check_budget(offer, 428999).reason == "over_budget"
+    assert total.compute(offer) == 409000
+    assert total.check_budget(offer, 409000).status == "pass"
+    assert total.check_budget(offer, 408999).reason == "over_budget"
     assert total.check_budget(offer, None).status == "unverified"
     assert total.check_budget(offer, None).reason == "no_budget"
     missing = offer.model_copy(update={"shipping_fee_vnd": None})
