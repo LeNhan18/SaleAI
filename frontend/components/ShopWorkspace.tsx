@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ApiError,
   getAnonId,
@@ -33,6 +33,13 @@ export function ShopWorkspace() {
   const [retryAction, setRetryAction] = useState<(() => void) | null>(null);
   const [selectedOffer, setSelectedOffer] = useState<RankedOffer | null>(null);
   const [tempProfile, setTempProfile] = useState<Profile | null>(null);
+  const resultsSectionRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!loadingMessage && searchData && resultsSectionRef.current) {
+      resultsSectionRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [loadingMessage, searchData]);
 
   async function runSearch(targetIntent: ShoppingIntent, overrideTempProfile?: Profile | null) {
     setErrorMessage(null);
@@ -176,7 +183,12 @@ export function ShopWorkspace() {
       ) : null}
 
       {!loadingMessage && searchData ? (
-        <>
+        <div ref={resultsSectionRef} className="scroll-mt-16 space-y-4">
+          {searchData.unavailable_shops?.length ? (
+            <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
+              Chưa tải được {searchData.unavailable_shops.join(", ")}. Đây là kết quả từ các shop còn phản hồi.
+            </p>
+          ) : null}
           <SearchResults
             results={searchData.results}
             relaxSuggestions={searchData.relax_suggestions}
@@ -189,7 +201,7 @@ export function ShopWorkspace() {
             key={searchData.checked_at}
             rejected={searchData.rejected}
           />
-        </>
+        </div>
       ) : null}
 
       {selectedOffer && intent ? (

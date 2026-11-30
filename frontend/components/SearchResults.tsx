@@ -15,7 +15,7 @@ export type SearchResultsProps = {
 };
 
 function TrustCompareBlock() {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
 
   return (
     <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-3.5">
@@ -78,7 +78,7 @@ function TrustCompareBlock() {
               ✓
             </span>
             <p className="leading-snug font-medium">
-              SaleAI: luôn hiện tổng tiền đến tay đã gồm ship, không để bạn bất ngờ khi thanh toán.
+              SaleAI: hiện tổng đến tay khi có phí ship và báo rõ khi cần kiểm tra tại shop.
             </p>
           </div>
         </div>
@@ -104,7 +104,9 @@ export function SearchResults({
           <SaleMascot mood={results.length > 0 ? "celebrate" : "oops"} size="xs" />
           <h2 className="text-base font-extrabold text-slate-900">
             {results.length > 0
-              ? `Có ${results.length} mẫu đạt đủ điều kiện`
+              ? results.every((result) => result.all_pass)
+                ? `Có ${results.length} mẫu đạt đủ điều kiện`
+                : `Có ${results.length} mẫu để xem và đối chiếu`
               : "Chưa có mẫu nào đạt đủ điều kiện"}
           </h2>
         </div>
@@ -115,7 +117,7 @@ export function SearchResults({
 
       {rejectedCount > 0 ? (
         <p className="px-1 text-xs font-bold text-teal-800">
-          Đã tránh {rejectedCount} đơn sai size/ngân sách/tồn kho
+          Đã loại {rejectedCount} lựa chọn chưa đạt điều kiện
         </p>
       ) : null}
 
