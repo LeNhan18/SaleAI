@@ -74,6 +74,23 @@ Thứ tự = ưu tiên làm. Nhóm A là điều kiện để không mất đi�
 
 Mỗi mục là việc riêng, một commit; A làm trước khi deploy đóng băng, C chỉ làm khi A + deploy xong. Phân việc ở `docs/tasks/agy-frontend.md` mục 8 và `docs/tasks/codex-backend.md` mục 16.
 
+## Mở rộng sang mảng khác (cho slide "Tiềm năng tác động" — không làm trong bản nộp)
+Thứ dùng lại được không phải giọng nói mà là chuỗi **AI hiểu yêu cầu → code kiểm chứng dữ kiện → kiểm tra lại ngay trước khi hành động**. Mảng mới = thêm adapter nguồn dữ liệu + vài luật kiểm tra trong `core/`; lớp AI, xếp hạng, re-check, giao diện giữ nguyên.
+
+| Mảng | Câu người dùng nói | Code kiểm chứng gì | Chủ đề đề thi |
+|---|---|---|---|
+| Vé phim, máy bay, tàu xe (có sẵn trong app MoMo) | "2 vé tối thứ Sáu, ngồi cạnh nhau, dưới 300 nghìn" | Ghế còn, tổng tiền gồm phí dịch vụ, giờ chiếu kịp | Trợ lý mua sắm/thanh toán |
+| Hoá đơn, nạp tiền | "Trả tiền điện nước tháng này" | Số tiền so với các kỳ trước, cảnh báo tăng bất thường, nhắc trước hạn | Trợ lý thanh toán/tài chính |
+| Chuyển tiền bằng giọng nói | "Chuyển cho mẹ 500 nghìn" | Người nhận khớp danh bạ đã lưu, cảnh báo người nhận mới hoặc số lớn bất thường; luôn có bước xác nhận do người dùng bấm | Trợ lý thanh toán + Chống lừa đảo |
+| Kiểm tra trước khi trả tiền | Dán link shop/tin nhắn | Giá thấp bất thường, shop ít đánh giá, link không khớp domain (check `trust` đã thiết kế) | Chống lừa đảo |
+| Khoản vay, ví trả sau | "Vay 10 triệu trả trong 6 tháng" | Tổng chi phí thật (lãi + phí) so với quảng cáo "0%" — nhạy cảm pháp lý, chỉ ở lộ trình | Trợ lý tài chính + Chống lừa đảo |
+| Đồ ăn, đi chợ | "Bữa tối 4 người dưới 300 nghìn, giao trước 7 giờ, không hải sản" | Dị ứng là kiểm tra cứng, tổng tiền, giờ giao | Trợ lý mua sắm |
+| Khách sạn, du lịch | "Đà Lạt 2 đêm, dưới 1 triệu/đêm, huỷ miễn phí" | Chính sách huỷ, tổng tiền gồm thuế phí | Trợ lý mua sắm |
+| Trợ lý cho người bán | Shop chụp bảng size | Sinh `SizeChart` chuẩn (PaddleOCR), soát mô tả khớp dữ liệu → giảm đổi trả | Trợ lý bán hàng |
+| Người lớn tuổi, khiếm thị | Toàn bộ luồng bằng giọng nói | Như trên, kèm đọc to kết quả | Tác động xã hội |
+
+Gợi ý trang slide: một sơ đồ "lõi kiểm chứng ở giữa, các adapter xung quanh" + 3 mảng gần MoMo nhất (vé, chuyển tiền an toàn, kiểm tra trước khi trả tiền).
+
 ## Dữ liệu
 Không sàn nào công khai API cho bên thứ ba lấy tồn kho theo biến thể, bảng size, ngày giao. Bản demo dùng **catalog hư cấu** (`data/catalog/`) qua lớp adapter; code kiểm chứng chạy thật trên dữ liệu đó. Lộ trình: adapter cho nguồn đối tác chính thức, không đổi lõi.
 
