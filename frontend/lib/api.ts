@@ -14,7 +14,7 @@ export { formatVnd, formatIsoDateVi } from "./format";
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS === "1";
 
-export type Category = "ao_so_mi" | "ao_thun" | "quan_tay" | "quan_jean" | "vay" | "khac";
+export type Category = "ao_so_mi" | "ao_thun" | "quan_tay" | "quan_jean" | "vay" | "tui_xach" | "khac";
 export type Color = "trang" | "den" | "xanh_nhat" | "xanh_navy" | "xam" | "be" | "hong" | "khac";
 export type Fit = "om" | "regular" | "rong";
 export type ProfileMode = "self" | "temp";
@@ -88,7 +88,7 @@ export type Offer = {
   title: string;
   url: string;
   image_url: string | null;
-  color: Color;
+  color: Color | null;
   color_label: string;
   category: Category;
   material: string | null;
@@ -99,11 +99,13 @@ export type Offer = {
   eta_from: string | null;
   eta_to: string | null;
   stock_by_size: Record<string, number> | null;
+  variant_size?: string | null;
+  in_stock?: boolean | null;
   size_chart: SizeChart | null;
   rating: number | null;
   review_count: number;
   return_days: number | null;
-  source: "mock_catalog";
+  source: "mock_catalog" | "woocommerce";
   checked_at: string;
 };
 
@@ -123,6 +125,7 @@ export type CheckReason =
   | "eta_unknown"
   | "no_deadline"
   | "color_mismatch"
+  | "color_unknown"
   | "category_mismatch";
 
 export type CheckResult = {
@@ -167,6 +170,7 @@ export type SearchResponse = {
   relax_suggestions: RelaxSuggestion[];
   profile_used: "self" | "temp" | "none";
   checked_at: string;
+  unavailable_shops?: string[];
 };
 
 export type FieldChange = { field: string; before: number | string | null; after: number | string | null };

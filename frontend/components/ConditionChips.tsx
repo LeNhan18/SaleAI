@@ -33,6 +33,7 @@ const CATEGORY_OPTIONS: Category[] = [
   "quan_tay",
   "quan_jean",
   "vay",
+  "tui_xach",
   "khac",
 ];
 

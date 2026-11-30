@@ -6,6 +6,7 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   quan_tay: "Quần tây",
   quan_jean: "Quần jean",
   vay: "Váy",
+  tui_xach: "Túi xách",
   khac: "Khác",
 };
 
@@ -88,6 +89,8 @@ export function getUnverifiedLabel(reason: CheckReason): string {
       return "Chưa xác nhận độ vừa";
     case "no_measurements":
       return "Chưa có số đo";
+    case "color_unknown":
+      return "Chưa rõ màu";
     case "stock_unknown":
     case "eta_unknown":
     default:
