@@ -17,6 +17,8 @@ node_modules/
 # Harness
 .claude/session-data/
 .claude/settings.local.json
+# Video demo xuất ra (file lớn, không commit)
+demo-video/
 # Eval, clone agent
 eval/results/
 agents/
