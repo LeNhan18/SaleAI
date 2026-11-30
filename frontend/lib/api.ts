@@ -95,7 +95,7 @@ export type Offer = {
   price_vnd: number;
   shipping_fee_vnd: number | null;
   verified_discount_vnd: number;
-  momo_voucher_vnd: number;
+  momo_voucher_vnd?: number;
   eta_from: string | null;
   eta_to: string | null;
   stock_by_size: Record<string, number> | null;
