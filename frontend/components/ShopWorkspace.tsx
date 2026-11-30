@@ -6,6 +6,7 @@ import {
   getAnonId,
   parseIntent,
   search,
+  type RankedOffer,
   type RelaxSuggestion,
   type SearchResponse,
   type ShoppingIntent,
@@ -13,6 +14,7 @@ import {
 import { ConditionChips } from "./ConditionChips";
 import { ErrorState } from "./ErrorState";
 import { LoadingState } from "./LoadingState";
+import { RecheckSheet } from "./RecheckSheet";
 import { RejectedOffers } from "./RejectedOffers";
 import { SearchResults } from "./SearchResults";
 import { VoiceRequestBox } from "./VoiceRequestBox";
@@ -27,6 +29,7 @@ export function ShopWorkspace() {
   const [loadingMessage, setLoadingMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [retryAction, setRetryAction] = useState<(() => void) | null>(null);
+  const [selectedOffer, setSelectedOffer] = useState<RankedOffer | null>(null);
 
   async function runSearch(targetIntent: ShoppingIntent) {
     setErrorMessage(null);
@@ -160,6 +163,7 @@ export function ShopWorkspace() {
             results={searchData.results}
             relaxSuggestions={searchData.relax_suggestions}
             isBusy={loadingMessage !== null}
+            onSelectOffer={(ranked) => setSelectedOffer(ranked)}
             onApplyRelax={handleApplyRelax}
           />
           <RejectedOffers
@@ -167,6 +171,15 @@ export function ShopWorkspace() {
             rejected={searchData.rejected}
           />
         </>
+      ) : null}
+
+      {selectedOffer && intent ? (
+        <RecheckSheet
+          ranked={selectedOffer}
+          intent={intent}
+          tempProfile={null}
+          onClose={() => setSelectedOffer(null)}
+        />
       ) : null}
     </div>
   );
