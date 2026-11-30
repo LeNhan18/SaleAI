@@ -6,6 +6,7 @@ import {
   getAnonId,
   parseIntent,
   search,
+  type Profile,
   type RankedOffer,
   type RelaxSuggestion,
   type SearchResponse,
@@ -17,6 +18,7 @@ import { LoadingState } from "./LoadingState";
 import { RecheckSheet } from "./RecheckSheet";
 import { RejectedOffers } from "./RejectedOffers";
 import { SearchResults } from "./SearchResults";
+import { TempProfileCard } from "./TempProfileCard";
 import { VoiceRequestBox } from "./VoiceRequestBox";
 
 export function ShopWorkspace() {
@@ -30,14 +32,19 @@ export function ShopWorkspace() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [retryAction, setRetryAction] = useState<(() => void) | null>(null);
   const [selectedOffer, setSelectedOffer] = useState<RankedOffer | null>(null);
+  const [tempProfile, setTempProfile] = useState<Profile | null>(null);
 
-  async function runSearch(targetIntent: ShoppingIntent) {
+  async function runSearch(targetIntent: ShoppingIntent, overrideTempProfile?: Profile | null) {
     setErrorMessage(null);
-    setRetryAction(() => () => void runSearch(targetIntent));
+    const activeTemp =
+      targetIntent.profile_mode === "temp"
+        ? (overrideTempProfile !== undefined ? overrideTempProfile : tempProfile)
+        : null;
+    setRetryAction(() => () => void runSearch(targetIntent, activeTemp));
     setLoadingMessage("Đang kiểm tra size, tổng tiền cả ship và hạn giao…");
     try {
       const anonId = getAnonId();
-      const found = await search(targetIntent, anonId, null);
+      const found = await search(targetIntent, anonId, activeTemp);
       setSearchData(found);
       setIntent(found.intent);
     } catch (err) {
@@ -72,7 +79,8 @@ export function ShopWorkspace() {
       }
 
       setLoadingMessage("Đang kiểm tra size, tổng tiền cả ship và hạn giao…");
-      const found = await search(parsed.intent, anonId, null);
+      const activeTemp = parsed.intent.profile_mode === "temp" ? tempProfile : null;
+      const found = await search(parsed.intent, anonId, activeTemp);
       setSearchData(found);
       setIntent(found.intent);
     } catch (err) {
@@ -146,6 +154,17 @@ export function ShopWorkspace() {
         />
       ) : null}
 
+      {intent?.profile_mode === "temp" ? (
+        <TempProfileCard
+          value={tempProfile}
+          isBusy={loadingMessage !== null}
+          onApply={(nextTemp) => {
+            setTempProfile(nextTemp);
+            void runSearch(intent, nextTemp);
+          }}
+        />
+      ) : null}
+
       {loadingMessage ? (
         <LoadingState
           title={loadingMessage}
@@ -177,7 +196,7 @@ export function ShopWorkspace() {
         <RecheckSheet
           ranked={selectedOffer}
           intent={intent}
-          tempProfile={null}
+          tempProfile={tempProfile}
           onClose={() => setSelectedOffer(null)}
         />
       ) : null}
