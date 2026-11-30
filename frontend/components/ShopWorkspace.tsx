@@ -13,6 +13,7 @@ import {
 import { ConditionChips } from "./ConditionChips";
 import { ErrorState } from "./ErrorState";
 import { LoadingState } from "./LoadingState";
+import { RejectedOffers } from "./RejectedOffers";
 import { SearchResults } from "./SearchResults";
 import { VoiceRequestBox } from "./VoiceRequestBox";
 
@@ -154,12 +155,18 @@ export function ShopWorkspace() {
       ) : null}
 
       {!loadingMessage && searchData ? (
-        <SearchResults
-          results={searchData.results}
-          relaxSuggestions={searchData.relax_suggestions}
-          isBusy={loadingMessage !== null}
-          onApplyRelax={handleApplyRelax}
-        />
+        <>
+          <SearchResults
+            results={searchData.results}
+            relaxSuggestions={searchData.relax_suggestions}
+            isBusy={loadingMessage !== null}
+            onApplyRelax={handleApplyRelax}
+          />
+          <RejectedOffers
+            key={searchData.checked_at}
+            rejected={searchData.rejected}
+          />
+        </>
       ) : null}
     </div>
   );
