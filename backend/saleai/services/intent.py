@@ -103,25 +103,33 @@ def _ground_implicit_labels(text: str, intent: ShoppingIntent) -> ShoppingIntent
         return intent
     original = _normalize(unicodedata.normalize("NFC", text)).split()
 
-    def spelling(field: str) -> str:
-        start = words[:mention.start(field)].count(" ")
-        return " ".join(original[start:start + len(mention[field].split())])
+    def spelling(offset: int, alias: str) -> str:
+        start = words[:offset].count(" ")
+        return " ".join(original[start:start + len(alias.split())])
+
+    def genuine_color(offset: int, end: int, alias: str) -> bool:
+        raw = spelling(offset, alias)
+        if raw != alias:
+            return raw == COLOR_SPELLINGS.get(alias)
+        ambiguous_tail = UNACCENTED_PHRASES.get(alias)
+        return not (ambiguous_tail and ambiguous_tail.match(words[end:]))
 
     item = mention["item"]
     tail = words[mention.end():]
     ambiguous = AMBIGUOUS_CHOICE.search(tail)
-    if (ambiguous and PRODUCT_MENTION.search(tail)) or classify(item) != intent.category:
+    if ((ambiguous or "/" in text) and PRODUCT_MENTION.search(tail)) or classify(item) != intent.category:
         return intent
-    if item in {"vay", "dam"} and spelling("item") not in {item, "váy" if item == "vay" else "đầm"}:
-        return intent
+    if item in {"vay", "dam"}:
+        raw_item = spelling(mention.start("item"), item)
+        canonical = "váy" if item == "vay" else "đầm"
+        if raw_item != canonical and (raw_item != item or not (mention.start("item") or mention["color"])):
+            return intent
     explicit = {"category"}
     alias = mention["color"]
-    if alias and COLORS[alias] == intent.color and not ambiguous and not COLOR_MENTION.search(tail):
-        raw_color = spelling("color")
-        ambiguous_tail = UNACCENTED_PHRASES.get(alias)
-        if raw_color in {alias, COLOR_SPELLINGS.get(alias)} and not (
-            raw_color == alias and ambiguous_tail and ambiguous_tail.match(tail)
-        ):
+    if alias and COLORS[alias] == intent.color and not ambiguous:
+        other_color = any(genuine_color(m.start(), m.end(), m[0])
+                          for m in COLOR_MENTION.finditer(words, mention.end()))
+        if not other_color and genuine_color(mention.start("color"), mention.end("color"), alias):
             explicit.add("color")
     return intent.model_copy(update={"inferred_fields": [
         field for field in intent.inferred_fields if field not in explicit

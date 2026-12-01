@@ -103,12 +103,15 @@ def test_live_delta_without_current_becomes_new_intent(monkeypatch):
     ("Tìm sơ mi trắng hoặc sơ mi đen.", "trang", ["category", "color", "budget_max_vnd"]),
     ("Tìm sơ mi trắng hoặc đen.", "trang", ["color", "budget_max_vnd"]),
     ("Tìm sơ mi trắng/đen đều được.", "trang", ["color", "budget_max_vnd"]),
+    ("Tìm áo sơ mi trắng/quần tây đều được.", "trang", ["category", "color", "budget_max_vnd"]),
+    ("Tìm sơ mi/áo thun đều được.", "trang", ["category", "color", "budget_max_vnd"]),
     ("Tìm sơ mi trắng nhưng tôi không lấy màu trắng.", "trang", ["color", "budget_max_vnd"]),
     ("Mua áo sơ mi đến trước thứ Hai.", "den", ["color", "budget_max_vnd"]),
     ("Mua ao so mi den truoc thu Hai.", "den", ["color", "budget_max_vnd"]),
     ("Tìm áo sơ mi bé trai.", "be", ["color", "budget_max_vnd"]),
     ("Tim ao so mi trang tri hoa.", "trang", ["color", "budget_max_vnd"]),
     ("Tôi muốn tìm áo sơ mi màu trắng.", "trang", ["budget_max_vnd"]),
+    ("Tìm sơ mi trắng đến trước thứ Hai.", "trang", ["budget_max_vnd"]),
 ])
 def test_explicit_product_labels_only_when_value_is_stated(monkeypatch, request_text, color, wanted):
     reply = {"mode": "new", "intent": {
@@ -121,10 +124,11 @@ def test_explicit_product_labels_only_when_value_is_stated(monkeypatch, request_
     assert output.intent.budget_max_vnd == 450000 and output.intent.color == color
 
 
-def test_accented_discourse_marker_does_not_confirm_category(monkeypatch):
+@pytest.mark.parametrize("request_text", ["Vậy giúp mình chọn đồ đi tiệc nhé.", "Vay giup minh chon do di tiec nhe"])
+def test_discourse_marker_does_not_confirm_category(monkeypatch, request_text):
     reply = {"mode": "new", "intent": {"category": "vay", "inferred_fields": ["category"]}}
     monkeypatch.setattr(intent.llm_client, "chat_json", lambda *a, **k: reply)
     output = intent.parse(
-        IntentRequest(text="Vậy giúp mình chọn đồ đi tiệc nhé."), None, replace(settings, ai_mode="live"),
+        IntentRequest(text=request_text), None, replace(settings, ai_mode="live"),
     )
     assert output.intent.inferred_fields == ["category"]
