@@ -21,4 +21,4 @@ node_modules/
 demo-video/
 # Eval, clone agent
 eval/results/
-agents/
+/agents/
