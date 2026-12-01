@@ -1,14 +1,30 @@
 "use client";
 
 import { useState } from "react";
-import { formatVnd, type CheckResult, type RankedOffer } from "@/lib/api";
+import { formatVnd, type CheckReason, type CheckResult, type RankedOffer } from "@/lib/api";
 import { formatEtaRange, getUnverifiedLabel } from "@/lib/labels";
 import { ProductVisual } from "./ProductVisual";
 
 export type OfferCardProps = {
   ranked: RankedOffer;
   onSelect?: (ranked: RankedOffer) => void;
+  isCompared?: boolean;
+  compareDisabled?: boolean;
+  onToggleCompare?: (ranked: RankedOffer) => void;
 };
+
+function getTrustReasonTag(reason: CheckReason): string {
+  switch (reason) {
+    case "price_anomaly":
+      return "Giá bất thường";
+    case "low_reviews":
+      return "Ít đánh giá";
+    case "url_mismatch":
+      return "Link không khớp shop";
+    default:
+      return "Dấu hiệu bất thường";
+  }
+}
 
 function CheckIcon({ status }: { status: CheckResult["status"] }) {
   if (status === "pass") {
@@ -41,12 +57,18 @@ function CheckIcon({ status }: { status: CheckResult["status"] }) {
   );
 }
 
-export function OfferCard({ ranked, onSelect }: OfferCardProps) {
+export function OfferCard({
+  ranked,
+  onSelect,
+  isCompared = false,
+  compareDisabled = false,
+  onToggleCompare,
+}: OfferCardProps) {
   const [showChecks, setShowChecks] = useState(false);
   const { offer, total_vnd, recommended_size, checks, all_pass, reasons, summary } = ranked;
 
   const unverifiedChecks = checks.filter((c) => c.status === "unverified" && c.name !== "trust");
-  const trustCheck = checks.find((c) => c.name === "trust" && c.status === "unverified");
+  const trustCheck = checks.find((c) => c.name === "trust");
   const realProduct = offer.source === "woocommerce";
   const productUrl = realProduct && offer.url.startsWith("https://") ? offer.url : null;
   const priceLine =
@@ -55,7 +77,15 @@ export function OfferCard({ ranked, onSelect }: OfferCardProps) {
       : `giá ${formatVnd(offer.price_vnd)} + ship chưa rõ`;
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm transition hover:border-teal-300">
+    <article
+      className={`overflow-hidden rounded-2xl border bg-white shadow-sm transition ${
+        isCompared
+          ? "border-teal-500 ring-2 ring-teal-200/80"
+          : trustCheck
+            ? "border-amber-300 hover:border-amber-400"
+            : "border-slate-200/90 hover:border-teal-300"
+      }`}
+    >
       {/* Ảnh / minh hoạ sản phẩm luôn hiển thị trực quan */}
       {productUrl ? (
         <a
@@ -83,6 +113,7 @@ export function OfferCard({ ranked, onSelect }: OfferCardProps) {
           />
         </button>
       )}
+
       {/* Vùng chạm chính của thẻ để mở re-check */}
       <div
         role={onSelect ? "button" : undefined}
@@ -96,6 +127,36 @@ export function OfferCard({ ranked, onSelect }: OfferCardProps) {
         }}
         className={`p-4 ${onSelect ? "cursor-pointer active:bg-slate-50/70" : ""}`}
       >
+        {/* Hộp cảnh báo tin cậy (Chống lừa đảo) hiển thị nổi bật ngay đầu thẻ */}
+        {trustCheck ? (
+          <div
+            role="note"
+            aria-label="Cảnh báo cần cẩn trọng"
+            className="mb-3 rounded-xl border-2 border-amber-400 bg-amber-50 px-3.5 py-2.5 text-amber-950 shadow-sm"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-amber-950">
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-400 text-xs font-black text-amber-950"
+                >
+                  !
+                </span>
+                <span>Cần cẩn trọng</span>
+              </span>
+              <span className="rounded-full bg-amber-200/90 px-2.5 py-0.5 text-[11px] font-bold text-amber-950">
+                {getTrustReasonTag(trustCheck.reason)}
+              </span>
+            </div>
+            <p className="mt-1.5 text-sm font-semibold leading-snug text-amber-950">
+              {trustCheck.message}
+            </p>
+            <p className="mt-1 text-xs leading-snug text-amber-900/90">
+              SaleAI giữ lại để bạn tự đối chiếu — nên kiểm tra kỹ shop trước khi đặt mua.
+            </p>
+          </div>
+        ) : null}
+
         {/* Hàng trên: tên sản phẩm + tổng tiền */}
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
@@ -115,7 +176,11 @@ export function OfferCard({ ranked, onSelect }: OfferCardProps) {
 
           <div className="shrink-0 text-right">
             <div className="text-lg font-extrabold text-teal-700">
-              {total_vnd !== null ? formatVnd(total_vnd) : realProduct ? formatVnd(offer.price_vnd) : "Chưa rõ tổng"}
+              {total_vnd !== null
+                ? formatVnd(total_vnd)
+                : realProduct
+                  ? formatVnd(offer.price_vnd)
+                  : "Chưa rõ tổng"}
             </div>
             <div className="mt-0.5 text-xs text-slate-500">
               {realProduct && total_vnd === null ? "Giá sản phẩm · chưa rõ phí ship" : priceLine}
@@ -126,7 +191,7 @@ export function OfferCard({ ranked, onSelect }: OfferCardProps) {
               </div>
             ) : null}
             {offer.momo_voucher_vnd > 0 ? (
-              <div className="text-xs font-bold text-teal-700">
+              <div className="text-xs font-bold text-pink-700">
                 − Voucher MoMo {formatVnd(offer.momo_voucher_vnd)}
               </div>
             ) : null}
@@ -137,7 +202,11 @@ export function OfferCard({ ranked, onSelect }: OfferCardProps) {
         <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm">
           <div>
             <span className="block text-xs text-slate-500">
-              {recommended_size ? "Size gợi ý" : offer.variant_size ? "Size của biến thể" : "Size gợi ý"}
+              {recommended_size
+                ? "Size gợi ý"
+                : offer.variant_size
+                  ? "Size của biến thể"
+                  : "Size gợi ý"}
             </span>
             <span className="font-bold text-slate-900">
               {recommended_size ?? offer.variant_size ?? "Chưa xác định"}
@@ -169,16 +238,6 @@ export function OfferCard({ ranked, onSelect }: OfferCardProps) {
           ))}
         </div>
 
-        {trustCheck ? (
-          <div
-            role="note"
-            className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
-          >
-            <span className="font-bold">⚠ Cần cẩn trọng</span>
-            <p className="mt-0.5 leading-snug">{trustCheck.message}</p>
-          </div>
-        ) : null}
-
         {/* Tóm tắt */}
         {summary ? (
           <p className="mt-2.5 text-sm leading-relaxed text-slate-700">{summary}</p>
@@ -199,42 +258,70 @@ export function OfferCard({ ranked, onSelect }: OfferCardProps) {
         ) : null}
       </div>
 
-      {/* Thanh hành động dưới thẻ: "Vì sao?" + gợi ý chạm xem */}
-      <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-3 py-1.5">
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setShowChecks((prev) => !prev);
-          }}
-          aria-expanded={showChecks}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold text-teal-700 hover:bg-teal-50"
-        >
-          <span>{showChecks ? "Ẩn chi tiết kiểm tra" : "Vì sao?"}</span>
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 20 20"
-            fill="currentColor"
-            className={`h-4 w-4 transition ${showChecks ? "rotate-180" : ""}`}
+      {/* Thanh hành động dưới thẻ: "Vì sao?", "So sánh", mở shop (nếu có), "Kiểm tra & mua" */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/60 px-3 py-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowChecks((prev) => !prev);
+            }}
+            aria-expanded={showChecks}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold text-teal-700 hover:bg-teal-50"
           >
-            <path
-              fillRule="evenodd"
-              d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z"
-              clipRule="evenodd"
-            />
-          </svg>
-        </button>
+            <span>{showChecks ? "Ẩn chi tiết" : "Vì sao?"}</span>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              className={`h-4 w-4 transition ${showChecks ? "rotate-180" : ""}`}
+            >
+              <path
+                fillRule="evenodd"
+                d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z"
+                clipRule="evenodd"
+              />
+            </svg>
+          </button>
 
-        {productUrl ? (
-          <a
-            href={productUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="rounded-lg px-2 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-50"
-          >
-            Xem tại shop ↗
-          </a>
-        ) : null}
+          {onToggleCompare ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleCompare(ranked);
+              }}
+              disabled={compareDisabled}
+              aria-pressed={isCompared}
+              aria-label={
+                isCompared
+                  ? `Bỏ ${offer.title} khỏi bảng so sánh`
+                  : `Chọn ${offer.title} để so sánh`
+              }
+              className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                isCompared
+                  ? "border-teal-600 bg-teal-50 text-teal-900"
+                  : "border-slate-300 bg-white text-slate-700 hover:border-teal-400 hover:bg-teal-50/40"
+              }`}
+            >
+              <span aria-hidden="true">{isCompared ? "✓" : "+"}</span>
+              <span>{isCompared ? "Đang so sánh" : "So sánh"}</span>
+            </button>
+          ) : null}
+
+          {productUrl ? (
+            <a
+              href={productUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="inline-flex min-h-[44px] items-center rounded-xl px-2.5 text-sm font-semibold text-teal-700 hover:bg-teal-50"
+            >
+              Xem tại shop ↗
+            </a>
+          ) : null}
+        </div>
 
         {onSelect ? (
           <button

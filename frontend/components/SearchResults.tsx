@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { RankedOffer, RelaxSuggestion } from "@/lib/api";
+import { CompareDrawer } from "./CompareDrawer";
 import { OfferCard } from "./OfferCard";
 import { SaleMascot } from "./SaleMascot";
 
@@ -14,6 +15,8 @@ export type SearchResultsProps = {
   onSelectOffer?: (ranked: RankedOffer) => void;
   onApplyRelax: (suggestion: RelaxSuggestion) => void;
 };
+
+const MAX_COMPARE = 3;
 
 function TrustCompareBlock() {
   const [open, setOpen] = useState(false);
@@ -97,6 +100,40 @@ export function SearchResults({
   onSelectOffer,
   onApplyRelax,
 }: SearchResultsProps) {
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [compareOpen, setCompareOpen] = useState(false);
+
+  const canCompare = results.length >= 2;
+  const comparedOffers = canCompare
+    ? results.filter((item) => selectedIds.includes(item.offer.offer_id))
+    : [];
+  const showDrawer = compareOpen && comparedOffers.length >= 2;
+
+  function handleToggleCompare(ranked: RankedOffer) {
+    const id = ranked.offer.offer_id;
+    setSelectedIds((prev) => {
+      const activePrev = prev.filter((existing) =>
+        results.some((r) => r.offer.offer_id === existing),
+      );
+      if (activePrev.includes(id)) {
+        return activePrev.filter((existing) => existing !== id);
+      }
+      if (activePrev.length >= MAX_COMPARE) {
+        return activePrev;
+      }
+      return [...activePrev, id];
+    });
+  }
+
+  function handleRemoveFromCompare(offerId: string) {
+    setSelectedIds((prev) => prev.filter((id) => id !== offerId));
+  }
+
+  function handleClearCompare() {
+    setSelectedIds([]);
+    setCompareOpen(false);
+  }
+
   return (
     <section aria-label="Kết quả kiểm chứng" className="space-y-3">
       {results.length > 0 ? <TrustCompareBlock /> : null}
@@ -141,14 +178,24 @@ export function SearchResults({
 
       {results.length > 0 ? (
         <div className="space-y-3">
-          {results.map((ranked) => (
-            <div key={ranked.offer.offer_id} className="card-pop">
-              <OfferCard
-                ranked={ranked}
-                onSelect={onSelectOffer}
-              />
-            </div>
-          ))}
+          {results.map((ranked) => {
+            const isCompared = comparedOffers.some(
+              (item) => item.offer.offer_id === ranked.offer.offer_id,
+            );
+            const compareDisabled = !isCompared && comparedOffers.length >= MAX_COMPARE;
+
+            return (
+              <div key={ranked.offer.offer_id} className="card-pop">
+                <OfferCard
+                  ranked={ranked}
+                  onSelect={onSelectOffer}
+                  isCompared={isCompared}
+                  compareDisabled={compareDisabled}
+                  onToggleCompare={canCompare ? handleToggleCompare : undefined}
+                />
+              </div>
+            );
+          })}
         </div>
       ) : (
         <div className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600 shadow-sm">
@@ -156,6 +203,60 @@ export function SearchResults({
           chạm vào chip ở trên để điều chỉnh.
         </div>
       )}
+
+      {/* Thanh so sánh nổi gọn khi đã chọn ít nhất 1 mẫu */}
+      {comparedOffers.length > 0 ? (
+        <div
+          role="region"
+          aria-label="Thanh so sánh sản phẩm"
+          className="sticky bottom-3 z-30 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-300 bg-white/95 px-3.5 py-2.5 shadow-lg backdrop-blur"
+        >
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-extrabold text-slate-900">
+              Đã chọn {comparedOffers.length}/{MAX_COMPARE} mẫu
+            </p>
+            <p className="text-xs text-slate-500">
+              {comparedOffers.length < 2
+                ? "Chọn thêm 1–2 mẫu nữa để so sánh song song"
+                : "Sẵn sàng so sánh tổng tiền, size và hạn giao"}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleClearCompare}
+              className="inline-flex min-h-[44px] items-center rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            >
+              Bỏ chọn
+            </button>
+            <button
+              type="button"
+              disabled={comparedOffers.length < 2}
+              onClick={() => setCompareOpen(true)}
+              className="inline-flex min-h-[44px] items-center rounded-xl bg-teal-700 px-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-teal-800 active:bg-teal-900 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              So sánh ({comparedOffers.length})
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Bảng so sánh song song 2-3 mẫu */}
+      {showDrawer ? (
+        <CompareDrawer
+          offers={comparedOffers}
+          onClose={() => setCompareOpen(false)}
+          onRemove={handleRemoveFromCompare}
+          onSelectOffer={
+            onSelectOffer
+              ? (ranked) => {
+                  setCompareOpen(false);
+                  onSelectOffer(ranked);
+                }
+              : undefined
+          }
+        />
+      ) : null}
 
       {/* Gợi ý nới điều kiện khi kết quả ít (< 3) */}
       {relaxSuggestions.length > 0 ? (
