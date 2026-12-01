@@ -63,6 +63,9 @@ def parse(request: IntentRequest, profile: Profile | None, config: Settings) -> 
             value = (
                 output.delta if output.mode == "delta" else ShoppingIntent.model_validate(output.intent.model_dump())
             )
+            if isinstance(value, IntentDelta) and request.current is None:
+                # Không có yêu cầu trước để áp delta: coi phần set là yêu cầu mới (giống đường mock).
+                value = ShoppingIntent.model_validate(value.set)
             return response(value, request.current, profile, today())
         except (ValidationError, ValueError, AIUnavailable):
             continue

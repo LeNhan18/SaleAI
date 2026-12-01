@@ -70,3 +70,25 @@ def test_live_schema_retry_and_safe_error_with_stub(monkeypatch):
     )
     with pytest.raises(AIUnavailable, match="Chưa hiểu"):
         intent.parse(IntentRequest(text="test", current=result.intent), None, replace(settings, ai_mode="live"))
+
+
+def test_live_delta_without_current_becomes_new_intent(monkeypatch):
+    live = replace(settings, ai_mode="live")
+    reply = {"mode": "delta", "delta": {"set": {"category": "ao_so_mi", "color": "trang",
+                                                 "deadline": {"kind": "weekday", "weekday": 0}}}}
+    monkeypatch.setattr(intent.llm_client, "chat_json", lambda *a, **k: reply)
+    result = intent.parse(IntentRequest(text="áo sơ mi trắng"), None, live)
+    assert result.intent.category == "ao_so_mi" and result.intent.color == "trang"
+    assert result.intent.deliver_by.isoformat() == "2026-12-06"
+    # Có current thì vẫn áp delta như cũ, giữ nguyên trường khác.
+    result = intent.parse(IntentRequest(text="đổi màu", current=result.intent),
+                          None, replace(live))
+    assert result.mode == "delta" and result.intent.color == "trang"
+    monkeypatch.setattr(intent.llm_client, "chat_json",
+                        lambda *a, **k: {"mode": "delta", "delta": {"set": {"color": "xanh_nhat"}}})
+    assert intent.parse(IntentRequest(text="xanh nhạt", current=result.intent), None, live).intent.color == "xanh_nhat"
+    # set không hợp lệ khi không có current → lỗi an toàn sau 2 lần thử.
+    monkeypatch.setattr(intent.llm_client, "chat_json",
+                        lambda *a, **k: {"mode": "delta", "delta": {"set": {"color": "bad"}}})
+    with pytest.raises(AIUnavailable, match="Chưa hiểu"):
+        intent.parse(IntentRequest(text="x"), None, live)
