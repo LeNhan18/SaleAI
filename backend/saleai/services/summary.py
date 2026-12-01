@@ -16,7 +16,8 @@ class SummaryOutput(BaseModel):
 
 def generate(result: RankedOffer, config: Settings) -> str:
     template = result.summary
-    if config.ai_mode == "mock":
+    if config.ai_mode == "mock" or not result.all_pass:
+        # Mẫu bị loại hoặc còn chưa xác minh dùng template ngay, không tốn lượt gọi LLM.
         return template
     data, numbers, sizes = facts(result)
     try:

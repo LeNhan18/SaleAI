@@ -27,3 +27,30 @@ def test_mock_never_calls_llm_and_live_judges_with_fallback(monkeypatch):
     assert summary.generate(result, live) == result.summary
     monkeypatch.setattr(summary.llm_client, "chat_json", lambda *a, **k: {"extra": "bad"})
     assert summary.generate(result, live) == result.summary
+
+
+def test_only_all_pass_results_call_llm(monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+
+    from saleai.main import create_app
+    from saleai.schemas.shop import SearchRequest
+
+    calls = []
+
+    def fake(system, user, **kwargs):
+        calls.append(user)
+        return {"text": "409.000đ cả ship, size L."}
+
+    monkeypatch.setattr(summary.llm_client, "chat_json", fake)
+    monkeypatch.setattr("saleai.services.shop.semantic.enrich", lambda results, intent, config: results)
+    with TestClient(create_app(replace(settings, db_path=tmp_path / "p.sqlite3"))) as client:
+        shop = client.app.state.shop
+        shop.config = replace(settings, ai_mode="live")
+        request = SearchRequest.model_validate({
+            "intent": {"category": "ao_so_mi", "color": "xanh_nhat", "budget_max_vnd": 500000},
+            "anon_id": None,
+        })
+        response = shop.search(request)
+    everything = response.results + response.rejected
+    assert response.rejected and len(everything) > len([r for r in everything if r.all_pass])
+    assert len(calls) == len([r for r in everything if r.all_pass])
