@@ -78,9 +78,14 @@ export function ShopWorkspace() {
       if (parsed.mode === "delta") {
         setFlashVersion((v) => v + 1);
       }
-      setNeedsClarification(parsed.needs_clarification);
+      // Danh mục "khac" nghĩa là ngoài catalog demo: hỏi lại bằng câu rõ ràng thay vì tìm ra rỗng.
+      const clarify =
+        parsed.intent.category === "khac" && !parsed.needs_clarification.includes("category")
+          ? [...parsed.needs_clarification, "category"]
+          : parsed.needs_clarification;
+      setNeedsClarification(clarify);
 
-      if (parsed.needs_clarification.length > 0) {
+      if (clarify.length > 0) {
         setSearchData(null);
         return;
       }

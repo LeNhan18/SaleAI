@@ -102,9 +102,18 @@ export function getUnverifiedLabel(reason: CheckReason): string {
   }
 }
 
+export const CATALOG_SCOPE_MESSAGE =
+  "Bản demo hiện có áo sơ mi, áo thun, quần tây, quần jean, váy và túi xách. Bạn thử một câu mẫu bên dưới nhé.";
+
+export const CATEGORY_SAMPLE_PROMPTS: string[] = [
+  "Tìm áo sơ mi trắng, dưới 500 nghìn cả ship.",
+  "Tìm váy đen đi tiệc, dưới 600 nghìn.",
+  "Tìm quần tây đen, dưới 400 nghìn.",
+];
+
 export function getClarificationQuestion(fields: string[]): string {
   if (fields.includes("category")) {
-    return "Bạn muốn tìm loại đồ nào? (ví dụ: áo sơ mi, áo thun, quần tây, váy…)";
+    return CATALOG_SCOPE_MESSAGE;
   }
   if (fields.includes("budget_max_vnd")) {
     return "Ngân sách tối đa cả ship của bạn khoảng bao nhiêu?";

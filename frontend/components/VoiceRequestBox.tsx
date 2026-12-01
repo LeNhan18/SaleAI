@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ApiError, transcribe } from "@/lib/api";
-import { getClarificationQuestion } from "@/lib/labels";
+import { CATEGORY_SAMPLE_PROMPTS, getClarificationQuestion } from "@/lib/labels";
 import { SaleMascot } from "./SaleMascot";
 import { VoiceOrb, type VoiceOrbState } from "./VoiceOrb";
 
@@ -518,7 +518,26 @@ export function VoiceRequestBox({
             aria-live="polite"
             className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-3 text-sm font-medium text-amber-950"
           >
-            {getClarificationQuestion(needsClarification)}
+            <p>{getClarificationQuestion(needsClarification)}</p>
+            {needsClarification.includes("category") ? (
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {CATEGORY_SAMPLE_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => {
+                      setTranscript(prompt);
+                      setIsEditingTranscript(false);
+                      onSubmitText(prompt);
+                    }}
+                    className="min-h-[44px] rounded-full border border-amber-300 bg-white px-3.5 py-2 text-left text-xs font-medium text-teal-800 transition hover:bg-teal-50 disabled:opacity-50"
+                  >
+                    “{prompt}”
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
         ) : null}
 
