@@ -45,7 +45,8 @@ export function OfferCard({ ranked, onSelect }: OfferCardProps) {
   const [showChecks, setShowChecks] = useState(false);
   const { offer, total_vnd, recommended_size, checks, all_pass, reasons, summary } = ranked;
 
-  const unverifiedChecks = checks.filter((c) => c.status === "unverified");
+  const unverifiedChecks = checks.filter((c) => c.status === "unverified" && c.name !== "trust");
+  const trustCheck = checks.find((c) => c.name === "trust" && c.status === "unverified");
   const realProduct = offer.source === "woocommerce";
   const productUrl = realProduct && offer.url.startsWith("https://") ? offer.url : null;
   const priceLine =
@@ -167,6 +168,16 @@ export function OfferCard({ ranked, onSelect }: OfferCardProps) {
             </span>
           ))}
         </div>
+
+        {trustCheck ? (
+          <div
+            role="note"
+            className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
+          >
+            <span className="font-bold">⚠ Cần cẩn trọng</span>
+            <p className="mt-0.5 leading-snug">{trustCheck.message}</p>
+          </div>
+        ) : null}
 
         {/* Tóm tắt */}
         {summary ? (
