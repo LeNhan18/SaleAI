@@ -4,10 +4,28 @@ from fastapi.testclient import TestClient
 
 from saleai.config import settings
 from saleai.main import create_app
+from saleai.services import ratelimit
 from saleai.services.ratelimit import MESSAGE, RateLimiter
 
 UUID_A = "8f6c1b52-3c1e-4e0a-9d3e-111111111111"
 UUID_B = "8f6c1b52-3c1e-4e0a-9d3e-222222222222"
+
+
+def test_rate_limit_keeps_buckets_bounded_and_recovers(monkeypatch):
+    now = [0.0]
+    monkeypatch.setattr(ratelimit, "MAX_KEYS", 3)
+    monkeypatch.setattr(ratelimit, "monotonic", lambda: now[0])
+    limiter = RateLimiter(3)
+    assert limiter.allow("a", "first") and limiter.allow("a", "second")
+    assert not limiter.allow("a", "new") and not limiter.allow("b", None)
+    assert len(limiter._hits) == 3
+    now[0] = 55
+    assert limiter.allow("a", "first")
+    now[0] = 61
+    assert limiter.allow("b", None)
+    assert not limiter.allow("other", None) and len(limiter._hits) == 3
+    now[0] = 116
+    assert limiter.allow("other", None)
 
 
 def make(tmp_path, limit):

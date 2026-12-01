@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections import deque
+from collections import OrderedDict, deque
 from threading import Lock
 from time import monotonic
 
@@ -18,26 +18,33 @@ IP_FACTOR = 4  # Trần theo IP riêng, để đổi anon_id liên tục không 
 class RateLimiter:
     def __init__(self, per_minute: int) -> None:
         self.per_minute = per_minute
-        self._hits: dict[tuple[str, str | None], deque[float]] = {}
+        self._hits: OrderedDict[tuple[str, str | None], deque[float]] = OrderedDict()
         self._lock = Lock()
 
     def _take(self, key: tuple[str, str | None], limit: int, now: float) -> bool:
-        hits = self._hits.setdefault(key, deque())
+        hits = self._hits.get(key)
+        if hits is None:
+            if len(self._hits) >= MAX_KEYS:
+                return False
+            hits = self._hits[key] = deque()
         while hits and now - hits[0] >= WINDOW:
             hits.popleft()
         if len(hits) >= limit:
             return False
         hits.append(now)
+        self._hits.move_to_end(key)
         return True
 
     def allow(self, ip: str, anon_id: str | None) -> bool:
         if self.per_minute <= 0:
             return True
-        now = monotonic()
         with self._lock:
-            if len(self._hits) > MAX_KEYS:
-                for key in [k for k, v in self._hits.items() if not v or now - v[-1] >= WINDOW]:
-                    del self._hits[key]
+            now = monotonic()
+            while self._hits:
+                key, hits = next(iter(self._hits.items()))
+                if now - hits[-1] < WINDOW:
+                    break
+                del self._hits[key]
             if not self._take((ip, None), self.per_minute * IP_FACTOR, now):
                 return False
             return anon_id is None or self._take((ip, anon_id), self.per_minute, now)
