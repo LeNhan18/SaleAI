@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiError,
+  IS_MOCK_MODE,
   getAnonId,
+  isAbortError,
   parseIntent,
   transcribe,
   type IntentResponse,
@@ -44,21 +46,13 @@ type VoiceErrorNotice = {
 const MAX_RECORD_SECONDS = 60;
 const HOLD_THRESHOLD_MS = 400;
 
-function getRetryAfterSeconds(err: unknown): number | null {
-  if (typeof err !== "object" || err === null || !("retryAfterSeconds" in err)) {
-    return null;
-  }
-  const value = (err as { retryAfterSeconds?: unknown }).retryAfterSeconds;
-  if (typeof value === "number" && Number.isFinite(value) && value > 0) {
-    return Math.ceil(value);
-  }
-  return null;
-}
-
 function formatTranscribeError(err: unknown, webSpeechAvailable: boolean): VoiceErrorNotice {
   if (err instanceof ApiError) {
     if (err.status === 429) {
-      const retryAfter = getRetryAfterSeconds(err);
+      const retryAfter =
+        typeof err.retryAfterSeconds === "number" && err.retryAfterSeconds > 0
+          ? Math.ceil(err.retryAfterSeconds)
+          : null;
       const waitHint = retryAfter
         ? `Đợi khoảng ${retryAfter} giây rồi thử lại, hoặc gõ yêu cầu ở ô bên dưới nhé.`
         : "Đợi vài giây rồi thử lại, hoặc gõ yêu cầu ở ô bên dưới nhé.";
@@ -134,6 +128,7 @@ export function VoiceRequestBox({
   const suppressClickRef = useRef(false);
   const cancelNextTranscribeRef = useRef(false);
   const transcribeReqIdRef = useRef(0);
+  const transcribeAbortRef = useRef<AbortController | null>(null);
   const prefetchAbortRef = useRef<AbortController | null>(null);
   const prefetchPromiseRef = useRef<{
     text: string;
@@ -171,40 +166,27 @@ export function VoiceRequestBox({
 
       const run = async (): Promise<IntentResponse | null> => {
         try {
-          const response = await new Promise<IntentResponse>((resolve, reject) => {
-            if (controller.signal.aborted) {
-              reject(new DOMException("Aborted", "AbortError"));
-              return;
-            }
-            const onAbort = () => {
-              reject(new DOMException("Aborted", "AbortError"));
-            };
-            controller.signal.addEventListener("abort", onAbort, { once: true });
-
-            parseIntent(clean, intentForSpeculate, anonId).then(
-              (res) => {
-                controller.signal.removeEventListener("abort", onAbort);
-                if (controller.signal.aborted) {
-                  reject(new DOMException("Aborted", "AbortError"));
-                  return;
-                }
-                resolve(res);
-              },
-              (err: unknown) => {
-                controller.signal.removeEventListener("abort", onAbort);
-                reject(err);
-              },
-            );
-          });
+          const response = await parseIntent(
+            clean,
+            intentForSpeculate,
+            anonId,
+            controller.signal,
+          );
 
           if (controller.signal.aborted || prefetchAbortRef.current !== controller) {
             return null;
           }
           setPrefetchState({ status: "ready", text: clean, response });
           return response;
-        } catch {
-          // Prefetch chạy nền để tăng cảm giác phản hồi: nếu huỷ hoặc lỗi thì im lặng bỏ qua,
+        } catch (err) {
+          // Prefetch chạy nền để tăng cảm giác phản hồi: nếu huỷ (AbortError) hoặc lỗi thì im lặng bỏ qua,
           // luồng chính sẽ gọi lại khi người dùng bấm "Dùng câu này".
+          if (isAbortError(err) || controller.signal.aborted) {
+            if (prefetchAbortRef.current === controller) {
+              setPrefetchState({ status: "idle" });
+            }
+            return null;
+          }
           if (prefetchAbortRef.current === controller) {
             setPrefetchState({ status: "idle" });
           }
@@ -300,6 +282,10 @@ export function VoiceRequestBox({
     return () => {
       transcribeReqIdRef.current += 1;
       confirmSeqRef.current += 1;
+      if (transcribeAbortRef.current) {
+        transcribeAbortRef.current.abort();
+        transcribeAbortRef.current = null;
+      }
       if (prefetchAbortRef.current) {
         prefetchAbortRef.current.abort();
         prefetchAbortRef.current = null;
@@ -342,6 +328,10 @@ export function VoiceRequestBox({
 
   const cancelActiveVoice = useCallback(() => {
     transcribeReqIdRef.current += 1;
+    if (transcribeAbortRef.current) {
+      transcribeAbortRef.current.abort();
+      transcribeAbortRef.current = null;
+    }
     abortBrowserSpeech();
     stopServerRecorderImmediately();
     setVoiceState("idle");
@@ -425,17 +415,29 @@ export function VoiceRequestBox({
 
   async function sendAudioToTranscribe(blob: Blob) {
     const reqId = ++transcribeReqIdRef.current;
+    transcribeAbortRef.current?.abort();
+    const controller = new AbortController();
+    transcribeAbortRef.current = controller;
     setVoiceState("transcribing");
     setVoiceSource("server");
     setVoiceError(null);
     try {
-      const res = await transcribe(blob);
-      if (transcribeReqIdRef.current !== reqId) return;
+      const res = await transcribe(blob, controller.signal);
+      if (transcribeReqIdRef.current !== reqId || controller.signal.aborted) return;
       acceptVoiceTranscript(res.transcript);
     } catch (err) {
-      if (transcribeReqIdRef.current !== reqId) return;
+      if (
+        isAbortError(err) ||
+        controller.signal.aborted ||
+        transcribeReqIdRef.current !== reqId
+      ) {
+        return;
+      }
       setVoiceError(formatTranscribeError(err, webSpeechAvailable));
     } finally {
+      if (transcribeAbortRef.current === controller) {
+        transcribeAbortRef.current = null;
+      }
       if (transcribeReqIdRef.current === reqId) {
         setVoiceState("idle");
         setRecordSeconds(0);
@@ -450,6 +452,10 @@ export function VoiceRequestBox({
 
     // Huỷ ghi âm máy chủ (giải phóng micro ngay) hoặc yêu cầu transcribe đang chờ nếu chuyển nhanh từ voice mode.
     transcribeReqIdRef.current += 1;
+    if (transcribeAbortRef.current) {
+      transcribeAbortRef.current.abort();
+      transcribeAbortRef.current = null;
+    }
     stopServerRecorderImmediately();
     abortBrowserSpeech();
 
@@ -544,7 +550,7 @@ export function VoiceRequestBox({
     setVoiceSource("server");
     cancelNextTranscribeRef.current = false;
 
-    const isMockMode = process.env.NEXT_PUBLIC_USE_MOCKS === "1";
+    const isMockMode = IS_MOCK_MODE;
 
     if (
       typeof navigator === "undefined" ||
@@ -1023,7 +1029,7 @@ export function VoiceRequestBox({
             aria-live="polite"
             className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-3 text-sm font-medium text-amber-950"
           >
-            <p>{getClarificationQuestion(needsClarification)}</p>
+            <p>{getClarificationQuestion(needsClarification, IS_MOCK_MODE)}</p>
             {needsClarification.includes("category") ? (
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {CATEGORY_SAMPLE_PROMPTS.map((prompt) => (
@@ -1087,6 +1093,7 @@ export function VoiceRequestBox({
             type="button"
             disabled={effectiveBusy}
             onClick={() => {
+              onUserInputStart?.();
               setTranscript(demoSuggestion);
               setIsEditingTranscript(false);
               setVoiceError(null);

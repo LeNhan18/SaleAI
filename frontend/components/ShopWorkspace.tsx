@@ -3,15 +3,26 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ApiError,
+  IS_MOCK_MODE,
+  formatVnd,
   getAnonId,
+  isAbortError,
   parseIntent,
   search,
+  type IntentResponse,
   type Profile,
   type RankedOffer,
   type RelaxSuggestion,
   type SearchResponse,
   type ShoppingIntent,
 } from "@/lib/api";
+import {
+  CATEGORY_LABELS,
+  CATEGORY_SAMPLE_PROMPTS,
+  COLOR_LABELS,
+  formatDeadlineChip,
+  getCatalogScopeMessage,
+} from "@/lib/labels";
 import { useVietnameseSpeech } from "@/lib/speech";
 import { ConditionChips } from "./ConditionChips";
 import { ErrorState } from "./ErrorState";
@@ -23,23 +34,92 @@ import { SearchResults } from "./SearchResults";
 import { TempProfileCard } from "./TempProfileCard";
 import { VoiceRequestBox } from "./VoiceRequestBox";
 
+const MAX_INTENT_HISTORY = 10;
+
+function pushIntentHistory(history: ShoppingIntent[], item: ShoppingIntent): ShoppingIntent[] {
+  const next = [...history, item];
+  return next.length > MAX_INTENT_HISTORY ? next.slice(next.length - MAX_INTENT_HISTORY) : next;
+}
+
+function formatWorkspaceError(err: unknown, fallback: string): string {
+  if (err instanceof ApiError) {
+    if (err.status === 429) {
+      if (typeof err.retryAfterSeconds === "number" && err.retryAfterSeconds > 0) {
+        const waitSeconds = Math.ceil(err.retryAfterSeconds);
+        return `Bạn gửi hơi nhanh, vui lòng chờ khoảng ${waitSeconds} giây rồi thử lại nhé.`;
+      }
+      return "Bạn gửi hơi nhanh, vui lòng chờ vài giây rồi thử lại nhé.";
+    }
+    return err.message;
+  }
+  return fallback;
+}
+
+function formatIntentPreview(target: ShoppingIntent, current: ShoppingIntent | null): string {
+  const parts: string[] = [];
+  const categoryDiffers = !current || target.category !== current.category;
+  if (target.category && target.category !== "khac" && categoryDiffers) {
+    parts.push(CATEGORY_LABELS[target.category]);
+  }
+  if (target.color) {
+    parts.push(COLOR_LABELS[target.color]);
+  }
+  if (target.budget_max_vnd !== null) {
+    parts.push(`≤ ${formatVnd(target.budget_max_vnd)}`);
+  }
+  if (parts.length === 0 && target.category && target.category !== "khac") {
+    parts.push(CATEGORY_LABELS[target.category]);
+  }
+  if (parts.length === 0) {
+    const deadline = formatDeadlineChip(target.deadline, target.deliver_by);
+    if (deadline) parts.push(deadline);
+  }
+  return parts.slice(0, 3).join(" · ");
+}
+
 export function ShopWorkspace() {
   const [intent, setIntent] = useState<ShoppingIntent | null>(null);
   const [lastMode, setLastMode] = useState<"new" | "delta" | null>(null);
   const [changedFields, setChangedFields] = useState<string[]>([]);
   const [flashVersion, setFlashVersion] = useState(0);
   const [needsClarification, setNeedsClarification] = useState<string[]>([]);
+  const [scopeNotice, setScopeNotice] = useState<string | null>(null);
   const [searchData, setSearchData] = useState<SearchResponse | null>(null);
   const [loadingMessage, setLoadingMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [retryAction, setRetryAction] = useState<(() => void) | null>(null);
   const [selectedOffer, setSelectedOffer] = useState<RankedOffer | null>(null);
   const [tempProfile, setTempProfile] = useState<Profile | null>(null);
-  // Ngăn xếp intent của phiên (chỉ trong state, không lưu localStorage) để "Quay lại yêu cầu trước".
+  // Ngăn xếp intent của phiên (chỉ trong state, tối đa 10 bước, không lưu localStorage) để "Quay lại yêu cầu trước".
   const [intentHistory, setIntentHistory] = useState<ShoppingIntent[]>([]);
+  const [sessionVersion, setSessionVersion] = useState(0);
   const [speakEnabled, setSpeakEnabled] = useState(false);
   const speech = useVietnameseSpeech();
   const resultsSectionRef = useRef<HTMLDivElement | null>(null);
+  const activeRequestRef = useRef<AbortController | null>(null);
+  const requestIdRef = useRef(0);
+
+  function beginRequest(): { reqId: number; signal: AbortSignal; controller: AbortController } {
+    activeRequestRef.current?.abort();
+    const controller = new AbortController();
+    activeRequestRef.current = controller;
+    const reqId = ++requestIdRef.current;
+    return { reqId, signal: controller.signal, controller };
+  }
+
+  function isCurrentRequest(reqId: number, controller: AbortController): boolean {
+    return (
+      requestIdRef.current === reqId &&
+      activeRequestRef.current === controller &&
+      !controller.signal.aborted
+    );
+  }
+
+  function cancelActiveRequest() {
+    requestIdRef.current += 1;
+    activeRequestRef.current?.abort();
+    activeRequestRef.current = null;
+  }
 
   useEffect(() => {
     if (!loadingMessage && searchData && resultsSectionRef.current) {
@@ -61,7 +141,16 @@ export function ShopWorkspace() {
 
   useEffect(() => stopSpeech, [stopSpeech]);
 
+  useEffect(() => {
+    return () => {
+      requestIdRef.current += 1;
+      activeRequestRef.current?.abort();
+      activeRequestRef.current = null;
+    };
+  }, []);
+
   async function runSearch(targetIntent: ShoppingIntent, overrideTempProfile?: Profile | null) {
+    const { reqId, signal, controller } = beginRequest();
     setErrorMessage(null);
     const activeTemp =
       targetIntent.profile_mode === "temp"
@@ -71,28 +160,49 @@ export function ShopWorkspace() {
     setLoadingMessage("Đang kiểm tra size, tổng tiền cả ship và hạn giao…");
     try {
       const anonId = getAnonId();
-      const found = await search(targetIntent, anonId, activeTemp);
+      const found = await search(targetIntent, anonId, activeTemp, signal);
+      if (!isCurrentRequest(reqId, controller)) return;
       setSearchData(found);
     } catch (err) {
-      const msg =
-        err instanceof ApiError
-          ? err.message
-          : "Chưa tải được kết quả kiểm chứng. Bạn thử lại nhé.";
-      setErrorMessage(msg);
+      if (isAbortError(err) || !isCurrentRequest(reqId, controller)) {
+        return;
+      }
+      setErrorMessage(
+        formatWorkspaceError(err, "Chưa tải được kết quả kiểm chứng. Bạn thử lại nhé."),
+      );
     } finally {
-      setLoadingMessage(null);
+      if (isCurrentRequest(reqId, controller)) {
+        activeRequestRef.current = null;
+        setLoadingMessage(null);
+      }
     }
   }
 
-  async function handleSubmitText(text: string) {
+  async function handleSubmitText(text: string, prefetched?: IntentResponse) {
+    const { reqId, signal, controller } = beginRequest();
     setErrorMessage(null);
+    setScopeNotice(null);
     setRetryAction(() => () => void handleSubmitText(text));
-    setLoadingMessage("Đang hiểu yêu cầu của bạn…");
+
+    const canUsePrefetched = Boolean(
+      prefetched && (prefetched.mode === "new" || intent !== null),
+    );
+    setLoadingMessage(
+      canUsePrefetched
+        ? "Đang kiểm tra size, tổng tiền cả ship và hạn giao…"
+        : "Đang hiểu yêu cầu của bạn…",
+    );
+
     try {
       const anonId = getAnonId();
-      const parsed = await parseIntent(text, intent, anonId);
+      const parsed =
+        canUsePrefetched && prefetched
+          ? prefetched
+          : await parseIntent(text, intent, anonId, signal);
+      if (!isCurrentRequest(reqId, controller)) return;
+
       if (parsed.mode === "delta" && intent) {
-        setIntentHistory((h) => [...h, intent]);
+        setIntentHistory((h) => pushIntentHistory(h, intent));
       } else if (parsed.mode === "new") {
         setIntentHistory([]);
       }
@@ -102,7 +212,7 @@ export function ShopWorkspace() {
       if (parsed.mode === "delta") {
         setFlashVersion((v) => v + 1);
       }
-      // Danh mục "khac" nghĩa là ngoài catalog demo: hỏi lại bằng câu rõ ràng thay vì tìm ra rỗng.
+      // Danh mục "khac" nghĩa là ngoài phạm vi hỗ trợ hiện tại: hỏi lại thay vì tìm ra rỗng.
       const clarify =
         parsed.intent.category === "khac" && !parsed.needs_clarification.includes("category")
           ? [...parsed.needs_clarification, "category"]
@@ -116,25 +226,41 @@ export function ShopWorkspace() {
 
       setLoadingMessage("Đang kiểm tra size, tổng tiền cả ship và hạn giao…");
       const activeTemp = parsed.intent.profile_mode === "temp" ? tempProfile : null;
-      const found = await search(parsed.intent, anonId, activeTemp);
+      setRetryAction(() => () => void runSearch(parsed.intent, activeTemp));
+      const found = await search(parsed.intent, anonId, activeTemp, signal);
+      if (!isCurrentRequest(reqId, controller)) return;
       setSearchData(found);
       setIntent(found.intent);
     } catch (err) {
-      const msg =
-        err instanceof ApiError
-          ? err.message
-          : "Chưa xử lý được yêu cầu lúc này. Bạn thử lại nhé.";
-      setErrorMessage(msg);
+      if (isAbortError(err) || !isCurrentRequest(reqId, controller)) {
+        return;
+      }
+      setErrorMessage(
+        formatWorkspaceError(err, "Chưa xử lý được yêu cầu lúc này. Bạn thử lại nhé."),
+      );
     } finally {
-      setLoadingMessage(null);
+      if (isCurrentRequest(reqId, controller)) {
+        activeRequestRef.current = null;
+        setLoadingMessage(null);
+      }
     }
   }
 
   function handleChipUpdate(nextIntent: ShoppingIntent) {
-    if (intent) setIntentHistory((h) => [...h, intent]);
+    if (intent) setIntentHistory((h) => pushIntentHistory(h, intent));
     setIntent(nextIntent);
     setLastMode(null);
     setChangedFields([]);
+    setNeedsClarification([]);
+    setScopeNotice(null);
+    if (nextIntent.category === "khac") {
+      cancelActiveRequest();
+      setLoadingMessage(null);
+      setErrorMessage(null);
+      setSearchData(null);
+      setScopeNotice(getCatalogScopeMessage(IS_MOCK_MODE));
+      return;
+    }
     void runSearch(nextIntent);
   }
 
@@ -164,10 +290,12 @@ export function ShopWorkspace() {
       return;
     }
 
-    setIntentHistory((h) => [...h, intent]);
+    setIntentHistory((h) => pushIntentHistory(h, intent));
     setIntent(nextIntent);
     setLastMode("delta");
     setChangedFields([suggestion.field]);
+    setNeedsClarification([]);
+    setScopeNotice(null);
     setFlashVersion((v) => v + 1);
     void runSearch(nextIntent);
   }
@@ -180,16 +308,49 @@ export function ShopWorkspace() {
     setLastMode(null);
     setChangedFields([]);
     setNeedsClarification([]);
+    setScopeNotice(null);
+    if (previous.category === "khac") {
+      cancelActiveRequest();
+      setLoadingMessage(null);
+      setErrorMessage(null);
+      setSearchData(null);
+      setScopeNotice(getCatalogScopeMessage(IS_MOCK_MODE));
+      return;
+    }
     void runSearch(previous);
   }
+
+  function handleReset() {
+    cancelActiveRequest();
+    stopSpeech();
+    setIntent(null);
+    setLastMode(null);
+    setChangedFields([]);
+    setFlashVersion(0);
+    setNeedsClarification([]);
+    setScopeNotice(null);
+    setSearchData(null);
+    setLoadingMessage(null);
+    setErrorMessage(null);
+    setRetryAction(null);
+    setSelectedOffer(null);
+    setTempProfile(null);
+    setIntentHistory([]);
+    setSessionVersion((v) => v + 1);
+  }
+
+  const previousIntent = intentHistory.length > 0 ? intentHistory[intentHistory.length - 1] : null;
+  const previousPreview = previousIntent ? formatIntentPreview(previousIntent, intent) : "";
 
   return (
     <div className="space-y-4 pb-8">
       <VoiceRequestBox
+        key={sessionVersion}
         hasIntent={intent !== null}
         isBusy={loadingMessage !== null}
         needsClarification={needsClarification}
-        onSubmitText={(text) => void handleSubmitText(text)}
+        currentIntent={intent}
+        onSubmitText={(text, prefetched) => void handleSubmitText(text, prefetched)}
         onUserInputStart={stopSpeech}
       />
 
@@ -204,16 +365,64 @@ export function ShopWorkspace() {
         />
       ) : null}
 
-      {intentHistory.length > 0 ? (
-        <button
-          type="button"
-          onClick={handleUndo}
-          disabled={loadingMessage !== null}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
+      {intent ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {previousIntent ? (
+            <button
+              type="button"
+              onClick={handleUndo}
+              className="inline-flex min-h-[44px] min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-left text-sm font-semibold text-slate-800 shadow-sm transition hover:bg-slate-50 active:bg-slate-100"
+            >
+              <span aria-hidden="true" className="shrink-0">
+                ↩
+              </span>
+              <span className="min-w-0 leading-tight">
+                <span className="block">Quay lại yêu cầu trước</span>
+                {previousPreview ? (
+                  <span className="mt-0.5 block truncate text-xs font-normal text-slate-500">
+                    {previousPreview}
+                  </span>
+                ) : null}
+              </span>
+            </button>
+          ) : (
+            <span className="text-xs font-medium text-slate-500">
+              Đang lọc theo điều kiện bên trên
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={handleReset}
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50/70 px-3.5 py-2 text-sm font-semibold text-teal-800 shadow-sm transition hover:bg-teal-100 active:bg-teal-200/70"
+          >
+            <span aria-hidden="true">↺</span>
+            <span>Tìm mới</span>
+          </button>
+        </div>
+      ) : null}
+
+      {scopeNotice ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3.5 text-sm font-medium text-amber-950 shadow-sm"
         >
-          <span aria-hidden="true">↩</span>
-          <span>Quay lại yêu cầu trước</span>
-        </button>
+          <p>{scopeNotice}</p>
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {CATEGORY_SAMPLE_PROMPTS.map((prompt) => (
+              <button
+                key={prompt}
+                type="button"
+                disabled={loadingMessage !== null}
+                onClick={() => void handleSubmitText(prompt)}
+                className="min-h-[44px] rounded-full border border-amber-300 bg-white px-3.5 py-2 text-left text-xs font-medium text-teal-800 transition hover:bg-teal-50 disabled:opacity-50"
+              >
+                “{prompt}”
+              </button>
+            ))}
+          </div>
+        </div>
       ) : null}
 
       {intent?.profile_mode === "temp" ? (
@@ -222,6 +431,10 @@ export function ShopWorkspace() {
           isBusy={loadingMessage !== null}
           onApply={(nextTemp) => {
             setTempProfile(nextTemp);
+            if (intent.category === "khac") {
+              setScopeNotice(getCatalogScopeMessage(IS_MOCK_MODE));
+              return;
+            }
             void runSearch(intent, nextTemp);
           }}
         />
@@ -240,7 +453,7 @@ export function ShopWorkspace() {
 
       {!loadingMessage && searchData ? (
         <div ref={resultsSectionRef} className="scroll-mt-16 space-y-4">
-          {searchData.unavailable_shops.length ? (
+          {searchData.unavailable_shops.length > 0 ? (
             <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
               Chưa tải được {searchData.unavailable_shops.join(", ")}. Đây là kết quả từ các shop còn phản hồi.
             </p>
