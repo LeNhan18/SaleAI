@@ -10,6 +10,7 @@ export type SearchResultsProps = {
   relaxSuggestions: RelaxSuggestion[];
   isBusy: boolean;
   rejectedCount?: number;
+  speech?: { enabled: boolean; onToggle: () => void };
   onSelectOffer?: (ranked: RankedOffer) => void;
   onApplyRelax: (suggestion: RelaxSuggestion) => void;
 };
@@ -92,6 +93,7 @@ export function SearchResults({
   relaxSuggestions,
   isBusy,
   rejectedCount = 0,
+  speech,
   onSelectOffer,
   onApplyRelax,
 }: SearchResultsProps) {
@@ -114,6 +116,22 @@ export function SearchResults({
           <span className="text-xs font-medium text-slate-500">Chạm thẻ để kiểm tra lại</span>
         ) : null}
       </div>
+
+      {results.length > 0 && speech ? (
+        <button
+          type="button"
+          onClick={speech.onToggle}
+          aria-pressed={speech.enabled}
+          className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 text-sm font-semibold transition ${
+            speech.enabled
+              ? "border-teal-600 bg-teal-50 text-teal-900"
+              : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+          }`}
+        >
+          <span aria-hidden="true">{speech.enabled ? "🔊" : "🔈"}</span>
+          <span>{speech.enabled ? "Tắt đọc to" : "Đọc to kết quả"}</span>
+        </button>
+      ) : null}
 
       {rejectedCount > 0 ? (
         <p className="px-1 text-xs font-bold text-teal-800">

@@ -12,6 +12,7 @@ import {
   type SearchResponse,
   type ShoppingIntent,
 } from "@/lib/api";
+import { useVietnameseSpeech } from "@/lib/speech";
 import { ConditionChips } from "./ConditionChips";
 import { ErrorState } from "./ErrorState";
 import { LoadingState } from "./LoadingState";
@@ -36,6 +37,8 @@ export function ShopWorkspace() {
   const [tempProfile, setTempProfile] = useState<Profile | null>(null);
   // Ngăn xếp intent của phiên (chỉ trong state, không lưu localStorage) để "Quay lại yêu cầu trước".
   const [intentHistory, setIntentHistory] = useState<ShoppingIntent[]>([]);
+  const [speakEnabled, setSpeakEnabled] = useState(false);
+  const speech = useVietnameseSpeech();
   const resultsSectionRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -43,6 +46,20 @@ export function ShopWorkspace() {
       resultsSectionRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }, [loadingMessage, searchData]);
+
+  const firstSummary = searchData?.results[0]?.summary ?? "";
+  const { speak: speakText, stop: stopSpeech } = speech;
+
+  // Đọc câu tóm tắt của kết quả đầu tiên mỗi khi có kết quả mới; dừng ngay khi bắt đầu lượt mới.
+  useEffect(() => {
+    if (loadingMessage) {
+      stopSpeech();
+      return;
+    }
+    if (speakEnabled && firstSummary) speakText(firstSummary);
+  }, [loadingMessage, searchData, speakEnabled, firstSummary, speakText, stopSpeech]);
+
+  useEffect(() => stopSpeech, [stopSpeech]);
 
   async function runSearch(targetIntent: ShoppingIntent, overrideTempProfile?: Profile | null) {
     setErrorMessage(null);
@@ -173,6 +190,7 @@ export function ShopWorkspace() {
         isBusy={loadingMessage !== null}
         needsClarification={needsClarification}
         onSubmitText={(text) => void handleSubmitText(text)}
+        onUserInputStart={stopSpeech}
       />
 
       {intent ? (
@@ -231,6 +249,11 @@ export function ShopWorkspace() {
             results={searchData.results}
             relaxSuggestions={searchData.relax_suggestions}
             isBusy={loadingMessage !== null}
+            speech={
+              speech.available
+                ? { enabled: speakEnabled, onToggle: () => setSpeakEnabled((v) => !v) }
+                : undefined
+            }
             rejectedCount={searchData.rejected.length}
             onSelectOffer={(ranked) => setSelectedOffer(ranked)}
             onApplyRelax={handleApplyRelax}

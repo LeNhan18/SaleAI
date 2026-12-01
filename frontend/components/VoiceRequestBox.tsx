@@ -11,6 +11,7 @@ export type VoiceRequestBoxProps = {
   isBusy: boolean;
   needsClarification: string[];
   onSubmitText: (text: string) => void;
+  onUserInputStart?: () => void;
 };
 
 const MAX_RECORD_SECONDS = 60;
@@ -21,6 +22,7 @@ export function VoiceRequestBox({
   isBusy,
   needsClarification,
   onSubmitText,
+  onUserInputStart,
 }: VoiceRequestBoxProps) {
   const [voiceState, setVoiceState] = useState<"idle" | "recording" | "transcribing">("idle");
   const [recordSeconds, setRecordSeconds] = useState(0);
@@ -157,6 +159,7 @@ export function VoiceRequestBox({
 
   async function startRecording() {
     if (isBusy || voiceState !== "idle") return;
+    onUserInputStart?.();
     setVoiceError(null);
     cancelNextTranscribeRef.current = false;
 
@@ -552,7 +555,10 @@ export function VoiceRequestBox({
               id="shop-text-input"
               type="text"
               value={typedText}
-              onChange={(e) => setTypedText(e.target.value)}
+              onChange={(e) => {
+                onUserInputStart?.();
+                setTypedText(e.target.value);
+              }}
               disabled={isBusy}
               placeholder={
                 hasIntent
