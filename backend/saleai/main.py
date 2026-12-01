@@ -14,6 +14,7 @@ from saleai.adapters.woocommerce import WooCommerceCatalog
 from saleai.config import Settings, settings
 from saleai.routers import demo, marketplaces, ocr, profile, shop, storefront, voice
 from saleai.services import profiles
+from saleai.services.ratelimit import RateLimiter
 from saleai.services.shop import ShopService
 
 
@@ -31,6 +32,7 @@ def create_app(config: Settings = settings) -> FastAPI:
 
     application = FastAPI(title="SaleAI API", version="0.1.0", lifespan=lifespan)
     application.state.settings = config
+    application.state.limiter = RateLimiter(config.rate_limit_per_minute)
     application.add_middleware(
         CORSMiddleware,
         allow_origin_regex=r"http://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?",

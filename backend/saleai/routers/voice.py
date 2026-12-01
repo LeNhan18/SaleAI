@@ -1,6 +1,6 @@
 from collections.abc import AsyncGenerator
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
@@ -8,8 +8,9 @@ from starlette.formparsers import MultiPartException, MultiPartParser
 from saleai.ai import stt
 from saleai.ai.errors import AIUnavailable, AudioInputError
 from saleai.schemas.shop import TranscribeResponse
+from saleai.services.ratelimit import rate_limit
 
-router = APIRouter(prefix="/shop")
+router = APIRouter(prefix="/shop", dependencies=[Depends(rate_limit)])
 MAX_BODY = stt.MAX_BYTES + 64 * 1024
 
 

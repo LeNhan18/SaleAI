@@ -1,7 +1,7 @@
 import asyncio
 from collections.abc import AsyncGenerator
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 
@@ -10,8 +10,9 @@ from saleai.ai.ocr import MAX_IMAGE_BYTES
 from saleai.core.size_chart import SizeChartParseError
 from saleai.schemas.shop import SizeChart
 from saleai.services.ocr import read_size_chart
+from saleai.services.ratelimit import rate_limit
 
-router = APIRouter(prefix="/shop/ocr")
+router = APIRouter(prefix="/shop/ocr", dependencies=[Depends(rate_limit)])
 MAX_BODY = MAX_IMAGE_BYTES + 64 * 1024
 OCR_TIMEOUT = 15.0
 

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from saleai.ai.errors import AIUnavailable
 from saleai.schemas.shop import (
@@ -10,8 +10,9 @@ from saleai.schemas.shop import (
     SearchResponse,
 )
 from saleai.services import intent, profiles
+from saleai.services.ratelimit import rate_limit
 
-router = APIRouter(prefix="/shop")
+router = APIRouter(prefix="/shop", dependencies=[Depends(rate_limit)])
 
 
 @router.post("/intent", response_model=IntentResponse)

@@ -1,0 +1,48 @@
+from dataclasses import replace
+
+from fastapi.testclient import TestClient
+
+from saleai.config import settings
+from saleai.main import create_app
+from saleai.services.ratelimit import MESSAGE, RateLimiter
+
+UUID_A = "8f6c1b52-3c1e-4e0a-9d3e-111111111111"
+UUID_B = "8f6c1b52-3c1e-4e0a-9d3e-222222222222"
+
+
+def make(tmp_path, limit):
+    return TestClient(create_app(replace(settings, db_path=tmp_path / "p.sqlite3", rate_limit_per_minute=limit)))
+
+
+def test_intent_rate_limited_per_anon_id(tmp_path):
+    with make(tmp_path, 3) as client:
+        body = {"text": "Tìm áo sơ mi trắng", "anon_id": UUID_A}
+        assert [client.post("/shop/intent", json=body).status_code for _ in range(3)] == [200] * 3
+        blocked = client.post("/shop/intent", json=body)
+        assert blocked.status_code == 429
+        assert blocked.json() == {"detail": MESSAGE}
+        # anon_id khác vẫn còn lượt; endpoint khác ngoài danh sách (health, profile) không bị đếm.
+        assert client.post("/shop/intent", json={**body, "anon_id": UUID_B}).status_code == 200
+        assert client.get("/health").status_code == 200
+
+
+def test_ip_bucket_stops_rotating_anon_ids(tmp_path):
+    with make(tmp_path, 1) as client:
+        codes = [client.post("/shop/intent", json={"text": "áo", "anon_id": f"{i:08d}-0000-0000-0000-000000000000"})
+                 .status_code for i in range(6)]
+        assert codes[:4] == [200] * 4 and codes[4] == 429
+
+
+def test_transcribe_and_ocr_limited_by_ip(tmp_path):
+    with make(tmp_path, 1) as client:
+        codes = [client.post("/shop/transcribe").status_code for _ in range(5)]
+        assert codes[-1] == 429 and 429 not in codes[:4]
+        assert client.post("/shop/ocr/size-chart").status_code == 429
+
+
+def test_window_and_disabled():
+    limiter = RateLimiter(2)
+    assert limiter.allow("1.1.1.1", None) and limiter.allow("1.1.1.1", None)
+    assert limiter.allow("1.1.1.1", "x") and limiter.allow("1.1.1.1", "x")
+    assert not limiter.allow("1.1.1.1", "x")
+    assert RateLimiter(0).allow("1.1.1.1", "x")
