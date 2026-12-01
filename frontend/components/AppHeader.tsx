@@ -56,14 +56,17 @@ export function AppHeader() {
 
   const badge: ConnectionBadge = IS_MOCK_MODE ? MOCK_BADGE : liveBadge;
 
+  const isOutfit = pathname === "/outfit";
+  const isProfile = pathname === "/profile";
+
   return (
     <header className="sticky top-0 z-30 border-b border-pink-100 bg-white/95 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-lg items-center justify-between gap-2 px-4">
-        <div className="flex min-w-0 items-center gap-2">
+      <div className="mx-auto flex h-14 max-w-lg items-center justify-between gap-1.5 px-3 sm:gap-2 sm:px-4">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           <Link
             href="/"
             aria-current={pathname === "/" ? "page" : undefined}
-            className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl text-lg font-extrabold tracking-tight text-teal-700"
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl text-base font-extrabold tracking-tight text-teal-700 sm:gap-2 sm:text-lg"
           >
             <SaleMascot mood="happy" size="xs" />
             <span>SaleAI</span>
@@ -72,20 +75,37 @@ export function AppHeader() {
             <span
               role="status"
               title={badge.title}
-              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold leading-4 whitespace-nowrap ${badge.pillClass}`}
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold leading-4 whitespace-nowrap sm:px-2 sm:text-[11px] ${badge.pillClass}`}
             >
               <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${badge.dotClass}`} />
               <span>{badge.label}</span>
             </span>
           ) : null}
         </div>
-        <Link
-          href="/profile"
-          aria-current={pathname === "/profile" ? "page" : undefined}
-          className="inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-full bg-teal-50 px-3.5 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-100"
-        >
-          Hồ sơ số đo
-        </Link>
+        <nav aria-label="Điều hướng chính" className="flex shrink-0 items-center gap-1.5">
+          <Link
+            href="/outfit"
+            aria-current={isOutfit ? "page" : undefined}
+            className={`inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold transition sm:px-3.5 sm:text-sm ${
+              isOutfit
+                ? "bg-teal-700 text-white shadow-sm"
+                : "bg-teal-50 text-teal-800 hover:bg-teal-100"
+            }`}
+          >
+            Phối bộ
+          </Link>
+          <Link
+            href="/profile"
+            aria-current={isProfile ? "page" : undefined}
+            className={`inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold transition sm:px-3.5 sm:text-sm ${
+              isProfile
+                ? "bg-teal-700 text-white shadow-sm"
+                : "bg-teal-50 text-teal-800 hover:bg-teal-100"
+            }`}
+          >
+            Hồ sơ
+          </Link>
+        </nav>
       </div>
     </header>
   );
