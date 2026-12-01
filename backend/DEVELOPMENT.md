@@ -194,3 +194,40 @@ Tham chiếu: https://paddlepaddle.github.io/PaddleOCR/main/en/version3.x/pipeli
 - Frontend nguồn hiện tại từ E:/SaleAI: tsc sạch; build ở workspace chung bị khóa
   `.next/trace`, nên build và tsc trên bản sao nguồn riêng (bỏ mọi file env) đã sạch.
   Không sửa frontend hoặc dừng tiến trình giữ lock. Chưa kiểm thao tác UI trên điện thoại.
+
+## Chạy production
+
+Build từ thư mục gốc repo (cần `data/catalog`), không kèm giọng nói/OCR (cài `[voice]`/`[paddle]` riêng khi có GPU):
+
+```bash
+docker build -f backend/Dockerfile -t saleai-backend .
+docker run -d --name saleai -p 8000:8000 -v saleai-data:/data \
+  -e AI_MODE=live -e SALEAI_CATALOG=live -e LLM_BASE_URL=... -e LLM_MODEL_NAME=... -e LLM_API_KEY=... \
+  saleai-backend
+```
+
+Hoặc không dùng Docker: `uvicorn saleai.main:app --host 0.0.0.0 --port 8000 --no-access-log`.
+Luôn dùng `--no-access-log` vì `anon_id` nằm trong query của `GET/DELETE /shop/profile`.
+Hồ sơ SQLite nằm ở `DB_PATH` (image đặt `/data/saleai.sqlite3`); gắn volume để không mất khi đổi container.
+Biến môi trường chỉ đặt trong tiến trình/nền tảng deploy, không commit, không ghi giá trị bí mật vào tài liệu.
+
+| Biến | Ý nghĩa | Mặc định |
+|---|---|---|
+| `AI_MODE` | `mock` hoặc `live`; bản công khai dùng `live` | `mock` |
+| `LLM_BASE_URL` | URL API tương thích OpenAI, kết thúc bằng `/v1` | rỗng |
+| `LLM_MODEL_NAME` | tên model ở `LLM_BASE_URL` | `qwen2.5-7b` |
+| `LLM_API_KEY` | khoá API (bí mật) | rỗng |
+| `LLM_STRUCTURED_MODE` | `off`, `guided_json` hoặc `structured_outputs` | `off` |
+| `SALEAI_CATALOG` | `mock` (hư cấu) hoặc `live` (POLIDO/MYO/ELLY) | `mock` |
+| `CATALOG_DIR` | thư mục catalog hư cấu | `/app/data/catalog` |
+| `DB_PATH` | tệp SQLite hồ sơ, đặt trên ổ bền | `/data/saleai.sqlite3` (image) |
+| `DEMO_MODE` | `1` bật `/shop/demo/drift` và giọng nói mẫu; **không bật ở bản công khai** | `0` |
+| `SALEAI_TODAY` | ghim ngày `YYYY-MM-DD` khi quay demo; để trống khi chạy thật | trống |
+| `RATE_LIMIT_PER_MINUTE` | lượt/phút/khoá (IP + `anon_id`); theo IP riêng gấp 4; `0` tắt | `30` |
+| `STT_MAX_CONCURRENT` | số lượt chuyển giọng nói chạy cùng lúc, quá thì 503 | `2` |
+| `WHISPER_MODEL`, `WHISPER_DEVICE` | model và thiết bị faster-whisper (cần `[voice]`) | `large-v3-turbo`, `cuda` |
+| `SEMANTIC_MATCHING` | `1` bật lý do phong cách bằng embedding (cần `[semantic]`) | `0` |
+| `OCR_ENABLED`, `OCR_LAYOUT_MODEL_DIR`, `OCR_VL_MODEL_DIR` | đọc ảnh bảng size (cần `[paddle]`) | `0`, rỗng |
+
+Giới hạn tần suất dùng IP của kết nối trực tiếp; sau reverse proxy mọi người dùng chung một IP nên cân nhắc nâng
+`RATE_LIMIT_PER_MINUTE`. Bộ đếm nằm trong bộ nhớ, chạy một tiến trình (một worker).
