@@ -7,3 +7,7 @@ class AIUnavailable(RuntimeError):
 
 class AudioInputError(ValueError):
     pass
+
+
+class ImageInputError(ValueError):
+    pass

@@ -1,0 +1,157 @@
+from dataclasses import replace
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from fastapi.testclient import TestClient
+
+from saleai.adapters.woocommerce import CatalogUnavailable, WooCommerceCatalog
+from saleai.config import settings
+from saleai.main import create_app
+from saleai.schemas.shop import ShoppingIntent
+
+
+def product(shop, id_, name, *, kind="simple", price="300000", **fields):
+    url = f"https://{shop.host}/san-pham/mau-test/"
+    return {
+        "id": id_, "type": kind, "name": name, "permalink": url, "has_options": kind == "variable",
+        "prices": {"price": price, "currency_code": "VND", "currency_minor_unit": 0},
+        "images": [{"src": url + "anh.jpg"}],
+        "is_in_stock": True, "is_purchasable": True, "is_on_backorder": False,
+        **fields,
+    }
+
+
+@pytest.fixture
+def storefront():
+    state = {"price": "450000", "available": True, "blocked": set(), "calls": []}
+
+    def fetch(shop, suffix):
+        state["calls"].append((shop.key, suffix))
+        if shop.key in state["blocked"]:
+            raise CatalogUnavailable
+        if shop.key == "polido":
+            parent = product(shop, 10, "Sơ mi", kind="variable", price="90000", variations=[
+                {"id": 11, "attributes": [{"name": "Kích cỡ", "value": "l"}, {"name": "Màu sắc", "value": "trang"}]},
+                {"id": 12, "attributes": [{"name": "Kích cỡ", "value": "m"}, {"name": "Màu sắc", "value": "trang"}]},
+            ])
+            variant = product(shop, 11, "", kind="variation", parent=10, price=state["price"],
+                              is_in_stock=state["available"],
+                              permalink=f"https://{shop.host}/mau/?attribute_size=l&add-to-cart=11")
+            recalled = product(shop, 12, "", kind="variation", parent=999)
+            if suffix == "/10":
+                return parent
+            if suffix == "/11":
+                return variant
+            if parse_qs(urlsplit(suffix).query).get("type") == ["variation"]:
+                return [variant, recalled]
+            return [parent]
+        if shop.key == "myo":
+            simple = product(shop, 10, "Áo thun", has_options=True)
+            return simple if suffix == "/10" else [simple]
+        bag = product(shop, 10, "Túi xách", kind="variable", variations=[
+            {"id": 11, "attributes": [{"name": "Màu sắc", "value": "Đen"}]},
+        ])
+        v = product(shop, 11, "", kind="variation", parent=10, is_on_backorder=True)
+        if suffix == "/10":
+            return bag
+        if suffix == "/11":
+            return v
+        return [v] if parse_qs(urlsplit(suffix).query).get("type") == ["variation"] else [bag]
+
+    return state, fetch
+
+
+@pytest.fixture
+def live_client(tmp_path, storefront):
+    state, fetch = storefront
+    config = replace(
+        settings, db_path=tmp_path / "profile.sqlite3", ai_mode="mock", catalog_mode="live", demo_mode=True,
+    )
+    with TestClient(create_app(config)) as client:
+        client.app.state.shop.catalog = WooCommerceCatalog(fetch)
+        yield client, state
+
+
+def test_three_sources_search_photos_exact_variants_and_honest_unknowns(live_client):
+    client, _ = live_client
+    response = client.post("/shop/search", json={"intent": {}})
+    assert response.is_success
+    results = {item["offer"]["shop_id"]: item for item in response.json()["results"]}
+    assert set(results) == {"polido", "myo", "elly"}
+    assert all(item["offer"]["image_url"] and item["offer"]["url"].startswith("https://") for item in results.values())
+    assert all(item["total_vnd"] is None and not item["all_pass"] for item in results.values())
+    assert len({item["offer"]["product_id"] for item in results.values()}) == 3
+    polido = results["polido"]["offer"]
+    assert polido["offer_id"] == "polido-10-11" and polido["price_vnd"] == 450000
+    assert polido["variant_size"] == "L" and polido["stock_by_size"] is None
+    assert results["polido"]["recommended_size"] is None
+    statuses = {name: {c["name"]: c["status"] for c in row["checks"]} for name, row in results.items()}
+    assert statuses["polido"]["stock"] == "pass" and statuses["polido"]["size"] == "unverified"
+    assert statuses["myo"]["stock"] == statuses["elly"]["stock"] == "unverified"
+
+
+def test_recheck_reads_fresh_price_then_withdraws_sold_out_variant(live_client):
+    client, state = live_client
+    intent = {"category": "ao_so_mi", "color": "trang", "budget_max_vnd": 500000}
+    data = {"intent": intent, "anon_id": "test-catalog-user"}
+    assert client.post("/shop/search", json=data).is_success
+    url = "/shop/offers/polido-10-11/recheck"
+    state["price"] = "470000"
+    changed = client.post(url, json={**data, "size": "L"}).json()
+    assert changed["status"] == "changed"
+    assert changed["changes"] == [{"field": "price_vnd", "before": 450000, "after": 470000}]
+    assert changed["open_url"] == "https://polido.vn/mau/?attribute_size=l"
+    state["available"] = False
+    gone = client.post(url, json={**data, "size": "L"}).json()
+    assert gone["status"] == "no_longer_fits"
+    assert any(check["reason"] == "out_of_stock" for check in gone["result"]["checks"])
+    assert client.post("/shop/demo/drift", json={"reset": True}).status_code == 404
+    assert client.post("/shop/offers/polido-10-12/recheck", json=data).status_code == 404
+
+
+def test_partial_failure_and_all_sources_unavailable(live_client):
+    client, state = live_client
+    state["blocked"] = {"polido"}
+    response = client.post("/shop/search", json={"intent": {}}).json()
+    assert response["unavailable_shops"] == ["POLIDO"]
+    assert {r["offer"]["shop_id"] for r in response["results"]} == {"myo", "elly"}
+    assert client.post("/shop/search", json={"intent": {"category": "ao_so_mi"}}).status_code == 503
+
+
+@pytest.mark.parametrize(("text", "category", "budget"), [
+    ("Tìm áo sơ mi trắng dưới 500.000đ", "ao_so_mi", 500000),
+    ("Tìm áo thun dưới 350k", "ao_thun", 350000),
+    ("Tìm túi xách màu đen tối đa 2.000.000đ", "tui_xach", 2000000),
+])
+def test_live_catalog_demo_intents_without_llm(live_client, text, category, budget):
+    client, _ = live_client
+    response = client.post("/shop/intent", json={"text": text}).json()
+    assert response["intent"]["category"] == category
+    assert response["intent"]["budget_max_vnd"] == budget
+
+
+@pytest.mark.parametrize("text", [
+    "Tìm túi xách dưới 1,5 triệu",
+    "Tìm áo thun không màu đen dưới 350k",
+    "Tìm áo sơ mi trắng dưới 500k, nhận trước thứ Hai",
+    "Tìm áo sơ mi không polyester",
+])
+def test_simple_intent_does_not_drop_unsupported_constraints(live_client, text):
+    client, _ = live_client
+    response = client.post("/shop/intent", json={"text": text}).json()
+    assert response["needs_clarification"] == ["category"]
+    assert response["intent"]["color"] is None
+
+
+def test_adapter_rejects_unsupported_currency_and_offsite_links():
+    def fetch(shop, suffix):
+        return [
+            product(shop, 1, "Áo thun", permalink="https://myo.vn@another.example/path"),
+            product(shop, 2, "Áo thun", prices={"price": "3", "currency_code": "USD", "currency_minor_unit": 0}),
+            product(shop, 3, "Áo thun", prices={"price": "3000", "currency_code": "VND", "currency_minor_unit": 2}),
+            product(shop, 4, "Áo thun", images=[]),
+        ]
+
+    offers, unavailable = WooCommerceCatalog(fetch).search(ShoppingIntent(category="ao_thun"))
+    assert len(offers) == 2 and not unavailable
+    assert all(row.price_vnd == 30 and row.offer_id.endswith("-3") for row in offers)

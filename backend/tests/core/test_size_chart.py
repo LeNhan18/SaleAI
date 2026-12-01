@@ -1,0 +1,55 @@
+import pytest
+
+from saleai.core.size import recommend
+from saleai.core.size_chart import SizeChartParseError, parse
+from saleai.schemas.shop import Measurements
+
+TABLE = "Size | Ngực (cm) | Vai (cm) | Dài (cm)\nM | 96 | 42 | 70\nL | 102 | 44 | 72"
+
+
+def test_parse_plain_markdown_and_body_semantics():
+    chart = parse(TABLE, "garment")
+    assert chart.rows[1].model_dump() == {
+        "size": "L",
+        "chest_cm": 102,
+        "shoulder_cm": 44,
+        "length_cm": 72,
+        "waist_cm": None,
+    }
+    assert recommend(chart, Measurements(chest_cm=92, shoulder_cm=44))[0] == "L"
+    body = parse(TABLE, "body")
+    assert recommend(body, Measurements(chest_cm=92))[0] == "M"
+    markdown = "| Size | Nguc (cm) | Vai (cm) |\n| --- | --- | --- |\n| L | 100,5 | - |"
+    row = parse(markdown, "garment").rows[0]
+    assert row.chest_cm == 100.5 and row.shoulder_cm is None
+
+
+def test_parse_html_and_optional_columns():
+    html = "<table><tr><th>Size</th><th>Vòng ngực (cm)</th></tr><tr><td>L</td><td>104</td></tr></table>"
+    assert parse(html, "garment").rows[0].chest_cm == 104
+    assert parse("Size\tChest (cm)\tWaist (cm)\nL\t104\t88", "body").rows[0].waist_cm == 88
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "Size | Ngực\nL | 104",
+        "Size | Ngang ngực (cm)\nL | 52",
+        "Size | Ngực (inch)\nL | 40",
+        "Size | Ngực (cm)\nL | 98-104",
+        "Size | Ngực (cm)\nL | 1O4",
+        "Size | Ngực (cm)\nL | -",
+        "Size | Ngực (cm)\nL | 0",
+        "Size | Ngực (cm)\nL | NaN",
+        "Size | Ngực (cm)\nL | 104\nL | 110",
+        "Size | Ngực (cm) | Ngực (cm)\nL | 104 | 106",
+        "Size | Ngực (cm)\nL | 104 | 44",
+        "Size | Ngực (cm)\nL | 104\nSize | Ngực (cm)\nL | 110",
+        "<table><tr><th>Size</th><th>Ngực (cm)</th></tr><tr><td>L</td><td>104</td></tr>",
+        "<table><tr><th>Size</th><th colspan='2'>Ngực (cm)</th></tr><tr><td>L</td><td>104</td></tr></table>",
+    ],
+)
+def test_ambiguous_or_missing_data_is_rejected(text):
+    with pytest.raises(SizeChartParseError):
+        parse(text, "garment")

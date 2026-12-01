@@ -21,12 +21,20 @@ class Settings:
     ai_mode: str = os.getenv("AI_MODE", "mock")
     llm_base_url: str = os.getenv("LLM_BASE_URL", "")
     llm_model_name: str = os.getenv("LLM_MODEL_NAME", "qwen2.5-7b")
+    llm_structured_mode: str = os.getenv(
+        "LLM_STRUCTURED_MODE", "guided_json" if os.getenv("LLM_GUIDED_JSON", "0") == "1" else "off",
+    )
     llm_api_key: str = field(default_factory=lambda: os.getenv("LLM_API_KEY", ""), repr=False)
     whisper_model: str = os.getenv("WHISPER_MODEL", "large-v3-turbo")
     whisper_device: str = os.getenv("WHISPER_DEVICE", "cuda")
     catalog_dir: Path = Path(os.getenv("CATALOG_DIR", str(REPO_ROOT / "data" / "catalog")))
+    catalog_mode: str = field(default_factory=lambda: os.getenv("SALEAI_CATALOG", "mock"))
     db_path: Path = Path(os.getenv("DB_PATH", str(REPO_ROOT / "backend" / ".data" / "saleai.sqlite3")))
     demo_mode: bool = os.getenv("DEMO_MODE", "0") == "1"
+    semantic_matching: bool = os.getenv("SEMANTIC_MATCHING", "0") == "1"
+    ocr_enabled: bool = os.getenv("OCR_ENABLED", "0") == "1"
+    ocr_layout_model_dir: str = os.getenv("OCR_LAYOUT_MODEL_DIR", "")
+    ocr_vl_model_dir: str = os.getenv("OCR_VL_MODEL_DIR", "")
     today: date | None = field(default_factory=_today_override)
 
 

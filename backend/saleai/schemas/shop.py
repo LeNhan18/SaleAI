@@ -5,9 +5,9 @@ from __future__ import annotations
 import datetime as dt
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-Category = Literal["ao_so_mi", "ao_thun", "quan_tay", "quan_jean", "vay", "khac"]
+Category = Literal["ao_so_mi", "ao_thun", "quan_tay", "quan_jean", "vay", "tui_xach", "khac"]
 Color = Literal["trang", "den", "xanh_nhat", "xanh_navy", "xam", "be", "hong", "khac"]
 Fit = Literal["om", "regular", "rong"]
 ProfileMode = Literal["self", "temp"]
@@ -16,7 +16,7 @@ CheckStatus = Literal["pass", "fail", "unverified"]
 CheckReason = Literal[
     "ok", "over_budget", "no_budget", "no_size_chart", "no_measurements", "size_not_found",
     "out_of_stock", "stock_unknown", "late", "may_be_late", "eta_unknown", "no_deadline",
-    "color_mismatch", "category_mismatch",
+    "color_mismatch", "color_unknown", "category_mismatch",
 ]
 IntentField = Literal[
     "category", "occasion", "keywords", "color", "budget_max_vnd", "deadline", "fit",
@@ -94,22 +94,31 @@ class Offer(_Model):
     title: str
     url: str
     image_url: str | None = None
-    color: Color
+    color: Color | None
     color_label: str
     category: Category
     material: str | None = None
     price_vnd: int = Field(ge=0)
     shipping_fee_vnd: int | None = Field(default=None, ge=0)
     verified_discount_vnd: int = Field(default=0, ge=0)
+    momo_voucher_vnd: int = Field(default=0, ge=0)
     eta_from: dt.date | None = None
     eta_to: dt.date | None = None
     stock_by_size: dict[str, int] | None = None
+    variant_size: str | None = None
+    in_stock: bool | None = None
     size_chart: SizeChart | None = None
     rating: float | None = Field(default=None, ge=0, le=5)
     review_count: int = Field(default=0, ge=0)
     return_days: int | None = Field(default=None, ge=0)
-    source: Literal["mock_catalog"] = "mock_catalog"
+    source: Literal["mock_catalog", "woocommerce"] = "mock_catalog"
     checked_at: dt.datetime
+
+    @model_validator(mode="after")
+    def voucher_within_gross(self) -> Offer:
+        if self.shipping_fee_vnd is not None and self.momo_voucher_vnd > self.price_vnd + self.shipping_fee_vnd:
+            raise ValueError("Voucher không được vượt giá và phí giao hàng.")
+        return self
 
 
 class CheckResult(_Model):
@@ -170,6 +179,7 @@ class SearchResponse(_Model):
     relax_suggestions: list[RelaxSuggestion] = Field(default_factory=list)
     profile_used: Literal["self", "temp", "none"]
     checked_at: dt.datetime
+    unavailable_shops: list[str] = Field(default_factory=list)
 
 
 class RecheckRequest(_Model):

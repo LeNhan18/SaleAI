@@ -1,0 +1,155 @@
+# Chạy backend demo
+
+## Chuẩn bị mua trên Shopee và TikTok Shop
+
+Chạy backend ở `AI_MODE=mock`, mở [Swagger UI](http://127.0.0.1:8000/docs)
+và dùng `POST /shop/marketplaces/prepare`. Endpoint hoạt động cùng catalog demo
+và catalog WooCommerce.
+
+1. Gửi `{"category":"ao_so_mi","color":"xanh_nhat","budget_max_vnd":500000}`.
+   Mở link Shopee theo từ khóa tương ứng hoặc dùng `search_term` để tìm trong
+   tab Cửa hàng của TikTok.
+2. Dùng Chia sẻ → Sao chép liên kết từ trang sản phẩm. Gửi lại request, bổ sung
+   tối đa năm mục trong `candidates` gồm `url`, `price_vnd` và
+   `shipping_fee_vnd`. Nhập tiền theo biến thể đã chọn. Bỏ trống số chưa biết
+   bằng `null`, dùng `0` nếu sàn đã báo miễn phí giao hàng.
+3. `recommended_index` là vị trí từ 0 trong `candidates` của phương án có
+   tổng đã nhập thấp nhất trong ngân sách. Khi chưa có ngân sách, dùng tổng đã
+   nhập thấp nhất. `null` nghĩa là chưa có phương án đủ dữ kiện và đạt trần.
+   Mở `open_url` để kiểm tra lại biến thể, phí giao, ưu đãi và xác nhận đơn
+   trên sàn.
+
+`link_kind=shared_link` là link chia sẻ do sàn cung cấp. SaleAI giữ nguyên mã
+chia sẻ và xử lý link cục bộ. Giá, phí ship và kết quả ngân sách chỉ phản ánh
+số người dùng nhập. Tồn kho, size, hạn giao, ảnh và giá hiện tại cần kiểm tra
+trên sàn. Luồng này hoạt động qua Swagger trong lúc chờ nối giao diện mua sắm.
+
+## Mở danh mục thật
+
+Trong PowerShell ở thư mục `backend` của nhánh backend:
+
+```powershell
+$env:SALEAI_CATALOG = 'live'
+$env:AI_MODE = 'mock'
+.\.venv\Scripts\python.exe -m uvicorn saleai.main:app --port 8000
+```
+
+Chạy frontend ở nhánh frontend với `NEXT_PUBLIC_USE_MOCKS=0`. Thử “Tìm áo sơ mi
+trắng dưới 500.000đ”, “Tìm áo thun dưới 350k” và “Tìm túi xách màu đen”.
+Luồng AI mock ở cấu hình này hiểu câu tìm đơn giản bằng tiếng Việt. AI live
+cần model đã cấu hình nếu muốn hiểu câu tự do.
+
+SaleAI đọc WooCommerce Store API công khai từ POLIDO, MYO, ELLY. Mỗi lượt tìm
+đọc một trang sản phẩm mỗi shop phù hợp và tối đa 32 SKU trong trang. Kết quả
+gợi ý cần có ảnh và link mua từ shop. Recheck đọc lại SKU. Nguồn lỗi có cảnh báo.
+Giá niêm yết vẫn hiển thị khi chưa có phí ship. Người dùng xem phí ship, ngày
+giao, ưu đãi áp dụng và xác nhận đơn trên trang shop.
+
+Worktree backend: `E:\SaleAI-backend-codex`, nhánh `feat/backend-codex`.
+Workspace `E:\SaleAI` dành cho frontend đang làm đồng thời; không đổi nhánh ở đó.
+
+```powershell
+cd E:\SaleAI-backend-codex\backend
+uv venv --python 3.12 .venv
+uv pip install --python .venv/Scripts/python.exe -e ".[dev]"
+.\.venv\Scripts\Activate.ps1
+$env:AI_MODE="mock"
+$env:SALEAI_TODAY="2026-12-04"
+$env:DEMO_MODE="1"
+python -m uvicorn saleai.main:app --host 127.0.0.1 --port 8000
+```
+
+Chỉ tạo venv khi chưa có. Không đọc/tạo `.env`. SQLite tự tạo khi khởi động ở
+`backend/.data/saleai.sqlite3`; `DB_PATH` có thể chỉ đến tệp riêng khi thử nghiệm.
+`PUT /shop/profile` lưu hồ sơ; `temp_profile` chỉ ở request. DELETE xóa hồ sơ và
+snapshot recheck trong RAM. Snapshot có TTL 5 phút, giới hạn 512 bản ghi; khi
+không có snapshot trước đó, recheck vẫn kiểm dữ kiện hiện tại nhưng không có
+baseline để liệt kê thay đổi. Không có `anon_id` thì không ghi snapshot dùng chung.
+
+## Xác minh
+
+```powershell
+python -m pytest -q
+ruff check .
+ruff check ../eval
+```
+
+Test so sánh fixture frontend bao gồm offer, tiền, size, ETA, stock, score,
+checks, reasons, thứ tự và gợi ý nới điều kiện; chỉ bỏ qua wording của
+message/summary và timestamp kiểm tra thực tế. Test toàn luồng gọi intent →
+search trắng → delta → search xanh → recheck, sau khi lưu hồ sơ demo.
+
+Đã kiểm HTTP qua Uvicorn ở mock và ngày ghim: trắng 3 mẫu; xanh 2 mẫu
+409.000đ/397.000đ sau voucher MoMo; tăng giá Oxford cho tổng 429.000đ và score 0,86.
+Frontend chỉ hiển thị các giá trị API này; kiểm tsc/build bằng biến tiến trình
+`NEXT_PUBLIC_USE_MOCKS=1` như quy định AGENTS.md. Chưa kiểm thao tác UI trên điện thoại.
+
+Score hiệu chỉnh được người dùng chấp thuận: xem [SCORING.md](SCORING.md).
+Eval 36 ca và cách chạy xem [eval/intent/README.md](../eval/intent/README.md).
+Live intent/STT/summary được test bằng stub, chưa kiểm model thực. Chạy `/eval`
+khi server live sẵn sàng theo quy trình của dự án; không dùng kết quả mock để
+công bố độ chính xác model.
+
+## Constrained decoding (mục 10)
+
+Chỉ đường live dùng `LLM_STRUCTURED_MODE=guided_json` cho vLLM cũ hoặc
+`LLM_STRUCTURED_MODE=structured_outputs` cho vLLM mới; mặc định `off` giữ đường
+JSON schema đã có. `LLM_GUIDED_JSON=1` là bí danh bật guided_json khi chưa chọn mode.
+Với urllib, trường của `extra_body` được ghép ở top-level payload HTTP.
+Server trả 400/422 kèm lỗi tham số không hỗ trợ thì thử lại đúng một lần bằng
+payload cũ, log một dòng cố định, không log phản hồi hay nội dung người dùng.
+Validate Pydantic và retry của intent vẫn giữ nguyên.
+
+Tham chiếu: https://docs.vllm.ai/en/stable/features/structured_outputs/
+
+## So khớp phong cách (mục 12)
+
+Tùy chọn `.[semantic]` thêm sentence-transformers để encode CPU. Mặc định tắt;
+chỉ live với `SEMANTIC_MATCHING=1` mới dùng. Cần model
+`sentence-transformers/all-MiniLM-L6-v2` đã có trong cache local. Không tự tải khi
+đang xử lý request. Nếu thiếu thư viện/model hoặc encode lỗi thì bỏ qua im lặng;
+lỗi được ghi nhớ đến khi khởi động lại để không nạp lặp gây chậm demo.
+
+Model lazy-load ở `ai/`, orchestration ở `services/`; core/match chỉ tính cosine
+thuần từ vector được truyền vào, ngưỡng cố định 0,6. Chỉ thêm lý do phong cách
+khi chưa khớp chuỗi title/material; không đổi score, thứ tự, checks hoặc all_pass.
+Test dùng encoder giả, không tải model thật; chất lượng tiếng Việt chưa đo.
+API tham chiếu: https://sbert.net/docs/package_reference/sentence_transformer/model.html
+
+## OCR bảng size (mục 13, thử nghiệm)
+
+Hợp đồng người dùng đã duyệt, ghi trong `docs/tasks/codex-questions.md`:
+`POST /shop/ocr/size-chart` nhận multipart `image` PNG/JPEG <=5MB và
+`measure_type=garment|body` bắt buộc; trả SizeChart. Mặc định `OCR_ENABLED=0`
+trả 404. Khi bật nhưng AI_MODE=mock, từ chối đọc ảnh bằng 422, không bịa bảng mẫu.
+
+Live cần extra `.[paddle]`, runtime Paddle tương thích và hai model local:
+`OCR_LAYOUT_MODEL_DIR` và `OCR_VL_MODEL_DIR`. Không tự tải trong request.
+Provider dùng PaddleOCRVL v1.6 trên CPU, đưa ndarray trong RAM vào predict,
+chỉ đọc một table block từ JSON; không gọi hàm lưu/print/render. Timeout HTTP
+15 giây; inference đang chạy trong thread có thể kết thúc muộn hơn rồi giải phóng ảnh.
+Một inference tại một thời điểm, request khác nhận lỗi an toàn và có thể nhập thủ công.
+
+Ảnh giới hạn 4 triệu pixel, cạnh <=4096, một frame; kiểm format bằng Pillow.
+Multipart có ngưỡng spool cao hơn tổng request bị chặn nên không ghi ảnh xuống đĩa.
+Parser thuần ở core hỗ trợ bảng Markdown/plain và HTML không gộp ô: Size,
+Ngực/Vòng ngực, Vai, Dài, Eo (có/không dấu); phải nêu cm rõ ràng. Không đổi
+inch, không nhân đôi ngang ngực, không chọn số từ khoảng 98–104 hoặc sửa OCR 1O4.
+Thiếu dữ kiện, nhiều bảng, số mơ hồ, size trùng đều trả 422; OCR thiếu/lỗi trả 502.
+API chỉ trả bảng trích xuất để người dùng kiểm tra/xác nhận, không tự lưu hoặc
+thay chart trong catalog và không tạo check pass từ ảnh. Chưa đo độ đúng model thật.
+
+Pillow thêm vào dev để kiểm upload thật, ảnh lỗi/pixel và không spool ra đĩa;
+runtime production OCR đã có Pillow trong extra paddle. Không cài Paddle/GPU trong test.
+Tham chiếu: https://paddlepaddle.github.io/PaddleOCR/main/en/version3.x/pipeline_usage/PaddleOCR-VL.html
+
+## Kiểm tra sau mục 9–13 (30/11/2026)
+
+- 116 test pass; ruff backend và eval sạch. Các mục chạm core đã qua correctness-reviewer;
+  AI/upload qua security-reviewer. Không chạy model/GPU thật trong test.
+- Judge: 24/24 câu sai bị chặn, 0/24 câu đúng bị chặn oan trong bộ ca cố định.
+- HTTP Uvicorn mock/ngày ghim 04/12 khớp snapshot fixture mới: Oxford 409.000đ,
+  drift 429.000đ; Linen 397.000đ, chênh 12.000đ; stock fail và xóa hồ sơ chạy đúng.
+- Frontend nguồn hiện tại từ E:/SaleAI: tsc sạch; build ở workspace chung bị khóa
+  `.next/trace`, nên build và tsc trên bản sao nguồn riêng (bỏ mọi file env) đã sạch.
+  Không sửa frontend hoặc dừng tiến trình giữ lock. Chưa kiểm thao tác UI trên điện thoại.

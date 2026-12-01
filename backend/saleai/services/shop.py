@@ -1,0 +1,126 @@
+from __future__ import annotations
+
+import asyncio
+from collections import OrderedDict
+from datetime import datetime
+from hashlib import sha256
+from threading import RLock
+from time import monotonic
+
+from fastapi import HTTPException
+from sqlalchemy import Engine
+
+from saleai.adapters.mock_catalog import VN, MockMarketplaceAdapter
+from saleai.adapters.woocommerce import WooCommerceCatalog
+from saleai.config import Settings, settings, today
+from saleai.core import rank, recheck
+from saleai.core.intent import finalize
+from saleai.schemas.shop import (
+    Profile,
+    RankedOffer,
+    RecheckRequest,
+    RecheckResponse,
+    SearchRequest,
+    SearchResponse,
+    ShoppingIntent,
+)
+from saleai.services import profiles, semantic, summary
+
+
+class ShopService:
+    timeout = 3.0
+    snapshot_ttl = 300.0
+    snapshot_limit = 512
+
+    def __init__(self, adapter: MockMarketplaceAdapter, engine: Engine, config: Settings = settings,
+                 catalog: WooCommerceCatalog | None = None) -> None:
+        self.adapter = adapter
+        self.engine = engine
+        self.config = config
+        self.catalog = catalog
+        self._snapshots: OrderedDict[tuple[str, str, str], tuple[float, RankedOffer]] = OrderedDict()
+        self._lock = RLock()
+
+    def profile(self, request: SearchRequest | RecheckRequest) -> tuple[Profile | None, str]:
+        if request.intent.profile_mode == "temp":
+            return request.temp_profile, "temp" if request.temp_profile else "none"
+        profile = profiles.get(self.engine, request.anon_id)
+        return profile, "self" if profile else "none"
+
+    def normalize(self, intent: ShoppingIntent, profile: Profile | None) -> ShoppingIntent:
+        return finalize(intent, profile, today())
+
+    def _key(self, request: SearchRequest | RecheckRequest, intent: ShoppingIntent, offer_id: str
+             ) -> tuple[str, str, str] | None:
+        if not request.anon_id:
+            return None
+        payload = intent.model_dump_json()
+        if request.temp_profile is not None:
+            payload += request.temp_profile.model_dump_json()
+        fingerprint = sha256(payload.encode()).hexdigest()
+        return request.anon_id, fingerprint, offer_id
+
+    def _remember(self, request: SearchRequest | RecheckRequest, intent: ShoppingIntent, result: RankedOffer) -> None:
+        key = self._key(request, intent, result.offer.offer_id)
+        if key is None:
+            return
+        with self._lock:
+            self._snapshots[key] = monotonic(), result.model_copy(deep=True)
+            self._snapshots.move_to_end(key)
+            while len(self._snapshots) > self.snapshot_limit:
+                self._snapshots.popitem(last=False)
+
+    def _previous(self, request: RecheckRequest, intent: ShoppingIntent, offer_id: str) -> RankedOffer | None:
+        key = self._key(request, intent, offer_id)
+        with self._lock:
+            entry = self._snapshots.get(key)
+            if entry and monotonic() - entry[0] <= self.snapshot_ttl:
+                return entry[1].model_copy(deep=True)
+            if key is not None:
+                self._snapshots.pop(key, None)
+        return None
+
+    def forget(self, anon_id: str) -> None:
+        with self._lock:
+            for key in list(self._snapshots):
+                if key[0] == anon_id:
+                    del self._snapshots[key]
+
+    def search(self, request: SearchRequest) -> SearchResponse:
+        profile, used = self.profile(request)
+        intent = self.normalize(request.intent, profile)
+        if self.catalog:
+            offers, unavailable = self.catalog.search(intent)
+            if not offers and unavailable:
+                raise HTTPException(503, "Tạm thời chưa lấy được sản phẩm từ shop. Bạn thử lại nhé.")
+        else:
+            offers, unavailable = self.adapter.list_offers(today()), []
+        results, rejected, relax = rank.run(offers, intent, profile)
+        results = semantic.enrich(results, intent, self.config)
+        for result in results + rejected:
+            result.summary = summary.generate(result, self.config)
+            self._remember(request, intent, result)
+        return SearchResponse(intent=intent, results=results, rejected=rejected, relax_suggestions=relax,
+                              profile_used=used, checked_at=datetime.now(VN), unavailable_shops=unavailable)
+
+    async def recheck(self, offer_id: str, request: RecheckRequest) -> RecheckResponse:
+        profile, _ = self.profile(request)
+        intent = self.normalize(request.intent, profile)
+        previous = self._previous(request, intent, offer_id)
+        try:
+            fetch = (asyncio.to_thread(self.catalog.get_offer, offer_id) if self.catalog
+                     else asyncio.to_thread(self.adapter.get_offer, offer_id, today()))
+            offer = await asyncio.wait_for(fetch, self.timeout)
+        except Exception:
+            return RecheckResponse(status="unavailable", result=recheck.stale(previous) if previous else None,
+                                   open_url="", checked_at=datetime.now(VN))
+        if offer is None:
+            raise HTTPException(404, "Không tìm thấy sản phẩm.")
+        result = rank.evaluate(offer, intent, profile, request.size)
+        changes = recheck.compare(previous, result, request.size)
+        result = recheck.describe_changes(result, changes)
+        result = (await asyncio.to_thread(semantic.enrich, [result], intent, self.config))[0]
+        result.summary = await asyncio.to_thread(summary.generate, result, self.config)
+        self._remember(request, intent, result)
+        return RecheckResponse(status=recheck.status(result, changes), changes=changes, result=result,
+                               open_url=offer.url, checked_at=datetime.now(VN))
