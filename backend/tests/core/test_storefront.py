@@ -72,3 +72,18 @@ def test_compare_equal_values_and_all_unavailable(offer):
     empty = [item.model_copy(update={"stock_by_size": {"L": 0}}) for item in [offer, other]]
     result = storefront.compare(empty, "L", "returns", {})
     assert result["verdict"]["status"] == "fail" and result["verdict"]["preferred_offer_ids"] == []
+
+
+def test_delivery_comparison_uses_latest_date_and_requires_valid_range(offer):
+    slower = offer.model_copy(update={
+        "offer_id": "slower", "eta_from": date(2026, 12, 4), "eta_to": date(2026, 12, 7),
+    })
+    result = storefront.compare([slower, offer], "L", "delivery", {})
+    assert result["items"][0]["eta_to"] == "2026-12-07"
+    assert result["verdict"]["preferred_offer_ids"] == [offer.offer_id]
+
+    for start in [None, date(2027, 1, 1)]:
+        invalid = slower.model_copy(update={"eta_from": start})
+        result = storefront.compare([offer, invalid], "L", "delivery", {})
+        assert result["verdict"]["status"] == "unverified"
+        assert result["verdict"]["preferred_offer_ids"] == []

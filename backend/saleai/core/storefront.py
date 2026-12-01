@@ -5,7 +5,12 @@ from typing import Literal
 from saleai.core import rank, stock, total, trust
 from saleai.schemas.shop import Offer, ShoppingIntent
 
-ComparePriority = Literal["total", "returns"]
+ComparePriority = Literal["total", "returns", "delivery"]
+COMPARE_CRITERIA = {
+    "total": "tổng cả ship thấp nhất",
+    "returns": "thời hạn đổi trả dài nhất",
+    "delivery": "mốc giao muộn nhất sớm nhất",
+}
 
 
 def sizes(offer: Offer) -> list[str]:
@@ -52,6 +57,9 @@ def compare(offers: list[Offer], selected_size: str, priority: ComparePriority, 
         inventory = stock.check(offer, selected_size)
         warning = trust.check(offer, medians.get(offer.category))
         amount = total.compute(offer)
+        eta_from, eta_to = offer.eta_from, offer.eta_to
+        if eta_from and eta_to and eta_from > eta_to:
+            eta_from = eta_to = None
         items.append({
             "offer_id": offer.offer_id,
             "title": offer.title,
@@ -63,12 +71,18 @@ def compare(offers: list[Offer], selected_size: str, priority: ComparePriority, 
             "momo_voucher_vnd": offer.momo_voucher_vnd,
             "total_vnd": amount,
             "return_days": offer.return_days,
+            "eta_from": eta_from.isoformat() if eta_from else None,
+            "eta_to": eta_to.isoformat() if eta_to else None,
             "stock": inventory.model_dump(mode="json"),
             "trust": warning.model_dump(mode="json") if warning else None,
         })
         if inventory.status == "fail":
             continue
-        value = amount if priority == "total" else offer.return_days
+        values = {
+            "total": amount, "returns": offer.return_days,
+            "delivery": eta_to.toordinal() if eta_from and eta_to else None,
+        }
+        value = values[priority]
         if inventory.status == "unverified" or warning or amount is None or value is None:
             incomplete = True
         else:
@@ -83,10 +97,10 @@ def compare(offers: list[Offer], selected_size: str, priority: ComparePriority, 
         message = f"Các lựa chọn đều hết size {selected_size}."
     else:
         status = "pass"
-        optimum = min if priority == "total" else max
+        optimum = max if priority == "returns" else min
         best = optimum(value for _, value in eligible)
         preferred = [offer_id for offer_id, value in eligible if value == best]
-        criterion = "tổng cả ship thấp nhất" if priority == "total" else "thời hạn đổi trả dài nhất"
+        criterion = COMPARE_CRITERIA[priority]
         message = f"Trong các lựa chọn còn size {selected_size}, sản phẩm được đánh dấu có {criterion}."
     return {"simulated": True, "size": selected_size, "priority": priority, "items": items,
             "verdict": {"status": status, "preferred_offer_ids": preferred, "message": message}}

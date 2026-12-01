@@ -1,6 +1,7 @@
 "use strict";
 const $ = (selector, root = document) => root.querySelector(selector);
 const money = value => value === null ? "Chưa xác minh" : new Intl.NumberFormat("vi-VN", {style:"currency",currency:"VND"}).format(value);
+const calendar = new Intl.DateTimeFormat("vi-VN", {dateStyle: "short", timeZone: "UTC"});
 const dialog = $("#detail");
 let products = [], category = "", selected = null, currentQuote = null, version = 0;
 const comparison = $("#comparison");
@@ -143,6 +144,8 @@ function renderComparison(result) {
   }
   for (const [label, key] of priceFields) row(label, item => money(item[key]));
   row("Tồn kho size " + result.size, item => item.stock.message);
+  row("Dự kiến giao", item => item.eta_from && item.eta_to
+    ? calendar.formatRange(new Date(item.eta_from), new Date(item.eta_to)) : "Chưa xác minh");
   row("Đổi trả", item => item.return_days === null ? "Chưa xác minh" : item.return_days + " ngày");
   row("Cảnh báo", item => item.trust?.message || "Chưa ghi nhận cảnh báo");
   $("#compare-result").replaceChildren(table);
