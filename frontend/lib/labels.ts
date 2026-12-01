@@ -91,6 +91,10 @@ export function getUnverifiedLabel(reason: CheckReason): string {
       return "Chưa có số đo";
     case "color_unknown":
       return "Chưa rõ màu";
+    case "price_anomaly":
+    case "low_reviews":
+    case "url_mismatch":
+      return "Cần cẩn trọng";
     case "stock_unknown":
     case "eta_unknown":
     default:

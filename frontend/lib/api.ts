@@ -1,4 +1,4 @@
-// Kiểu dữ liệu khớp 1:1 với docs/api-contract.md v1.1 và backend/saleai/schemas/{shop,marketplaces}.py.
+// Kiểu dữ liệu khớp 1:1 với docs/api-contract.md v1.2 và backend/saleai/schemas/{shop,marketplaces}.py.
 // Mọi lời gọi API đi qua file này. NEXT_PUBLIC_USE_MOCKS=1 → trả dữ liệu trong mocks/ (ca demo chủ đạo).
 import intentNewMock from "@/mocks/intent_new.json";
 import intentDeltaMock from "@/mocks/intent_delta.json";
@@ -6,6 +6,8 @@ import searchWhiteMock from "@/mocks/search_white.json";
 import searchLightBlueMock from "@/mocks/search_lightblue.json";
 import recheckOkMock from "@/mocks/recheck_unchanged.json";
 import recheckChangedMock from "@/mocks/recheck_changed.json";
+import orderPrepareMock from "@/mocks/order_prepare.json";
+import orderPrepareChangedMock from "@/mocks/order_prepare_changed.json";
 import profileMock from "@/mocks/profile.json";
 
 export { getAnonId, peekAnonId, clearAnonId, resetAnonId } from "./anon";
@@ -109,7 +111,7 @@ export type Offer = {
   checked_at: string;
 };
 
-export type CheckName = "budget" | "size" | "stock" | "delivery" | "color" | "category";
+export type CheckName = "budget" | "size" | "stock" | "delivery" | "color" | "category" | "trust";
 export type CheckStatus = "pass" | "fail" | "unverified";
 export type CheckReason =
   | "ok"
@@ -126,7 +128,10 @@ export type CheckReason =
   | "no_deadline"
   | "color_mismatch"
   | "color_unknown"
-  | "category_mismatch";
+  | "category_mismatch"
+  | "price_anomaly"
+  | "low_reviews"
+  | "url_mismatch";
 
 export type CheckResult = {
   name: CheckName;
@@ -181,6 +186,32 @@ export type RecheckResponse = {
   result: RankedOffer | null;
   open_url: string;
   checked_at: string;
+};
+
+export type OrderSummary = {
+  offer_id: string;
+  title: string;
+  shop_name: string;
+  color_label: string;
+  size: string | null;
+  price_vnd: number;
+  shipping_fee_vnd: number | null;
+  verified_discount_vnd: number;
+  momo_voucher_vnd: number;
+  total_vnd: number | null;
+  eta_from: string | null;
+  eta_to: string | null;
+  return_days: number | null;
+  open_url: string;
+};
+
+export type OrderPrepareResponse = {
+  simulated: boolean;
+  recheck_status: RecheckResponse["status"];
+  order: OrderSummary;
+  checks: CheckResult[];
+  can_pay: boolean;
+  note: string;
 };
 
 export type Marketplace = "shopee" | "tiktok_shop";
@@ -313,6 +344,24 @@ export async function recheck(
   return request<RecheckResponse>(
     `/shop/offers/${encodeURIComponent(offerId)}/recheck`,
     json({ intent, anon_id: anonId, temp_profile: tempProfile, size }),
+  );
+}
+
+export async function prepareOrder(
+  offerId: string,
+  intent: ShoppingIntent,
+  anonId: string | null,
+  size: string | null,
+  tempProfile: Profile | null = null,
+): Promise<OrderPrepareResponse> {
+  if (USE_MOCKS) {
+    await delay(700);
+    const changed = typeof window !== "undefined" && window.location.search.includes("drift=1");
+    return fromMock<OrderPrepareResponse>(changed ? orderPrepareChangedMock : orderPrepareMock);
+  }
+  return request<OrderPrepareResponse>(
+    "/shop/order/prepare",
+    json({ intent, anon_id: anonId, temp_profile: tempProfile, offer_id: offerId, size }),
   );
 }
 
