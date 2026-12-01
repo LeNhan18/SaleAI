@@ -1,10 +1,21 @@
 const ANON_STORAGE_KEY = "anon_id";
 
+// Khớp chuẩn RFC 4122 UUID v4 và khớp UUID_PATTERN ở backend (không khoảng trắng thừa).
+const UUID_V4_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 let fallbackAnonId = "";
 
-function generateUuidV4(): string {
+export function isValidUuidV4(value: string): boolean {
+  return UUID_V4_RE.test(value);
+}
+
+export function generateUuidV4(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
+    const id = crypto.randomUUID();
+    if (isValidUuidV4(id)) {
+      return id;
+    }
   }
   if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
     const bytes = new Uint8Array(16);
@@ -27,12 +38,12 @@ export function peekAnonId(): string | null {
   }
   try {
     const existing = window.localStorage.getItem(ANON_STORAGE_KEY);
-    if (existing && existing.trim().length > 0) {
+    if (existing !== null && isValidUuidV4(existing)) {
       return existing;
     }
-    return fallbackAnonId || null;
+    return isValidUuidV4(fallbackAnonId) ? fallbackAnonId : null;
   } catch {
-    return fallbackAnonId || null;
+    return isValidUuidV4(fallbackAnonId) ? fallbackAnonId : null;
   }
 }
 
@@ -42,14 +53,15 @@ export function getAnonId(): string {
   }
   try {
     const existing = window.localStorage.getItem(ANON_STORAGE_KEY);
-    if (existing && existing.trim().length > 0) {
+    if (existing !== null && isValidUuidV4(existing)) {
       return existing;
     }
     const created = generateUuidV4();
+    fallbackAnonId = created;
     window.localStorage.setItem(ANON_STORAGE_KEY, created);
     return created;
   } catch {
-    if (!fallbackAnonId) {
+    if (!isValidUuidV4(fallbackAnonId)) {
       fallbackAnonId = generateUuidV4();
     }
     return fallbackAnonId;
