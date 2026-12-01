@@ -173,14 +173,38 @@ def _availability(item: dict) -> bool | None:
     return None
 
 
+def _image(shop: Shop, item: dict, parent: dict, color_label: str | None) -> str | None:
+    """Ảnh tốt nhất sẵn có: ảnh riêng của biến thể > ảnh khớp màu trong gallery > ảnh sản phẩm cha.
+
+    Store API có thể trả ảnh cha cho biến thể không có ảnh riêng; vì vậy khi biết màu, ưu tiên ảnh mà
+    tên/alt/tên tệp nhắc đúng màu đó thay vì ảnh đầu tiên (thường là màu khác).
+    """
+    own, shared = _objects(item.get("images")), _objects(parent.get("images"))
+    # Ảnh có trong gallery của cha là ảnh thừa hưởng, chưa chắc đúng màu; ảnh khác là ảnh riêng của biến thể.
+    for obj in own:
+        if obj not in shared and (url := _url(obj.get("src"), shop)):
+            return url
+    pool = [*own, *(obj for obj in shared if obj not in own)]
+    usable = [(obj, url) for obj in pool if (url := _url(obj.get("src"), shop))]
+    if not usable:
+        return None
+    wanted = normalize(color_label or "")
+    if wanted:
+        for obj, url in usable:
+            filename = urlsplit(url).path.rsplit("/", 1)[-1]
+            label = normalize(f"{_text(obj.get('name'))} {_text(obj.get('alt'))} {filename}")
+            if re.search(rf"\b{re.escape(wanted)}\b", label):
+                return url
+    return usable[0][1]
+
+
 def _offer(shop: Shop, parent: dict, item: dict, choice: dict | None) -> Offer | None:
     product_id, item_id = _id(parent.get("id")), _id(item.get("id"))
     title, url, price = _text(parent.get("name")), _url(item.get("permalink"), shop, product=True), _price(item)
     if not product_id or not item_id or not title or not url or price is None:
         return None
-    images = [*_objects(item.get("images")), *_objects(parent.get("images"))]
-    image = next((u for obj in images if (u := _url(obj.get("src"), shop))), None)
     color, color_label, size = _options(parent, choice or {})
+    image = _image(shop, item, parent, color_label if color else None)
     available = _availability(item)
     count = item.get("low_stock_remaining")
     stock = {size: 0} if size and available is False else None

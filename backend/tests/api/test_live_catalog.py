@@ -203,3 +203,27 @@ def test_failed_shop_is_not_cached_and_user_agent_is_generic():
     state["down"] = False
     assert catalog.search(ShoppingIntent(category="ao_thun"))[0]
     assert woocommerce.USER_AGENT == "SaleAI/0.1 (+https://github.com/LeNhan18/SaleAI)"
+
+
+def test_variant_image_prefers_own_then_color_match_then_parent():
+    from saleai.adapters.woocommerce import SHOPS, _image
+
+    shop = SHOPS[0]
+    base = f"https://{shop.host}/wp-content/"
+    white = {"id": 1, "src": base + "ao-trang.jpg", "name": "ao-trang", "alt": ""}
+    black = {"id": 2, "src": base + "ao-den.jpg", "name": "ao-den", "alt": "Áo màu Đen"}
+    parent = {"images": [white, black]}
+    # Biến thể có ảnh riêng: dùng ảnh đó.
+    own = {"id": 3, "src": base + "rieng.jpg", "name": "rieng", "alt": ""}
+    assert _image(shop, {"images": [own]}, parent, "Đen") == own["src"]
+    # Store API trả ảnh cha cho biến thể: chọn ảnh nhắc đúng màu thay vì ảnh đầu tiên (trắng).
+    assert _image(shop, {"images": [white, black]}, parent, "Đen") == black["src"]
+    assert _image(shop, {"images": []}, parent, "Trắng") == white["src"]
+    # Không biết màu hoặc không ảnh nào nhắc màu: ảnh riêng, rồi ảnh cha; không có ảnh hợp lệ → None.
+    assert _image(shop, {"images": [own]}, parent, None) == own["src"]
+    assert _image(shop, {"images": []}, parent, "Xanh") == white["src"]
+    offsite = {"id": 9, "src": "https://another.example/x.jpg"}
+    assert _image(shop, {"images": [offsite]}, {"images": []}, "Đen") is None
+    # Từ ghép không khớp nhầm: "den" không nằm trong "dental".
+    other = {"id": 5, "src": base + "dental.jpg", "name": "dental", "alt": ""}
+    assert _image(shop, {"images": []}, {"images": [other, black]}, "Đen") == black["src"]
