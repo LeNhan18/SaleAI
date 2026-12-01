@@ -12,8 +12,8 @@ def test_default_paths_and_catalog():
     assert (REPO_ROOT / "data/catalog/products.json").is_file()
     adapter = MockMarketplaceAdapter()
     offers = adapter.list_offers(TODAY)
-    assert len(offers) == 54
-    assert len({o.offer_id for o in offers}) == 54
+    assert len(offers) == 58
+    assert len({o.offer_id for o in offers}) == 58
     oxford = adapter.get_offer("gio-oxford-xanhnhat", TODAY)
     assert oxford.price_vnd == 399000
     assert oxford.eta_from == date(2026, 12, 5)

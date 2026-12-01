@@ -13,12 +13,12 @@ UUID_PATTERN = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0
 AnonId = Annotated[str, StringConstraints(pattern=UUID_PATTERN)]
 Fit = Literal["om", "regular", "rong"]
 ProfileMode = Literal["self", "temp"]
-CheckName = Literal["budget", "size", "stock", "delivery", "color", "category"]
+CheckName = Literal["budget", "size", "stock", "delivery", "color", "category", "trust"]
 CheckStatus = Literal["pass", "fail", "unverified"]
 CheckReason = Literal[
     "ok", "over_budget", "no_budget", "no_size_chart", "no_measurements", "size_not_found",
     "out_of_stock", "stock_unknown", "late", "may_be_late", "eta_unknown", "no_deadline",
-    "color_mismatch", "color_unknown", "category_mismatch",
+    "color_mismatch", "color_unknown", "category_mismatch", "price_anomaly", "low_reviews", "url_mismatch",
 ]
 IntentField = Literal[
     "category", "occasion", "keywords", "color", "budget_max_vnd", "deadline", "fit",

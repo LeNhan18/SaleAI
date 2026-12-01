@@ -1780,5 +1780,129 @@
         }
       }
     ]
+  },
+  {
+    "product_id": "nghi-van-01",
+    "shop_id": "soi-may",
+    "title": "Áo thun cotton giá sốc",
+    "category": "ao_thun",
+    "material": "Cotton",
+    "price_vnd": 59000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 68.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 5.0,
+    "review_count": 3,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 5,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "nghi-van-02",
+    "shop_id": "xuong-ao-moc",
+    "title": "Áo thun cotton trơn",
+    "category": "ao_thun",
+    "material": "Cotton",
+    "price_vnd": 190000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 68.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.9,
+    "review_count": 7,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 5,
+          "XL": 4
+        }
+      }
+    ]
   }
 ]

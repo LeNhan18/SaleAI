@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import deque
 from datetime import timedelta
 
-from saleai.core import delivery, match, size, stock, total
+from saleai.core import delivery, match, size, stock, total, trust
 from saleai.schemas.shop import CheckResult, Offer, Profile, RankedOffer, RelaxSuggestion, ShoppingIntent
 
 # Hiệu chỉnh chất liệu hư cấu cho fixture, không phụ thuộc ID hoặc tên shop.
@@ -33,7 +33,7 @@ def score(offer: Offer, intent: ShoppingIntent, need: float | None, row: float |
 
 
 def evaluate(offer: Offer, intent: ShoppingIntent, profile: Profile | None,
-             selected_size: str | None = None) -> RankedOffer:
+             selected_size: str | None = None, category_median: float | None = None) -> RankedOffer:
     fit = intent.fit or (profile.fit_pref if profile else None) or "regular"
     recommended, need, row, size_check = size.recommend(
         offer.size_chart, profile.measurements if profile else None, fit,
@@ -55,6 +55,8 @@ def evaluate(offer: Offer, intent: ShoppingIntent, profile: Profile | None,
     category_check = match.check_category(offer, intent.category)
     if category_check.status == "fail":
         checks.append(category_check)
+    if (trust_check := trust.check(offer, category_median)) is not None:
+        checks.append(trust_check)
     all_pass = all(check.status == "pass" for check in checks)
     reason_labels = {}
     if offer.shipping_fee_vnd is not None:
@@ -82,7 +84,8 @@ def evaluate(offer: Offer, intent: ShoppingIntent, profile: Profile | None,
 
 def _partition(offers: list[Offer], intent: ShoppingIntent, profile: Profile | None
                ) -> tuple[list[RankedOffer], list[RankedOffer]]:
-    candidates = [evaluate(o, intent, profile) for o in offers
+    medians = trust.category_medians(offers)  # so giá trong cả lượt tìm, trước khi lọc theo ý định
+    candidates = [evaluate(o, intent, profile, category_median=medians.get(o.category)) for o in offers
                   if (intent.category is None or o.category == intent.category)
                   and (intent.color is None or o.color is None or o.color == intent.color)]
     results = [r for r in candidates if not any(c.status == "fail" for c in r.checks)]

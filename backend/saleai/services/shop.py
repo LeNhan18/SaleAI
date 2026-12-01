@@ -13,7 +13,7 @@ from sqlalchemy import Engine
 from saleai.adapters.mock_catalog import VN, MockMarketplaceAdapter
 from saleai.adapters.woocommerce import WooCommerceCatalog
 from saleai.config import Settings, settings, today
-from saleai.core import rank, recheck
+from saleai.core import rank, recheck, trust
 from saleai.core.intent import finalize
 from saleai.schemas.shop import (
     OrderPrepareRequest,
@@ -121,7 +121,9 @@ class ShopService:
                                    open_url="", checked_at=datetime.now(VN))
         if offer is None:
             raise HTTPException(404, "Không tìm thấy sản phẩm.")
-        result = rank.evaluate(offer, intent, profile, request.size)
+        # Mock đọc lại cả lượt để so giá cùng danh mục như lúc search; nguồn thật chỉ đọc một SKU nên bỏ qua luật giá.
+        median = None if self.catalog else trust.category_medians(self.adapter.list_offers(today())).get(offer.category)
+        result = rank.evaluate(offer, intent, profile, request.size, median)
         changes = recheck.compare(previous, result, request.size)
         result = recheck.describe_changes(result, changes)
         result = (await asyncio.to_thread(semantic.enrich, [result], intent, self.config))[0]

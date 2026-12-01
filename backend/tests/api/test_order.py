@@ -79,3 +79,16 @@ def test_woocommerce_offer_never_can_pay(live_client):  # noqa: F811
     assert body["can_pay"] is False and body["simulated"] is True
     assert body["order"]["shipping_fee_vnd"] is None and body["order"]["total_vnd"] is None
     assert body["order"]["open_url"].startswith("https://polido.vn/")
+
+
+def test_suspicious_offer_keeps_trust_warning_on_recheck_and_cannot_be_hidden(client):
+    intent = {"category": "ao_thun", "color": "den", "budget_max_vnd": 500000}
+    request = {"intent": intent, "anon_id": "8f6c1b52-3c1e-4e0a-9d3e-aaaaaaaaaaaa"}
+    found = client.post("/shop/search", json=request).json()
+    sus = [r for r in found["results"] + found["rejected"] if r["offer"]["product_id"] == "nghi-van-01"]
+    body = client.post("/shop/offers/nghi-van-01-den/recheck", json={**request, "size": "L"}).json()
+    trust = [c for c in body["result"]["checks"] if c["name"] == "trust"]
+    assert [c["reason"] for c in trust] == ["price_anomaly"] and trust[0]["status"] == "unverified"
+    assert body["result"]["total_vnd"] == 59000 + 25000 and not body["result"]["all_pass"]
+    for item in sus:
+        assert [c["reason"] for c in item["checks"] if c["name"] == "trust"] == ["price_anomaly"]
