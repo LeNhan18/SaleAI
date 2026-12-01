@@ -150,6 +150,9 @@ cần model đã cấu hình nếu muốn hiểu câu tự do.
 SaleAI đọc WooCommerce Store API công khai từ POLIDO, MYO, ELLY. Mỗi lượt tìm
 đọc một trang sản phẩm mỗi shop phù hợp và tối đa 32 SKU trong trang. Kết quả
 gợi ý cần có ảnh và link mua từ shop. Recheck đọc lại SKU. Nguồn lỗi có cảnh báo.
+Danh sách tìm kiếm được cache theo shop và bộ lọc tối đa 60 giây. Khi recheck
+thấy một SKU đổi hoặc không còn, các mục cache liên quan được làm mới ở lượt
+tìm kế tiếp. Kết quả tìm chạy chồng với recheck được thử đọc lại một lần.
 Giá niêm yết vẫn hiển thị khi chưa có phí ship. Người dùng xem phí ship, ngày
 giao, ưu đãi áp dụng và xác nhận đơn trên trang shop.
 

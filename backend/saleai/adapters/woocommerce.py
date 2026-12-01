@@ -229,6 +229,7 @@ class WooCommerceCatalog:
         self._clock = clock
         self._cache: dict[tuple[str, str | None, str | None], tuple[float, list[Offer]]] = {}
         self._cache_lock = Lock()
+        self._cache_versions = dict.fromkeys((shop.key for shop in SHOPS), 0)
 
     def _collection(self, shop: Shop, **params: str | int) -> list[dict]:
         data = self._fetch(shop, "?" + urlencode(params))
@@ -239,19 +240,42 @@ class WooCommerceCatalog:
     def _from_shop(self, shop: Shop, intent: ShoppingIntent) -> list[Offer]:
         # Chỉ search được cache ~60 giây theo (shop, truy vấn); recheck (get_offer) luôn đọc mới.
         key = shop.key, intent.category, intent.color
-        now = self._clock()
-        with self._cache_lock:
-            hit = self._cache.get(key)
-            if hit and now - hit[0] < SEARCH_TTL:
-                return [offer.model_copy(deep=True) for offer in hit[1]]
-        offers = self._read_shop(shop, intent)
-        with self._cache_lock:
-            if len(self._cache) >= CACHE_LIMIT:
-                self._cache = {k: v for k, v in self._cache.items() if now - v[0] < SEARCH_TTL}
+        for _ in range(2):
+            now = self._clock()
+            with self._cache_lock:
+                hit = self._cache.get(key)
+                if hit and now - hit[0] < SEARCH_TTL:
+                    return [offer.model_copy(deep=True) for offer in hit[1]]
+                version = self._cache_versions[shop.key]
+            offers = self._read_shop(shop, intent)
+            with self._cache_lock:
+                if version != self._cache_versions[shop.key]:
+                    continue
                 if len(self._cache) >= CACHE_LIMIT:
-                    self._cache.clear()
-            self._cache[key] = now, [offer.model_copy(deep=True) for offer in offers]
-        return offers
+                    self._cache = {k: v for k, v in self._cache.items() if now - v[0] < SEARCH_TTL}
+                    if len(self._cache) >= CACHE_LIMIT:
+                        self._cache.clear()
+                self._cache[key] = now, [offer.model_copy(deep=True) for offer in offers]
+                return offers
+        raise CatalogUnavailable
+
+    def _invalidate_after_recheck(self, shop: Shop, offer_id: str, fresh: Offer | None) -> None:
+        with self._cache_lock:
+            self._cache_versions[shop.key] += 1
+            for key, (_, offers) in list(self._cache.items()):
+                if key[0] != shop.key:
+                    continue
+                cached = next((offer for offer in offers if offer.offer_id == offer_id), None)
+                if cached is not None:
+                    if fresh is None or fresh != cached.model_copy(update={"checked_at": fresh.checked_at}):
+                        del self._cache[key]
+                elif (
+                    fresh is not None and fresh.image_url
+                    and (key[1] is None or key[1] == fresh.category)
+                    and (key[2] is None or fresh.color is None or key[2] == fresh.color)
+                ):
+                    # SKU mới đổi màu hoặc danh mục có thể xuất hiện trong một truy vấn trước đó rỗng.
+                    del self._cache[key]
 
     def _read_shop(self, shop: Shop, intent: ShoppingIntent) -> list[Offer]:
         params: dict[str, str | int] = {"per_page": PAGE_SIZE}
@@ -308,6 +332,11 @@ class WooCommerceCatalog:
             return None
         key, product, sku = match.groups()
         shop = next(shop for shop in SHOPS if shop.key == key)
+        offer = self._read_offer(shop, product, sku)
+        self._invalidate_after_recheck(shop, offer_id, offer)
+        return offer
+
+    def _read_offer(self, shop: Shop, product: str, sku: str | None) -> Offer | None:
         if sku:
             # Hai GET song song để lấy metadata sản phẩm và giá/tồn kho mới của đúng SKU.
             with ThreadPoolExecutor(max_workers=2) as pool:

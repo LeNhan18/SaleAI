@@ -1,4 +1,6 @@
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from threading import Event
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -186,6 +188,111 @@ def test_search_cache_60s_per_shop_and_query_recheck_always_fresh():
     now[0] += woocommerce.SEARCH_TTL + 1
     catalog.search(intent)
     assert len(calls) == before + 4
+
+
+def test_recheck_invalidates_all_queries_of_changed_shop_only():
+    calls = []
+    prices = {"polido": "300000", "myo": "280000"}
+
+    def fetch(shop, suffix):
+        calls.append((shop.key, suffix))
+        offer = product(shop, 10, "Áo thun đen", price=prices[shop.key])
+        return offer if suffix == "/10" else [offer]
+
+    catalog = WooCommerceCatalog(fetch)
+    intents = [ShoppingIntent(category="ao_thun"), ShoppingIntent(category="ao_thun", color="den")]
+    for intent in intents:
+        catalog.search(intent)
+    assert len(calls) == 4
+    prices["polido"] = "420000"
+    assert catalog.get_offer("polido-10").price_vnd == 420000
+
+    for intent in intents:
+        offers, unavailable = catalog.search(intent)
+        assert {item.shop_id: item.price_vnd for item in offers} == {"polido": 420000, "myo": 280000}
+        assert not unavailable
+    assert [shop for shop, _ in calls[4:]] == ["polido", "polido", "polido"]
+
+
+def test_missing_rechecked_offer_is_not_returned_from_warm_cache():
+    removed = False
+
+    def fetch(shop, suffix):
+        if removed and shop.key == "polido":
+            return None if suffix == "/10" else []
+        offer = product(shop, 10, "Áo thun")
+        return offer if suffix == "/10" else [offer]
+
+    catalog = WooCommerceCatalog(fetch)
+    intent = ShoppingIntent(category="ao_thun")
+    assert {item.shop_id for item in catalog.search(intent)[0]} == {"polido", "myo"}
+    removed = True
+    assert catalog.get_offer("polido-10") is None
+    assert {item.shop_id for item in catalog.search(intent)[0]} == {"myo"}
+
+
+@pytest.mark.parametrize("warm,overlap_price,fresh_price", [
+    (True, "300000", "420000"), (True, "470000", "300000"), (False, "300000", None),
+])
+def test_concurrent_search_cannot_restore_cache_invalidated_by_recheck(warm, overlap_price, fresh_price):
+    now = [1000.0]
+    price = ["300000"]
+    old_ready = Event()
+    finish_old = Event()
+    block_next = [False]
+
+    def fetch(shop, suffix):
+        row = product(shop, 10, "Áo sơ mi", price=price[0]) if price[0] is not None else None
+        if suffix == "/10":
+            return row
+        if block_next[0]:
+            block_next[0] = False
+            old_ready.set()
+            assert finish_old.wait(3)
+        return [row] if row else []
+
+    catalog = WooCommerceCatalog(fetch, clock=lambda: now[0])
+    intent = ShoppingIntent(category="ao_so_mi")
+    if warm:
+        assert catalog.search(intent)[0][0].price_vnd == 300000
+        now[0] += 61
+    price[0] = overlap_price
+    expected = [int(fresh_price)] if fresh_price else []
+    block_next[0] = True
+    with ThreadPoolExecutor(max_workers=1) as requests:
+        old = requests.submit(catalog.search, intent)
+        try:
+            assert old_ready.wait(3)
+            price[0] = fresh_price
+            read = catalog.get_offer("polido-10")
+            assert ([read.price_vnd] if read else []) == expected
+        finally:
+            finish_old.set()
+        assert [offer.price_vnd for offer in old.result(timeout=3)[0]] == expected
+    assert [offer.price_vnd for offer in catalog.search(intent)[0]] == expected
+
+
+def test_newly_matching_offer_invalidates_empty_query_result():
+    color = ["den"]
+
+    def fetch(shop, suffix):
+        choice = {"id": 11, "attributes": [{"name": "Màu sắc", "value": color[0]}]}
+        parent = product(shop, 10, "Áo sơ mi", kind="variable", variations=[choice])
+        variant = product(shop, 11, "", kind="variation", parent=10)
+        if suffix == "/10":
+            return parent
+        if suffix == "/11":
+            return variant
+        if parse_qs(urlsplit(suffix).query).get("type") == ["variation"]:
+            return [variant]
+        return [parent]
+
+    catalog = WooCommerceCatalog(fetch)
+    intent = ShoppingIntent(category="ao_so_mi", color="trang")
+    assert catalog.search(intent)[0] == []
+    color[0] = "trang"
+    assert catalog.get_offer("polido-10-11").color == "trang"
+    assert [offer.offer_id for offer in catalog.search(intent)[0]] == ["polido-10-11"]
 
 
 def test_failed_shop_is_not_cached_and_user_agent_is_generic():
