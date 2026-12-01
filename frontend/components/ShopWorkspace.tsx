@@ -52,7 +52,7 @@ export function ShopWorkspace() {
 
   // Đọc câu tóm tắt của kết quả đầu tiên mỗi khi có kết quả mới; dừng ngay khi bắt đầu lượt mới.
   useEffect(() => {
-    if (loadingMessage) {
+    if (loadingMessage || !speakEnabled) {
       stopSpeech();
       return;
     }

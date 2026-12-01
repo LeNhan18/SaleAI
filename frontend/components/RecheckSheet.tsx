@@ -15,6 +15,7 @@ import {
 import { formatTimeHm } from "@/lib/labels";
 import { ErrorState } from "./ErrorState";
 import { LoadingState } from "./LoadingState";
+import { OrderPrepare } from "./OrderPrepare";
 import { ProductVisual } from "./ProductVisual";
 import { SaleMascot } from "./SaleMascot";
 
@@ -275,6 +276,17 @@ export function RecheckSheet({ ranked, intent, tempProfile, onClose }: RecheckSh
             {/* Tóm tắt ngắn */}
             {effectiveResult.summary ? (
               <p className="text-sm leading-relaxed text-slate-600">{effectiveResult.summary}</p>
+            ) : null}
+
+            {data.status !== "no_longer_fits" ? (
+              <OrderPrepare
+                key={data.checked_at}
+                offerId={ranked.offer.offer_id}
+                size={recSize ?? null}
+                intent={intent}
+                tempProfile={tempProfile}
+                onDone={onClose}
+              />
             ) : null}
 
             {/* Nút hành động */}
