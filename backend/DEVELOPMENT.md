@@ -1,5 +1,20 @@
 # Chạy backend demo
 
+## Truyền âm thanh trong lúc ghi
+
+`WS /shop/transcribe/stream` nhận các blob liên tiếp từ cùng một
+`MediaRecorder` WebM/Opus hoặc Ogg/Opus. Client gửi blob khoảng mỗi giây và
+gửi `{"type":"stop"}` sau blob cuối khi người dùng bấm dừng. Server gửi `partial`
+để hiển thị tạm và `final` để người dùng rà lại trước khi gửi intent. Mic, socket
+hoặc trình duyệt lỗi thì giao diện có thể dùng `POST /shop/transcribe` với bản ghi.
+
+Chạy local bằng nhóm phụ thuộc `dev`, cài thêm `voice` để thử model thật. Nếu
+chạy Uvicorn trực tiếp, dùng `--ws-max-size 10485760 --ws-max-queue 4
+--ws-per-message-deflate false --no-access-log`.
+Origin của frontend dùng `CORS_ORIGINS`. Khi thử trên CPU, chọn
+`WHISPER_DEVICE=cpu`, `WHISPER_COMPUTE_TYPE=int8` và số luồng phù hợp với máy qua
+`WHISPER_CPU_THREADS`. Chế độ mock chỉ phát bản chép mẫu khi bật `DEMO_MODE=1`.
+
 ## Đọc ảnh bảng size qua PaddleOCR từ xa
 
 Cài nhóm phụ thuộc `ocr-remote` của backend. Bật `AI_MODE=live`,

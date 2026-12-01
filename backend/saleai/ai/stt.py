@@ -13,7 +13,7 @@ from saleai.services.intent import DEMO_TEXT
 
 MAX_BYTES = 10 * 1024 * 1024
 MAX_SECONDS = 60
-_models: dict[tuple[str, str], Any] = {}
+_models: dict[tuple[str, str, str, int], Any] = {}
 _model_lock = Lock()
 _slots: dict[int, BoundedSemaphore] = {}
 BUSY_MESSAGE = "Máy đang nhận giọng nói của nhiều người, bạn thử lại sau vài giây hoặc gõ yêu cầu nhé."
@@ -26,12 +26,17 @@ def _slot(config: Settings) -> BoundedSemaphore:
 
 
 def _model(config: Settings) -> Any:
-    key = config.whisper_model, config.whisper_device
+    key = config.whisper_model, config.whisper_device, config.whisper_compute_type, config.whisper_cpu_threads
     with _model_lock:
         if key not in _models:
             from faster_whisper import WhisperModel
 
-            _models[key] = WhisperModel(config.whisper_model, device=config.whisper_device)
+            options = {}
+            if config.whisper_compute_type != "default":
+                options["compute_type"] = config.whisper_compute_type
+            if config.whisper_cpu_threads:
+                options["cpu_threads"] = config.whisper_cpu_threads
+            _models[key] = WhisperModel(config.whisper_model, device=config.whisper_device, **options)
         return _models[key]
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from threading import BoundedSemaphore
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -11,8 +12,8 @@ from fastapi.responses import JSONResponse
 
 from saleai.adapters.mock_catalog import MockMarketplaceAdapter
 from saleai.adapters.woocommerce import WooCommerceCatalog
-from saleai.config import Settings, settings
-from saleai.routers import demo, marketplaces, ocr, outfit, profile, shop, storefront, voice
+from saleai.config import DEV_ORIGINS, Settings, settings
+from saleai.routers import demo, marketplaces, ocr, outfit, profile, shop, storefront, voice, voice_stream
 from saleai.services import profiles
 from saleai.services.ratelimit import RateLimiter
 from saleai.services.shop import ShopService
@@ -33,6 +34,7 @@ def create_app(config: Settings = settings) -> FastAPI:
     application = FastAPI(title="SaleAI API", version="0.1.0", lifespan=lifespan)
     application.state.settings = config
     application.state.limiter = RateLimiter(config.rate_limit_per_minute)
+    application.state.voice_sessions = BoundedSemaphore(max(1, config.stt_max_concurrent))
     origins = [o.strip().rstrip("/") for o in config.cors_origins.split(",") if o.strip()]
     if origins:
         # Production: chỉ đúng các origin khai báo, không regex localhost/LAN, không credentials.
@@ -41,13 +43,14 @@ def create_app(config: Settings = settings) -> FastAPI:
     else:
         application.add_middleware(
             CORSMiddleware,
-            allow_origin_regex=r"http://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?",
+            allow_origin_regex=DEV_ORIGINS,
             allow_methods=["*"], allow_headers=["*"],
         )
     application.include_router(shop.router)
     application.include_router(profile.router)
     application.include_router(demo.router)
     application.include_router(voice.router)
+    application.include_router(voice_stream.router)
     application.include_router(ocr.router)
     application.include_router(marketplaces.router)
     application.include_router(storefront.router)

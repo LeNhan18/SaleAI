@@ -13,7 +13,7 @@ WORKDIR /app
 COPY backend /app/backend
 COPY data /app/data
 # Cài editable để gói giữ cạnh data/ và saleai/static; uvicorn nằm trong extras dev nên cài riêng.
-RUN pip install -e ./backend "uvicorn>=0.30" \
+RUN pip install -e ./backend "uvicorn>=0.30" "websockets>=12" \
  && useradd --system --uid 10001 saleai \
  && mkdir -p /data && chown saleai /data
 
@@ -25,4 +25,4 @@ HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
 
 # --no-access-log: anon_id nằm trong query của GET/DELETE /shop/profile, không để vào log truy cập.
 # --proxy-headers chỉ tin X-Forwarded-For từ IP trong FORWARDED_ALLOW_IPS (IP/dải của proxy, không dùng *).
-CMD ["sh", "-c", "exec uvicorn saleai.main:app --host 0.0.0.0 --port 8000 --no-access-log --proxy-headers --forwarded-allow-ips \"$FORWARDED_ALLOW_IPS\""]
+CMD ["sh", "-c", "exec uvicorn saleai.main:app --host 0.0.0.0 --port 8000 --no-access-log --proxy-headers --forwarded-allow-ips \"$FORWARDED_ALLOW_IPS\" --ws-max-size 10485760 --ws-max-queue 4 --ws-per-message-deflate false"]

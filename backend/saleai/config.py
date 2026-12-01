@@ -8,6 +8,7 @@ from datetime import date
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+DEV_ORIGINS = r"http://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?"
 
 
 def _today_override() -> date | None:
@@ -28,6 +29,8 @@ class Settings:
     llm_api_key: str = field(default_factory=lambda: os.getenv("LLM_API_KEY", ""), repr=False)
     whisper_model: str = os.getenv("WHISPER_MODEL", "large-v3-turbo")
     whisper_device: str = os.getenv("WHISPER_DEVICE", "cuda")
+    whisper_compute_type: str = os.getenv("WHISPER_COMPUTE_TYPE", "default")
+    whisper_cpu_threads: int = int(os.getenv("WHISPER_CPU_THREADS", "0"))
     catalog_dir: Path = Path(os.getenv("CATALOG_DIR", str(REPO_ROOT / "data" / "catalog")))
     catalog_mode: str = field(default_factory=lambda: os.getenv("SALEAI_CATALOG", "mock"))
     db_path: Path = Path(os.getenv("DB_PATH", str(REPO_ROOT / "backend" / ".data" / "saleai.sqlite3")))

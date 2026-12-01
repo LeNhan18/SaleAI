@@ -38,8 +38,13 @@ def main() -> None:
 
     import uvicorn
 
+    from saleai.ai.stt import MAX_BYTES
+
     # Một worker để không nạp nhiều bản model whisper vào GPU.
-    uvicorn.run("saleai.main:app", host=args.host, port=args.port, workers=1, access_log=False)
+    uvicorn.run(
+        "saleai.main:app", host=args.host, port=args.port, workers=1, access_log=False,
+        ws_max_size=MAX_BYTES, ws_max_queue=4, ws_per_message_deflate=False,
+    )
 
 
 if __name__ == "__main__":
