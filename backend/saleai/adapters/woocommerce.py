@@ -10,6 +10,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
 from html import unescape
+from threading import Lock
+from time import monotonic
 from urllib.error import HTTPError
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -21,6 +23,9 @@ PAGE_SIZE = 12
 VARIANT_LIMIT = 32
 MAX_RESPONSE = 2_000_000
 API_PATH = "/wp-json/wc/store/v1/products"
+USER_AGENT = "SaleAI/0.1 (+https://github.com/LeNhan18/SaleAI)"
+SEARCH_TTL = 60.0
+CACHE_LIMIT = 128
 
 
 @dataclass(frozen=True)
@@ -50,7 +55,7 @@ class _NoRedirect(HTTPRedirectHandler):
 def read_json(shop: Shop, suffix: str) -> object:
     request = Request(
         f"https://{shop.host}{API_PATH}{suffix}",
-        headers={"Accept": "application/json", "User-Agent": "SaleAI-Research/0.1"},
+        headers={"Accept": "application/json", "User-Agent": USER_AGENT},
     )
     try:
         with build_opener(_NoRedirect()).open(request, timeout=2.5 if suffix.startswith("/") else 5.0) as response:
@@ -194,8 +199,12 @@ def _offer(shop: Shop, parent: dict, item: dict, choice: dict | None) -> Offer |
 
 
 class WooCommerceCatalog:
-    def __init__(self, fetch: Callable[[Shop, str], object] = read_json) -> None:
+    def __init__(self, fetch: Callable[[Shop, str], object] = read_json,
+                 clock: Callable[[], float] = monotonic) -> None:
         self._fetch = fetch
+        self._clock = clock
+        self._cache: dict[tuple[str, str | None, str | None], tuple[float, list[Offer]]] = {}
+        self._cache_lock = Lock()
 
     def _collection(self, shop: Shop, **params: str | int) -> list[dict]:
         data = self._fetch(shop, "?" + urlencode(params))
@@ -204,6 +213,23 @@ class WooCommerceCatalog:
         return _objects(data)
 
     def _from_shop(self, shop: Shop, intent: ShoppingIntent) -> list[Offer]:
+        # Chỉ search được cache ~60 giây theo (shop, truy vấn); recheck (get_offer) luôn đọc mới.
+        key = shop.key, intent.category, intent.color
+        now = self._clock()
+        with self._cache_lock:
+            hit = self._cache.get(key)
+            if hit and now - hit[0] < SEARCH_TTL:
+                return [offer.model_copy(deep=True) for offer in hit[1]]
+        offers = self._read_shop(shop, intent)
+        with self._cache_lock:
+            if len(self._cache) >= CACHE_LIMIT:
+                self._cache = {k: v for k, v in self._cache.items() if now - v[0] < SEARCH_TTL}
+                if len(self._cache) >= CACHE_LIMIT:
+                    self._cache.clear()
+            self._cache[key] = now, [offer.model_copy(deep=True) for offer in offers]
+        return offers
+
+    def _read_shop(self, shop: Shop, intent: ShoppingIntent) -> list[Offer]:
         params: dict[str, str | int] = {"per_page": PAGE_SIZE}
         if shop.key == "polido":
             category = {"ao_so_mi": 285, "quan_tay": 197, "quan_jean": 226}.get(intent.category)

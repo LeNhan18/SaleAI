@@ -155,3 +155,51 @@ def test_adapter_rejects_unsupported_currency_and_offsite_links():
     offers, unavailable = WooCommerceCatalog(fetch).search(ShoppingIntent(category="ao_thun"))
     assert len(offers) == 2 and not unavailable
     assert all(row.price_vnd == 30 and row.offer_id.endswith("-3") for row in offers)
+
+
+def test_search_cache_60s_per_shop_and_query_recheck_always_fresh():
+    from saleai.adapters import woocommerce
+
+    now = [1000.0]
+    calls = []
+
+    def fetch(shop, suffix):
+        calls.append((shop.key, suffix))
+        item = product(shop, 10, "Áo thun")
+        return item if suffix == "/10" else [item]
+
+    catalog = WooCommerceCatalog(fetch, clock=lambda: now[0])
+    intent = ShoppingIntent(category="ao_thun")
+    first, _ = catalog.search(intent)
+    count = len(calls)
+    assert count == 2  # polido + myo
+    second, _ = catalog.search(intent)
+    assert len(calls) == count and [o.offer_id for o in second] == [o.offer_id for o in first]
+    second[0].price_vnd = 1  # sửa bản trả về không làm bẩn cache
+    assert catalog.search(intent)[0][0].price_vnd == first[0].price_vnd
+    catalog.search(ShoppingIntent(category="ao_thun", color="den"))  # truy vấn khác → gọi mới
+    assert len(calls) == count + 2
+    before = len(calls)
+    assert catalog.get_offer("myo-10") is not None
+    assert catalog.get_offer("myo-10") is not None
+    assert len(calls) == before + 2  # recheck không cache
+    now[0] += woocommerce.SEARCH_TTL + 1
+    catalog.search(intent)
+    assert len(calls) == before + 4
+
+
+def test_failed_shop_is_not_cached_and_user_agent_is_generic():
+    from saleai.adapters import woocommerce
+
+    state = {"down": True}
+
+    def fetch(shop, suffix):
+        if state["down"]:
+            raise CatalogUnavailable
+        return [product(shop, 10, "Áo thun")]
+
+    catalog = WooCommerceCatalog(fetch)
+    assert catalog.search(ShoppingIntent(category="ao_thun"))[0] == []
+    state["down"] = False
+    assert catalog.search(ShoppingIntent(category="ao_thun"))[0]
+    assert woocommerce.USER_AGENT == "SaleAI/0.1 (+https://github.com/LeNhan18/SaleAI)"
