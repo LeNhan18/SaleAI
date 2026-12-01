@@ -7,6 +7,7 @@ const heading = document.querySelector("#result-heading");
 const items = document.querySelector("#items");
 const button = form.querySelector("button");
 const money = new Intl.NumberFormat("vi-VN", {style: "currency", currency: "VND"});
+let revision = 0;
 
 function paragraph(value) {
   const node = document.createElement("p");
@@ -53,8 +54,15 @@ async function getSizes() {
   status.textContent = "";
 }
 
+form.addEventListener("input", () => {
+  revision++;
+  result.hidden = true;
+  status.textContent = "";
+});
+
 form.addEventListener("submit", async event => {
   event.preventDefault();
+  const submittedRevision = ++revision;
   const request = Object.fromEntries(new FormData(form));
   request.budget_max_vnd = Number(request.budget_max_vnd);
   button.disabled = true;
@@ -66,6 +74,7 @@ form.addEventListener("submit", async event => {
     });
     if (!response.ok) throw new Error();
     const plan = await response.json();
+    if (submittedRevision !== revision) return;
     if (plan.total_vnd === null) {
       status.textContent = plan.message;
       return;
@@ -78,7 +87,7 @@ form.addEventListener("submit", async event => {
     items.replaceChildren(...plan.items.map(showItem));
     result.hidden = false;
   } catch {
-    status.textContent = "Chưa kiểm tra được bộ đồ. Bạn có thể thử lại.";
+    if (submittedRevision === revision) status.textContent = "Chưa kiểm tra được bộ đồ. Bạn có thể thử lại.";
   } finally {
     button.disabled = false;
   }
