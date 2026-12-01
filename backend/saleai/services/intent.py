@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -15,6 +16,24 @@ from saleai.core.intent import response
 from saleai.schemas.shop import IntentDelta, IntentRequest, IntentResponse, Profile, ShoppingIntent
 
 DEMO_TEXT = "Tìm áo phỏng vấn, dưới 500 nghìn cả ship, nhận trước thứ Hai."
+PRODUCT_NAMES = r"ao so mi|so mi|ao thun|ao phong(?! van\b)|ao polo|polo|quan tay|quan au|quan jeans?|tui xach|tui deo"
+COLOR_NAMES = "|".join(sorted(COLORS, key=len, reverse=True))
+COLOR_SPELLINGS = {
+    "trang": "trắng", "den": "đen", "xanh nhat": "xanh nhạt", "xanh da troi": "xanh da trời",
+    "xam": "xám", "xam dam": "xám đậm", "xam nhat": "xám nhạt", "hong": "hồng",
+}
+EXPLICIT_PRODUCT = re.compile(
+    r"^(?:(?:toi muon (?:mua|tim)|tim(?: giup toi)?|xem|mua|can|cho toi xem) )?"
+    rf"(?P<item>{PRODUCT_NAMES}|vay|dam)(?: (?:mau )?(?P<color>{COLOR_NAMES}))?\b",
+)
+AMBIGUOUS_CHOICE = re.compile(r"\b(?:hay|hoac|nhung|khong lay|khong mua|khong thich|doi sang|ngoai tru)\b")
+PRODUCT_MENTION = re.compile(rf"\b(?:{PRODUCT_NAMES}|vay|dam)\b")
+COLOR_MENTION = re.compile(rf"\b(?:{COLOR_NAMES})\b")
+UNACCENTED_PHRASES = {
+    "den": re.compile(r"^ (?:truoc|sau|kip|ngay|noi)\b"),
+    "trang": re.compile(r"^ tri\b"),
+    "be": re.compile(r"^ (?:trai|gai|nho)\b"),
+}
 
 
 def _normalize(text: str) -> str:
@@ -66,10 +85,47 @@ def parse(request: IntentRequest, profile: Profile | None, config: Settings) -> 
             if isinstance(value, IntentDelta) and request.current is None:
                 # Không có yêu cầu trước để áp delta: coi phần set là yêu cầu mới (giống đường mock).
                 value = ShoppingIntent.model_validate(value.set)
+            if isinstance(value, ShoppingIntent):
+                value = _ground_implicit_labels(request.text, value)
             return response(value, request.current, profile, today())
         except (ValidationError, ValueError, AIUnavailable):
             continue
     raise AIUnavailable("Chưa hiểu được yêu cầu; bạn nói lại ngắn hơn nhé.")
+
+
+def _ground_implicit_labels(text: str, intent: ShoppingIntent) -> ShoppingIntent:
+    """Bỏ nhãn gợi ý khi cụm sản phẩm trực tiếp xác nhận đúng giá trị model đã chọn."""
+    if not {"category", "color"}.intersection(intent.inferred_fields):
+        return intent
+    words = normalize(text)
+    mention = EXPLICIT_PRODUCT.match(words)
+    if mention is None:
+        return intent
+    original = _normalize(unicodedata.normalize("NFC", text)).split()
+
+    def spelling(field: str) -> str:
+        start = words[:mention.start(field)].count(" ")
+        return " ".join(original[start:start + len(mention[field].split())])
+
+    item = mention["item"]
+    tail = words[mention.end():]
+    ambiguous = AMBIGUOUS_CHOICE.search(tail)
+    if (ambiguous and PRODUCT_MENTION.search(tail)) or classify(item) != intent.category:
+        return intent
+    if item in {"vay", "dam"} and spelling("item") not in {item, "váy" if item == "vay" else "đầm"}:
+        return intent
+    explicit = {"category"}
+    alias = mention["color"]
+    if alias and COLORS[alias] == intent.color and not ambiguous and not COLOR_MENTION.search(tail):
+        raw_color = spelling("color")
+        ambiguous_tail = UNACCENTED_PHRASES.get(alias)
+        if raw_color in {alias, COLOR_SPELLINGS.get(alias)} and not (
+            raw_color == alias and ambiguous_tail and ambiguous_tail.match(tail)
+        ):
+            explicit.add("color")
+    return intent.model_copy(update={"inferred_fields": [
+        field for field in intent.inferred_fields if field not in explicit
+    ]})
 
 
 def _store_intent(text: str) -> ShoppingIntent:
@@ -77,11 +133,10 @@ def _store_intent(text: str) -> ShoppingIntent:
     grouped = re.sub(r"(?<![\d.,])\d{1,3}(?:\.\d{3})+(?![\d.,])", lambda m: m[0].replace(".", ""), text)
     if re.search(r"\d[.,]\d", grouped):
         return ShoppingIntent()
-    colors = "|".join(sorted(COLORS, key=len, reverse=True))
     line = re.fullmatch(
         r"(?:(?:tim(?: giup toi)?|xem|mua|toi muon mua|cho toi xem) )?"
-        r"(?P<item>ao so mi|so mi|ao thun|ao phong|ao polo|polo|quan tay|quan au|quan jeans?|tui xach|tui deo)"
-        rf"(?: (?:mau )?(?P<color>{colors}))?"
+        rf"(?P<item>{PRODUCT_NAMES})"
+        rf"(?: (?:mau )?(?P<color>{COLOR_NAMES}))?"
         r"(?: (?:duoi|toi da|khong qua|ngan sach)(?: la)? (?P<number>[0-9]{1,9})"
         r"\s*(?P<unit>nghin|ngan|k|dong|d|vnd))?(?: ca ship)?(?: nhe)?",
         normalize(grouped.replace("₫", "đ")),
