@@ -42,6 +42,9 @@ với trường `image` và `measure_type=garment` (số đo áo) hoặc `body`
 (số đo cơ thể). Chế độ này gửi pixel ảnh đến `test-ai-ocr.2bsolu.com`.
 SaleAI loại metadata trước khi gửi. Kết quả chỉ được dùng khi dịch vụ
 đọc xong một trang và bộ phân tích xác định được cột số đo, đơn vị cm và từng size.
+Đơn vị cm cần ghi ở từng cột có số đo hoặc trên dòng khai báo cho cả bảng,
+ví dụ `Đơn vị: cm`. Bảng có đơn vị mâu thuẫn hoặc còn thiếu đơn vị trả 422 để
+người dùng kiểm lại và nhập số đo thủ công.
 Mặc định `OCR_PROVIDER=local`.
 
 ## Qwen3.5-9B trên llama.cpp

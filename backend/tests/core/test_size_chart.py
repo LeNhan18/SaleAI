@@ -30,11 +30,43 @@ def test_parse_html_and_optional_columns():
     assert parse("Size\tChest (cm)\tWaist (cm)\nL\t104\t88", "body").rows[0].waist_cm == 88
 
 
+@pytest.mark.parametrize("text", [
+    "Size Vòng ngực (cm) Rộng vai (cm)\nL 104 44",
+    "Đơn vị: cm\nSize Vòng ngực Rộng vai\nL 104 44",
+    "Bảng size\nĐơn vị: cm\nSize | Vòng ngực | Rộng vai\nL | 104 | 44",
+    "Bảng size áo sơ mi\nSize | Vòng ngực (cm) | Rộng vai (cm)\nL | 104 | 44",
+    "Đơn vị | cm\nSize | Vòng ngực | Rộng vai\nL | 104 | 44",
+    "Bảng size (cm)\nSize | Vòng ngực | Rộng vai\nL | 104 | 44",
+    "Size | Vòng ngực | Rộng vai\nL | 104 | 44\nĐơn vị đo: cm",
+    "<table><caption>Đơn vị: cm</caption><tr><th>Size</th><th>Vòng ngực</th><th>Rộng vai</th></tr>"
+    "<tr><td>L</td><td>104</td><td>44</td></tr></table>",
+])
+def test_parse_explicit_global_units_and_vietnamese_multitoken_headers(text):
+    row = parse(text, "garment").rows[0]
+    assert (row.size, row.chest_cm, row.shoulder_cm) == ("L", 104, 44)
+
+
 @pytest.mark.parametrize(
     "text",
     [
         "",
         "Size | Ngực\nL | 104",
+        "Ảnh có khung Ảnh 30 cm\nSize | Ngực\nL | 38",
+        "Size | Ngực (cm) | Vai\nL | 104 | 17",
+        "Size (cm) | Ngực\nL | 38",
+        "Size | Ngực (cm²)\nL | 104",
+        "Size Ngực (cm%)\nL 104",
+        "Đơn vị: cm%\nSize | Ngực\nL | 104",
+        "Đơn vị: cm\nSize | Vòng ngực (″) | Rộng vai\nL | 38 | 44",
+        'Đơn vị: cm\nSize | Vòng ngực (") | Rộng vai\nL | 38 | 44',
+        "Đơn vị: inch\nSize | Ngực (cm)\nL | 38",
+        "Đơn vị | inch\nSize | Ngực (cm)\nL | 38",
+        "Đơn vị: cm\nSize | Ngực (inch)\nL | 38",
+        "Size | Ngực (cm)\nL | 38\nĐơn vị: inch",
+        "<p>Đơn vị: cm</p><table><tr><th>Size</th><th>Ngực</th></tr><tr><td>L</td><td>38</td></tr></table>",
+        "<table><tr><th>Size</th><th>Ngực (cm)</th></tr><tr><td>L</td><td><script>38</script></td></tr></table>",
+        "<table><caption>Số đo tính theo inch</caption><tr><th>Size</th><th>Ngực (cm)</th></tr>"
+        "<tr><td>L</td><td>38</td></tr></table>",
         "Size | Ngang ngực (cm)\nL | 52",
         "Size | Ngực (inch)\nL | 40",
         "Size | Ngực (cm)\nL | 98-104",
