@@ -231,7 +231,8 @@ Backend chạy lại đúng luồng recheck rồi trả phiếu đơn; mọi con
 - `recheck_status`: như `/recheck`. `checks`: kết quả kiểm tra lại.
 - `can_pay` = `true` chỉ khi `recheck_status` ≠ `no_longer_fits`/`unavailable`, `total_vnd` khác `null` và không check nào `fail`. Nguồn `woocommerce` luôn `false` (chưa có phí ship) → frontend chỉ cho "Mở trang shop".
 - Không nhận và không trả thông tin thẻ/tài khoản/ví. Không có endpoint thanh toán.
-- Offer không tồn tại → 404; adapter lỗi → `recheck_status: "unavailable"`, `can_pay: false`.
+- Offer không tồn tại → 404; adapter lỗi nhưng đã có dữ liệu lần trước trong bộ nhớ → `recheck_status: "unavailable"`, `can_pay: false`; adapter lỗi và chưa có dữ liệu lần trước (vd server vừa khởi động lại) → 503 `{"detail": "<câu tiếng Việt an toàn>"}`.
+- `note`: câu do code chọn theo lý do (`can_pay`; nguồn woocommerce chưa có phí ship; không còn đạt điều kiện; chưa xác minh phí ship), không do LLM viết.
 
 ### `POST /shop/marketplaces/prepare` (đã có, ghi nhận ở v1.2)
 Người dùng dán link Shopee/TikTok Shop và tự nhập giá/phí ship; backend chuẩn hoá link theo danh sách host cho phép, tính tổng và trạng thái ngân sách. **Không gọi ra sàn**, tiền không được xác minh từ sàn.
