@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from io import BytesIO
-from threading import Lock
+from threading import BoundedSemaphore, Lock
 from typing import Any
 
-from saleai.ai.errors import AIUnavailable, AudioInputError
+from saleai.ai.errors import AIUnavailable, AudioInputError, ServiceBusy
 from saleai.config import Settings
 from saleai.schemas.shop import TranscribeResponse
 from saleai.services.intent import DEMO_TEXT
@@ -15,6 +15,14 @@ MAX_BYTES = 10 * 1024 * 1024
 MAX_SECONDS = 60
 _models: dict[tuple[str, str], Any] = {}
 _model_lock = Lock()
+_slots: dict[int, BoundedSemaphore] = {}
+BUSY_MESSAGE = "Máy đang nhận giọng nói của nhiều người, bạn thử lại sau vài giây hoặc gõ yêu cầu nhé."
+
+
+def _slot(config: Settings) -> BoundedSemaphore:
+    size = max(1, config.stt_max_concurrent)
+    with _model_lock:
+        return _slots.setdefault(size, BoundedSemaphore(size))
 
 
 def _model(config: Settings) -> Any:
@@ -63,6 +71,9 @@ def transcribe(audio: bytes, content_type: str, config: Settings) -> TranscribeR
         if not config.demo_mode:
             raise AudioInputError("Chế độ thử không nhận giọng nói, hãy gõ yêu cầu.")
         return TranscribeResponse(transcript=DEMO_TEXT, duration_ms=3400)
+    slot = _slot(config)
+    if not slot.acquire(blocking=False):
+        raise ServiceBusy(BUSY_MESSAGE)
     try:
         duration = _duration(audio)
         segments, info = _model(config).transcribe(BytesIO(audio), language="vi", vad_filter=True)
@@ -78,3 +89,5 @@ def transcribe(audio: bytes, content_type: str, config: Settings) -> TranscribeR
         raise AIUnavailable("Chưa cài bộ nhận giọng nói; hãy gõ yêu cầu.") from None
     except Exception:
         raise AIUnavailable("Chưa đọc được âm thanh; hãy thử lại hoặc gõ yêu cầu.") from None
+    finally:
+        slot.release()

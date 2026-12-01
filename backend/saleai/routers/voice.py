@@ -6,7 +6,7 @@ from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 
 from saleai.ai import stt
-from saleai.ai.errors import AIUnavailable, AudioInputError
+from saleai.ai.errors import AIUnavailable, AudioInputError, ServiceBusy
 from saleai.schemas.shop import TranscribeResponse
 from saleai.services.ratelimit import rate_limit
 
@@ -54,6 +54,8 @@ async def transcribe(request: Request) -> TranscribeResponse:
         return await run_in_threadpool(stt.transcribe, audio, upload.content_type or "", request.app.state.settings)
     except AudioInputError as exc:
         raise HTTPException(422, str(exc)) from None
+    except ServiceBusy as exc:
+        raise HTTPException(503, str(exc)) from None
     except AIUnavailable as exc:
         raise HTTPException(502, str(exc)) from None
     finally:

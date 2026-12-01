@@ -87,3 +87,26 @@ def test_frame_duration_limit_and_lazy_model_once(monkeypatch):
     monkeypatch.setitem(sys.modules, "faster_whisper", SimpleNamespace(WhisperModel=FakeModel))
     assert stt._model(settings) is stt._model(settings)
     assert loaded == [(settings.whisper_model, settings.whisper_device)]
+
+
+def test_concurrency_limit_returns_busy_503_and_releases(monkeypatch, tmp_path):
+    from saleai.ai.errors import ServiceBusy
+
+    live = replace(settings, ai_mode="live", stt_max_concurrent=2, db_path=tmp_path / "busy.db")
+    slot = stt._slot(live)
+    assert slot.acquire(blocking=False) and slot.acquire(blocking=False)
+    try:
+        with pytest.raises(ServiceBusy):
+            stt.transcribe(WEBM, "audio/webm", live)
+        with TestClient(create_app(live)) as client:
+            response = client.post("/shop/transcribe", files={"audio": ("voice.webm", WEBM, "audio/webm")})
+            assert response.status_code == 503
+            assert response.json()["detail"] == stt.BUSY_MESSAGE
+    finally:
+        slot.release()
+        slot.release()
+    # Sau khi nhả chỗ, và sau một lượt lỗi, chỗ vẫn được trả lại.
+    monkeypatch.setattr(stt, "_duration", lambda audio: 1 / 0)
+    for _ in range(3):
+        with pytest.raises(Exception, match="đọc được âm thanh"):
+            stt.transcribe(WEBM, "audio/webm", live)

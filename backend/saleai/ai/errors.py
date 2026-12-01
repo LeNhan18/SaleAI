@@ -11,3 +11,7 @@ class AudioInputError(ValueError):
 
 class ImageInputError(ValueError):
     pass
+
+
+class ServiceBusy(RuntimeError):
+    pass
