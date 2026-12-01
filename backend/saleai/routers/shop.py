@@ -4,6 +4,8 @@ from saleai.ai.errors import AIUnavailable
 from saleai.schemas.shop import (
     IntentRequest,
     IntentResponse,
+    OrderPrepareRequest,
+    OrderPrepareResponse,
     RecheckRequest,
     RecheckResponse,
     SearchRequest,
@@ -32,3 +34,8 @@ def search(body: SearchRequest, request: Request) -> SearchResponse:
 @router.post("/offers/{offer_id}/recheck", response_model=RecheckResponse)
 async def recheck(offer_id: str, body: RecheckRequest, request: Request) -> RecheckResponse:
     return await request.app.state.shop.recheck(offer_id, body)
+
+
+@router.post("/order/prepare", response_model=OrderPrepareResponse)
+async def prepare_order(body: OrderPrepareRequest, request: Request) -> OrderPrepareResponse:
+    return await request.app.state.shop.prepare_order(body)

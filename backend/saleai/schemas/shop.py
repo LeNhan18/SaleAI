@@ -210,3 +210,37 @@ class DriftRequest(_Model):
     price_vnd: int | None = Field(default=None, ge=0)
     stock_by_size: dict[str, int] | None = None
     reset: bool = False
+
+
+class OrderPrepareRequest(_Model):
+    intent: ShoppingIntent
+    anon_id: AnonId | None = None
+    temp_profile: Profile | None = None
+    offer_id: str = Field(min_length=1, max_length=80)
+    size: str | None = Field(default=None, max_length=8)
+
+
+class PreparedOrder(_Model):
+    offer_id: str
+    title: str
+    shop_name: str
+    color_label: str
+    size: str | None
+    price_vnd: int = Field(ge=0)
+    shipping_fee_vnd: int | None
+    verified_discount_vnd: int = Field(ge=0)
+    momo_voucher_vnd: int = Field(ge=0)
+    total_vnd: int | None
+    eta_from: dt.date | None
+    eta_to: dt.date | None
+    return_days: int | None
+    open_url: str
+
+
+class OrderPrepareResponse(_Model):
+    simulated: Literal[True] = True
+    recheck_status: Literal["unchanged", "changed", "no_longer_fits", "unavailable"]
+    order: PreparedOrder
+    checks: list[CheckResult]
+    can_pay: bool
+    note: str

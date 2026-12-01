@@ -1,0 +1,81 @@
+import pytest
+
+from saleai.services.shop import ORDER_NOTE
+from tests.api.test_live_catalog import live_client, storefront  # noqa: F401
+from tests.api.test_shop import setup_search
+
+OFFER = "gio-oxford-xanhnhat"
+ORDER_KEYS = {
+    "offer_id", "title", "shop_name", "color_label", "size", "price_vnd", "shipping_fee_vnd",
+    "verified_discount_vnd", "momo_voucher_vnd", "total_vnd", "eta_from", "eta_to", "return_days", "open_url",
+}
+
+
+def prepare(client, request, **extra):
+    return client.post("/shop/order/prepare", json={
+        "intent": request["intent"], "anon_id": request["anon_id"], "offer_id": OFFER, "size": "L", **extra,
+    })
+
+
+def test_prepare_unchanged_then_price_drift_then_sold_out(client):
+    request, _ = setup_search(client)
+    response = prepare(client, request)
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == {"simulated", "recheck_status", "order", "checks", "can_pay", "note"}
+    assert body["simulated"] is True and body["note"] == ORDER_NOTE
+    assert set(body["order"]) == ORDER_KEYS
+    assert body["recheck_status"] == "unchanged" and body["can_pay"] is True
+    order = body["order"]
+    assert order["total_vnd"] == 409000 and order["size"] == "L" and order["momo_voucher_vnd"] == 20000
+    assert (order["price_vnd"], order["shipping_fee_vnd"]) == (399000, 30000)
+    assert order["open_url"] == "https://example.com/saleai-demo/gio-oxford"
+    assert all(check["status"] == "pass" for check in body["checks"])
+
+    assert client.post("/shop/demo/drift", json={"offer_id": OFFER, "price_vnd": 419000}).is_success
+    body = prepare(client, request).json()
+    assert body["recheck_status"] == "changed" and body["can_pay"] is True
+    assert body["order"]["total_vnd"] == 429000
+
+    assert client.post("/shop/demo/drift", json={"offer_id": OFFER, "stock_by_size": {"L": 0}}).is_success
+    body = prepare(client, request).json()
+    assert body["recheck_status"] == "no_longer_fits" and body["can_pay"] is False
+    assert any(check["status"] == "fail" for check in body["checks"])
+    assert client.post("/shop/demo/drift", json={"reset": True}).is_success
+
+
+def test_prepare_unknown_offer_extra_fields_and_no_payment_endpoint(client):
+    request, _ = setup_search(client)
+    assert prepare(client, request, offer_id="khong-ton-tai").status_code == 404
+    assert prepare(client, request, card_number="4111111111111111").status_code == 422
+    assert prepare(client, request, offer_id="").status_code == 422
+    for path in ["/shop/order/pay", "/shop/order/confirm", "/shop/payment"]:
+        assert client.post(path, json={}).status_code == 404
+
+
+def test_prepare_unavailable_adapter_cannot_pay(client, monkeypatch):
+    request, _ = setup_search(client)
+    shop = client.app.state.shop
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("adapter down")
+
+    monkeypatch.setattr(shop.adapter, "get_offer", broken)
+    body = prepare(client, request).json()
+    assert body["recheck_status"] == "unavailable" and body["can_pay"] is False
+    assert all(check["status"] != "pass" or check["name"] in {"color", "category"} for check in body["checks"])
+    # Chưa từng search → không có dữ liệu lần trước để dựng phiếu.
+    other = {**request, "anon_id": "8f6c1b52-3c1e-4e0a-9d3e-999999999999"}
+    assert prepare(client, other).status_code == 503
+
+
+@pytest.mark.usefixtures("storefront")
+def test_woocommerce_offer_never_can_pay(live_client):  # noqa: F811
+    client, _ = live_client
+    data = {"intent": {"category": "ao_so_mi", "color": "trang", "budget_max_vnd": 500000},
+            "anon_id": "8f6c1b52-3c1e-4e0a-9d3e-cccccccccccc"}
+    assert client.post("/shop/search", json=data).is_success
+    body = client.post("/shop/order/prepare", json={**data, "offer_id": "polido-10-11", "size": "L"}).json()
+    assert body["can_pay"] is False and body["simulated"] is True
+    assert body["order"]["shipping_fee_vnd"] is None and body["order"]["total_vnd"] is None
+    assert body["order"]["open_url"].startswith("https://polido.vn/")

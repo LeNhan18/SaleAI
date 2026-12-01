@@ -16,6 +16,9 @@ from saleai.config import Settings, settings, today
 from saleai.core import rank, recheck
 from saleai.core.intent import finalize
 from saleai.schemas.shop import (
+    OrderPrepareRequest,
+    OrderPrepareResponse,
+    PreparedOrder,
     Profile,
     RankedOffer,
     RecheckRequest,
@@ -25,6 +28,8 @@ from saleai.schemas.shop import (
     ShoppingIntent,
 )
 from saleai.services import profiles, semantic, summary
+
+ORDER_NOTE = "Thanh toán MoMo trong bản demo là mô phỏng, không trừ tiền."
 
 
 class ShopService:
@@ -124,3 +129,27 @@ class ShopService:
         self._remember(request, intent, result)
         return RecheckResponse(status=recheck.status(result, changes), changes=changes, result=result,
                                open_url=offer.url, checked_at=datetime.now(VN))
+
+    async def prepare_order(self, request: OrderPrepareRequest) -> OrderPrepareResponse:
+        """Chạy lại đúng luồng recheck rồi dựng phiếu đơn; mọi số lấy từ core, không có bước thanh toán."""
+        checked = await self.recheck(request.offer_id, RecheckRequest(
+            intent=request.intent, anon_id=request.anon_id, temp_profile=request.temp_profile, size=request.size,
+        ))
+        result = checked.result
+        if result is None:
+            raise HTTPException(503, "Chưa kiểm tra lại được shop lúc này. Bạn thử lại sau vài giây nhé.")
+        offer = result.offer
+        can_pay = (
+            checked.status in {"unchanged", "changed"} and result.total_vnd is not None
+            and offer.source != "woocommerce" and not any(check.status == "fail" for check in result.checks)
+        )
+        order = PreparedOrder(
+            offer_id=offer.offer_id, title=offer.title, shop_name=offer.shop_name, color_label=offer.color_label,
+            size=request.size or result.recommended_size or offer.variant_size,
+            price_vnd=offer.price_vnd, shipping_fee_vnd=offer.shipping_fee_vnd,
+            verified_discount_vnd=offer.verified_discount_vnd, momo_voucher_vnd=offer.momo_voucher_vnd,
+            total_vnd=result.total_vnd, eta_from=offer.eta_from, eta_to=offer.eta_to, return_days=offer.return_days,
+            open_url=offer.url,
+        )
+        return OrderPrepareResponse(recheck_status=checked.status, order=order, checks=result.checks,
+                                    can_pay=can_pay, note=ORDER_NOTE)
