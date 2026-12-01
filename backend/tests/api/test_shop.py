@@ -1,10 +1,14 @@
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from datetime import date
+from threading import Event
 from time import sleep
 
 from fastapi.testclient import TestClient
 
 from saleai.config import settings
 from saleai.main import create_app
+from saleai.services import shop as shop_service
 from tests.core.test_rank import fixture
 
 
@@ -82,7 +86,7 @@ def test_recheck_timeout_stale_and_no_snapshot(client, monkeypatch):
         sleep(0.03)
         raise RuntimeError("adapter unavailable")
 
-    monkeypatch.setattr(shop.adapter, "get_offer", slow)
+    monkeypatch.setattr(shop.adapter, "list_offers", slow)
     result = client.post("/shop/offers/gio-oxford-xanhnhat/recheck", json=request).json()
     assert result["status"] == "unavailable"
     assert not result["result"]["all_pass"]
@@ -99,6 +103,42 @@ def test_unresolved_deadline_does_not_claim_pass(client):
     assert response.is_success
     for result in response.json()["results"]:
         assert next(c for c in result["checks"] if c["name"] == "delivery")["status"] == "unverified"
+
+
+def test_recheck_reports_delivery_change_after_relative_deadline_rolls_forward(client, monkeypatch):
+    request, _ = setup_search(client)
+    monkeypatch.setattr(shop_service, "today", lambda: date(2026, 12, 7))
+    data = client.post("/shop/offers/gio-oxford-xanhnhat/recheck", json={**request, "size": "L"}).json()
+    assert data["status"] == "changed"
+    assert {"field": "eta_to", "before": "2026-12-06", "after": "2026-12-09"} in data["changes"]
+
+
+def test_slow_recheck_cannot_overwrite_newer_mock_snapshot(client, monkeypatch):
+    request, _ = setup_search(client)
+    url = "/shop/offers/gio-oxford-xanhnhat/recheck"
+    request["size"] = "L"
+    old_reached_summary = Event()
+    finish_old = Event()
+    generate = shop_service.summary.generate
+
+    def slow_old_summary(result, config):
+        if result.offer.price_vnd == 399_000:
+            old_reached_summary.set()
+            assert finish_old.wait(3)
+        return generate(result, config)
+
+    monkeypatch.setattr(shop_service.summary, "generate", slow_old_summary)
+    with ThreadPoolExecutor(max_workers=1) as workers:
+        old = workers.submit(client.post, url, json=request)
+        try:
+            assert old_reached_summary.wait(3)
+            drift = {"offer_id": "gio-oxford-xanhnhat", "price_vnd": 419_000}
+            assert client.post("/shop/demo/drift", json=drift).is_success
+            assert client.post(url, json=request).json()["status"] == "changed"
+        finally:
+            finish_old.set()
+        assert old.result(timeout=3).is_success
+    assert client.post(url, json=request).json()["status"] == "unchanged"
 
 
 def test_recheck_small_size_missing_offer_bad_inputs_and_demo_gate(client, tmp_path):

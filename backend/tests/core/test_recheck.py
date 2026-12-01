@@ -33,3 +33,18 @@ def test_compare_shipping_stock_and_stale():
     stale = recheck.stale(before)
     assert not stale.all_pass and stale.checks[0].status == "unverified"
     assert before.checks[0].status == "pass"
+
+
+def test_compare_verified_discount_delivery_and_returns():
+    offer = MockMarketplaceAdapter().get_offer("gio-oxford-xanhnhat", date(2026, 12, 4))
+    intent = ShoppingIntent(budget_max_vnd=500000)
+    before = rank.evaluate(offer, intent, None, "L")
+    after = rank.evaluate(offer.model_copy(update={
+        "verified_discount_vnd": 10000, "eta_from": None, "eta_to": date(2026, 12, 7), "return_days": 14,
+    }), intent, None, "L")
+    assert {change.field: (change.before, change.after) for change in recheck.compare(before, after, "L")} == {
+        "verified_discount_vnd": (0, 10000),
+        "eta_from": ("2026-12-05", None),
+        "eta_to": ("2026-12-06", "2026-12-07"),
+        "return_days": (7, 14),
+    }

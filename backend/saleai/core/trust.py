@@ -46,10 +46,14 @@ def allowed_hosts(offer: Offer) -> set[str]:
 
 def url_mismatch(offer: Offer) -> bool:
     try:
-        host = (urlsplit(offer.url).hostname or "").casefold()
+        parts = urlsplit(offer.url)
     except ValueError:
         return True
-    return host not in allowed_hosts(offer)
+    return (
+        parts.scheme != "https"
+        or parts.netloc.casefold() not in allowed_hosts(offer)
+        or "\\" in offer.url or any(char.isspace() or ord(char) < 32 for char in offer.url)
+    )
 
 
 def check(offer: Offer, category_median: float | None = None) -> CheckResult | None:

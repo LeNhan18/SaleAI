@@ -62,11 +62,18 @@ def test_prepare_unavailable_adapter_cannot_pay(client, monkeypatch):
     def broken(*args, **kwargs):
         raise RuntimeError("adapter down")
 
-    monkeypatch.setattr(shop.adapter, "get_offer", broken)
+    monkeypatch.setattr(shop.adapter, "list_offers", broken)
     body = prepare(client, request).json()
     assert body["recheck_status"] == "unavailable" and body["can_pay"] is False
     assert body["note"] == shop_service.NOTE_UNAVAILABLE
+    assert body["order"]["open_url"] == ""
     assert all(check["status"] != "pass" or check["name"] in {"color", "category"} for check in body["checks"])
+    different_size = prepare(client, request, size="XL").json()
+    assert different_size["order"]["size"] == "XL"
+    assert next(check for check in different_size["checks"] if check["name"] == "stock")["numbers"] == {
+        "size": "XL", "stock": None,
+    }
+    assert next(check for check in different_size["checks"] if check["name"] == "size")["numbers"] == {"size": "XL"}
     # Chưa từng search → không có dữ liệu lần trước để dựng phiếu.
     other = {**request, "anon_id": "8f6c1b52-3c1e-4e0a-9d3e-999999999999"}
     assert prepare(client, other).status_code == 503
@@ -105,3 +112,28 @@ def test_note_when_mock_shipping_is_unknown(client):
     }).json()
     assert body["order"]["total_vnd"] is None and body["can_pay"] is False
     assert body["note"] == "Chưa xác minh phí ship nên chưa chuẩn bị thanh toán."
+
+
+@pytest.mark.parametrize("update,can_pay,link", [
+    ({"stock_by_size": None}, False, "https://example.com/saleai-demo/gio-oxford"),
+    ({"url": "http://example.com/saleai-demo/gio-oxford"}, True, ""),
+])
+def test_prepare_uses_verified_stock_and_withholds_untrusted_link(client, monkeypatch, update, can_pay, link):
+    request, _ = setup_search(client)
+    adapter = client.app.state.shop.adapter
+    original = adapter.list_offers
+    calls = []
+
+    def changed(day):
+        calls.append(day)
+        return [offer.model_copy(update=update) if offer.offer_id == OFFER else offer for offer in original(day)]
+
+    monkeypatch.setattr(adapter, "list_offers", changed)
+    body = prepare(client, request).json()
+    assert len(calls) == 1
+    assert body["can_pay"] is can_pay and body["order"]["open_url"] == link
+    if not can_pay:
+        assert body["note"] == shop_service.NOTE_UNKNOWN_STOCK
+        assert next(c for c in body["checks"] if c["name"] == "stock")["status"] == "unverified"
+    if not link:
+        assert next(c for c in body["checks"] if c["name"] == "trust")["reason"] == "url_mismatch"

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import OrderedDict
-from datetime import datetime
+from datetime import date, datetime
 from hashlib import sha256
 from threading import RLock
 from time import monotonic
@@ -34,6 +34,7 @@ NOTE_LIVE = "Shop chưa công bố phí ship qua API; bạn xác nhận phí shi
 NOTE_FAILED = "Mẫu này không còn đạt điều kiện của bạn nên chưa thể chuẩn bị thanh toán."
 NOTE_UNAVAILABLE = "Chưa kiểm tra lại được dữ kiện của shop nên chưa chuẩn bị thanh toán."
 NOTE_NO_TOTAL = "Chưa xác minh phí ship nên chưa chuẩn bị thanh toán."
+NOTE_UNKNOWN_STOCK = "Chưa xác minh tồn kho đúng màu và size nên chưa chuẩn bị thanh toán."
 
 
 class ShopService:
@@ -56,14 +57,14 @@ class ShopService:
         profile = profiles.get(self.engine, request.anon_id)
         return profile, "self" if profile else "none"
 
-    def normalize(self, intent: ShoppingIntent, profile: Profile | None) -> ShoppingIntent:
-        return finalize(intent, profile, today())
+    def normalize(self, intent: ShoppingIntent, profile: Profile | None, day: date) -> ShoppingIntent:
+        return finalize(intent, profile, day)
 
     def _key(self, request: SearchRequest | RecheckRequest, intent: ShoppingIntent, offer_id: str
              ) -> tuple[str, str, str] | None:
         if not request.anon_id:
             return None
-        payload = intent.model_dump_json()
+        payload = intent.model_dump_json(exclude={"deliver_by"})
         if request.temp_profile is not None:
             payload += request.temp_profile.model_dump_json()
         fingerprint = sha256(payload.encode()).hexdigest()
@@ -74,6 +75,12 @@ class ShopService:
         if key is None:
             return
         with self._lock:
+            previous = self._snapshots.get(key)
+            if (
+                result.offer.source == "mock_catalog" and previous
+                and previous[1].offer.checked_at > result.offer.checked_at
+            ):
+                return
             self._snapshots[key] = monotonic(), result.model_copy(deep=True)
             self._snapshots.move_to_end(key)
             while len(self._snapshots) > self.snapshot_limit:
@@ -97,13 +104,14 @@ class ShopService:
 
     def search(self, request: SearchRequest) -> SearchResponse:
         profile, used = self.profile(request)
-        intent = self.normalize(request.intent, profile)
+        day = today()
+        intent = self.normalize(request.intent, profile, day)
         if self.catalog:
             offers, unavailable = self.catalog.search(intent)
             if not offers and unavailable:
                 raise HTTPException(503, "Tạm thời chưa lấy được sản phẩm từ shop. Bạn thử lại nhé.")
         else:
-            offers, unavailable = self.adapter.list_offers(today()), []
+            offers, unavailable = self.adapter.list_offers(day), []
         results, rejected, relax = rank.run(offers, intent, profile)
         results = semantic.enrich(results, intent, self.config)
         for result in results + rejected:
@@ -114,19 +122,24 @@ class ShopService:
 
     async def recheck(self, offer_id: str, request: RecheckRequest) -> RecheckResponse:
         profile, _ = self.profile(request)
-        intent = self.normalize(request.intent, profile)
+        day = today()
+        intent = self.normalize(request.intent, profile, day)
         previous = self._previous(request, intent, offer_id)
+        median = None
         try:
-            fetch = (asyncio.to_thread(self.catalog.get_offer, offer_id) if self.catalog
-                     else asyncio.to_thread(self.adapter.get_offer, offer_id, today()))
-            offer = await asyncio.wait_for(fetch, self.timeout)
+            if self.catalog:
+                offer = await asyncio.wait_for(asyncio.to_thread(self.catalog.get_offer, offer_id), self.timeout)
+            else:
+                offers = await asyncio.wait_for(asyncio.to_thread(self.adapter.list_offers, day), self.timeout)
+                offer = next((item for item in offers if item.offer_id == offer_id), None)
+                if offer is not None:
+                    median = trust.category_medians(offers).get(offer.category)
         except Exception:
-            return RecheckResponse(status="unavailable", result=recheck.stale(previous) if previous else None,
+            stale_offer = recheck.stale(previous, request.size) if previous else None
+            return RecheckResponse(status="unavailable", result=stale_offer,
                                    open_url="", checked_at=datetime.now(VN))
         if offer is None:
             raise HTTPException(404, "Không tìm thấy sản phẩm.")
-        # Mock đọc lại cả lượt để so giá cùng danh mục như lúc search; nguồn thật chỉ đọc một SKU nên bỏ qua luật giá.
-        median = None if self.catalog else trust.category_medians(self.adapter.list_offers(today())).get(offer.category)
         result = rank.evaluate(offer, intent, profile, request.size, median)
         changes = recheck.compare(previous, result, request.size)
         result = recheck.describe_changes(result, changes)
@@ -134,7 +147,7 @@ class ShopService:
         result.summary = await asyncio.to_thread(summary.generate, result, self.config)
         self._remember(request, intent, result)
         return RecheckResponse(status=recheck.status(result, changes), changes=changes, result=result,
-                               open_url=offer.url, checked_at=datetime.now(VN))
+                               open_url="" if trust.url_mismatch(offer) else offer.url, checked_at=datetime.now(VN))
 
     async def prepare_order(self, request: OrderPrepareRequest) -> OrderPrepareResponse:
         """Chạy lại đúng luồng recheck rồi dựng phiếu đơn; mọi số lấy từ core, không có bước thanh toán."""
@@ -145,10 +158,7 @@ class ShopService:
         if result is None:
             raise HTTPException(503, "Chưa kiểm tra lại được shop lúc này. Bạn thử lại sau vài giây nhé.")
         offer = result.offer
-        can_pay = (
-            checked.status in {"unchanged", "changed"} and result.total_vnd is not None
-            and offer.source != "woocommerce" and not any(check.status == "fail" for check in result.checks)
-        )
+        can_pay = recheck.can_prepare(result, checked.status)
         if checked.status == "no_longer_fits" or any(check.status == "fail" for check in result.checks):
             note = NOTE_FAILED
         elif checked.status == "unavailable":
@@ -157,6 +167,8 @@ class ShopService:
             note = NOTE_LIVE
         elif result.total_vnd is None:
             note = NOTE_NO_TOTAL
+        elif not can_pay:
+            note = NOTE_UNKNOWN_STOCK
         else:
             note = ORDER_NOTE
         order = PreparedOrder(
@@ -165,7 +177,7 @@ class ShopService:
             price_vnd=offer.price_vnd, shipping_fee_vnd=offer.shipping_fee_vnd,
             verified_discount_vnd=offer.verified_discount_vnd, momo_voucher_vnd=offer.momo_voucher_vnd,
             total_vnd=result.total_vnd, eta_from=offer.eta_from, eta_to=offer.eta_to, return_days=offer.return_days,
-            open_url=offer.url,
+            open_url=checked.open_url,
         )
         return OrderPrepareResponse(recheck_status=checked.status, order=order, checks=result.checks,
                                     can_pay=can_pay, note=note)

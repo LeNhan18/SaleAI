@@ -40,3 +40,16 @@ def test_drift_isolated_and_reset():
     adapter.reset()
     assert adapter.get_offer(original.offer_id, TODAY).price_vnd == 399000
     assert adapter.get_offer(original.offer_id, TODAY).stock_by_size["L"] == 3
+
+
+def test_drift_rejects_changes_that_would_invalidate_catalog():
+    adapter = MockMarketplaceAdapter()
+    original = adapter.get_offer("gio-oxford-xanhnhat", TODAY)
+    # Giả lập catalog có voucher lớn hơn phí giao nhưng vẫn hợp lệ ở giá niêm yết.
+    product = next(item for item in adapter._products if item["product_id"] == original.product_id)
+    product["momo_voucher_vnd"] = 50_000
+    with pytest.raises(ValueError):
+        adapter.drift(original.offer_id, TODAY, price_vnd=0, stock_by_size={"L": 0})
+    unchanged = adapter.get_offer(original.offer_id, TODAY)
+    assert unchanged.price_vnd == original.price_vnd
+    assert unchanged.stock_by_size == original.stock_by_size
