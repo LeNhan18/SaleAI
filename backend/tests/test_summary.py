@@ -25,6 +25,8 @@ def test_mock_never_calls_llm_and_live_judges_with_fallback(monkeypatch):
     assert result.offer.title not in calls[0] and result.offer.shop_name not in calls[0]
     monkeypatch.setattr(summary.llm_client, "chat_json", lambda *a, **k: {"text": "Giao ngày 9"})
     assert summary.generate(result, live) == result.summary
+    monkeypatch.setattr(summary.llm_client, "chat_json", lambda *a, **k: {"text": "Tổng một triệu đồng."})
+    assert summary.generate(result, live) == result.summary
     monkeypatch.setattr(summary.llm_client, "chat_json", lambda *a, **k: {"extra": "bad"})
     assert summary.generate(result, live) == result.summary
 

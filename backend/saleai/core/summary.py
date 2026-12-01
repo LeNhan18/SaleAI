@@ -1,9 +1,10 @@
 """Chỉ chuyển dữ kiện đã kiểm chứng thành whitelist cho lời tóm tắt."""
 
 import re
+import unicodedata
 from datetime import date, timedelta
 
-from saleai.ai.judge import check
+from saleai.ai.judge import check, numbers_in
 from saleai.schemas.shop import RankedOffer
 
 
@@ -21,23 +22,21 @@ def facts(result: RankedOffer) -> tuple[dict, set[int], set[str]]:
     for day in [result.offer.eta_from, result.offer.eta_to]:
         if day:
             numbers.update([day.year, day.month, day.day])
-    if size and size.isdigit():
-        numbers.add(int(size))
+    if size:
+        numbers.update(numbers_in(size))
     return data, numbers, {size} if size else set()
 
 
 def acceptable(text: str, result: RankedOffer, numbers: set[int], sizes: set[str]) -> bool:
-    if not text.strip() or len(text) > 500 or check(text, numbers, sizes):
+    if not text.strip() or len(text) > 500:
         return False
     # Với rủi ro/thiếu dữ kiện, template đã kiểm chứng giữ nguyên lời cảnh báo.
     if not result.all_pass:
         return False
-    for amount, unit in re.findall(r"(\d[\d.,]*)\s*(đồng|đ|vnd|nghìn|ngàn|k)(?!\w)", text.casefold()):
-        value = int(re.sub(r"[.,]", "", amount))
-        if unit in {"nghìn", "ngàn", "k"}:
-            value *= 1000
-        if value != result.total_vnd:
-            return False
+    text = unicodedata.normalize("NFKC", text)
+    amounts = {result.total_vnd} if result.total_vnd is not None else set()
+    if check(text, numbers, sizes, allowed_amounts=amounts):
+        return False
     lower, upper = result.offer.eta_from, result.offer.eta_to
     # Prompt chỉ cho ISO; dạng ngày khác phải fallback thay vì ghép các số rời.
     without_iso = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", "", text.casefold())

@@ -19,3 +19,7 @@ hoán đổi tháng/ngày hoặc nhầm số ngày thành giá. Vì vậy suite 
 `allowed_dates` và `allowed_amounts` vào judge; đây là tham số tùy chọn, không
 đổi giao diện HTTP. Đường summary còn kiểm ngữ cảnh và fallback template.
 Kết quả chỉ đo bộ ca cố định này, không chứng minh chặn mọi cách diễn đạt.
+
+Bộ ca còn thử giá viết bằng chữ, số âm, ký hiệu ₫, số đếm tồn kho, số đo
+và thời gian giao. Câu tốt đối chứng dùng cùng dữ kiện dưới dạng tiền VND,
+nhãn size hoặc ngày giao thực tế đã kiểm chứng.
