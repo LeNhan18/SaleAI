@@ -1,9 +1,14 @@
 """SQLite chỉ ghi ở PUT, không ghi hồ sơ tạm hoặc tự suy ra số đo."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
+from fastapi import HTTPException
+from pydantic import ValidationError
 from sqlalchemy import Engine
+from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Field, Session, SQLModel, create_engine
 
 from saleai.adapters.mock_catalog import VN
@@ -17,22 +22,34 @@ class ProfileRecord(SQLModel, table=True):
 
 def initialize(path: Path) -> Engine:
     path.parent.mkdir(parents=True, exist_ok=True)
-    engine = create_engine("sqlite:///" + path.as_posix(), connect_args={"check_same_thread": False})
+    engine = create_engine(
+        "sqlite:///" + path.as_posix(), hide_parameters=True, connect_args={"check_same_thread": False}
+    )
     SQLModel.metadata.create_all(engine)
     return engine
+
+
+@contextmanager
+def _profile_session(engine: Engine) -> Iterator[Session]:
+    try:
+        with Session(engine) as session:
+            yield session
+    except (SQLAlchemyError, ValidationError):
+        # Lỗi ghi SQL hoặc giải mã hồ sơ cũ có thể chứa UUID và số đo.
+        raise HTTPException(503, "Chưa truy cập được hồ sơ; vui lòng thử lại.") from None
 
 
 def get(engine: Engine, anon_id: str | None) -> Profile | None:
     if not anon_id:
         return None
-    with Session(engine) as session:
+    with _profile_session(engine) as session:
         record = session.get(ProfileRecord, anon_id)
         return Profile.model_validate_json(record.payload) if record else None
 
 
 def put(engine: Engine, profile: Profile) -> Profile:
     updated = profile.model_copy(update={"updated_at": datetime.now(VN)})
-    with Session(engine) as session:
+    with _profile_session(engine) as session:
         record = session.get(ProfileRecord, profile.anon_id)
         if record is None:
             record = ProfileRecord(anon_id=profile.anon_id, payload=updated.model_dump_json())
@@ -44,7 +61,7 @@ def put(engine: Engine, profile: Profile) -> Profile:
 
 
 def delete(engine: Engine, anon_id: str) -> None:
-    with Session(engine) as session:
+    with _profile_session(engine) as session:
         record = session.get(ProfileRecord, anon_id)
         if record:
             session.delete(record)
