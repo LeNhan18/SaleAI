@@ -7,7 +7,7 @@ from saleai.schemas.shop import DeadlineSpec, Profile, ShoppingIntent
 
 
 def test_finalize_defaults_and_dates():
-    profile = Profile(anon_id="test-anon", default_budget_vnd=500000)
+    profile = Profile(anon_id="8f6c1b52-3c1e-4e0a-9d3e-bbbbbbbbbbbb", default_budget_vnd=500000)
     intent = ShoppingIntent(deadline=DeadlineSpec(kind="weekday", weekday=0), deliver_by=date(2030, 1, 1))
     result = finalize(intent, profile, date(2026, 12, 4))
     assert result.deliver_by == date(2026, 12, 6) and result.budget_max_vnd == 500000

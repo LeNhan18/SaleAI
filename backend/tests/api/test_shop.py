@@ -55,8 +55,8 @@ def test_search_and_rechecks_match_fixtures(client):
 def test_profile_persistence_isolation_temp_and_delete(client, tmp_path):
     request, _ = setup_search(client)
     anon = request["anon_id"]
-    assert client.get("/shop/profile", params={"anon_id": "somebody-else"}).status_code == 404
-    assert client.get("/shop/profile", params={"anon_id": "' OR 1=1 --"}).status_code == 404
+    assert client.get("/shop/profile", params={"anon_id": "8f6c1b52-3c1e-4e0a-9d3e-eeeeeeeeeeee"}).status_code == 404
+    assert client.get("/shop/profile", params={"anon_id": "' OR 1=1 --"}).status_code == 422
     assert client.get("/shop/profile", params={"anon_id": anon}).json()["measurements"]["chest_cm"] == 92
     with TestClient(create_app(replace(settings, db_path=tmp_path / "profile.sqlite3"))) as second:
         assert second.get("/shop/profile", params={"anon_id": anon}).status_code == 200
@@ -88,7 +88,7 @@ def test_recheck_timeout_stale_and_no_snapshot(client, monkeypatch):
     assert not result["result"]["all_pass"]
     assert result["open_url"] == ""
     assert all(c["status"] == "unverified" for c in result["result"]["checks"] if c["name"] != "color")
-    request["anon_id"] = "unrelated-anon"
+    request["anon_id"] = "8f6c1b52-3c1e-4e0a-9d3e-dddddddddddd"
     assert client.post("/shop/offers/gio-oxford-xanhnhat/recheck", json=request).json()["result"] is None
 
 

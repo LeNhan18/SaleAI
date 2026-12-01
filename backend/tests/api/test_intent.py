@@ -59,7 +59,7 @@ def test_live_schema_retry_and_safe_error_with_stub(monkeypatch):
     monkeypatch.setattr(intent.llm_client, "chat_json", fake)
     result = intent.parse(
         IntentRequest(text="test"),
-        Profile(anon_id="test-anon", default_budget_vnd=300000),
+        Profile(anon_id="8f6c1b52-3c1e-4e0a-9d3e-bbbbbbbbbbbb", default_budget_vnd=300000),
         replace(settings, ai_mode="live"),
     )
     assert len(calls) == 2 and result.intent.deliver_by.isoformat() == "2026-12-06"

@@ -93,7 +93,7 @@ def test_three_sources_search_photos_exact_variants_and_honest_unknowns(live_cli
 def test_recheck_reads_fresh_price_then_withdraws_sold_out_variant(live_client):
     client, state = live_client
     intent = {"category": "ao_so_mi", "color": "trang", "budget_max_vnd": 500000}
-    data = {"intent": intent, "anon_id": "test-catalog-user"}
+    data = {"intent": intent, "anon_id": "8f6c1b52-3c1e-4e0a-9d3e-cccccccccccc"}
     assert client.post("/shop/search", json=data).is_success
     url = "/shop/offers/polido-10-11/recheck"
     state["price"] = "470000"

@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import datetime as dt
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 Category = Literal["ao_so_mi", "ao_thun", "quan_tay", "quan_jean", "vay", "tui_xach", "khac"]
 Color = Literal["trang", "den", "xanh_nhat", "xanh_navy", "xam", "be", "hong", "khac"]
+UUID_PATTERN = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+AnonId = Annotated[str, StringConstraints(pattern=UUID_PATTERN)]
 Fit = Literal["om", "regular", "rong"]
 ProfileMode = Literal["self", "temp"]
 CheckName = Literal["budget", "size", "stock", "delivery", "color", "category"]
@@ -65,7 +67,7 @@ class Measurements(_Model):
 
 
 class Profile(_Model):
-    anon_id: str = Field(min_length=8, max_length=64)
+    anon_id: AnonId
     measurements: Measurements = Field(default_factory=Measurements)
     fit_pref: Fit | None = None
     region: str | None = Field(default=None, max_length=40)
@@ -156,7 +158,7 @@ class TranscribeResponse(_Model):
 class IntentRequest(_Model):
     text: str = Field(min_length=1, max_length=500)
     current: ShoppingIntent | None = None
-    anon_id: str | None = None
+    anon_id: AnonId | None = None
 
 
 class IntentResponse(_Model):
@@ -168,7 +170,7 @@ class IntentResponse(_Model):
 
 class SearchRequest(_Model):
     intent: ShoppingIntent
-    anon_id: str | None = None
+    anon_id: AnonId | None = None
     temp_profile: Profile | None = None
 
 
@@ -184,7 +186,7 @@ class SearchResponse(_Model):
 
 class RecheckRequest(_Model):
     intent: ShoppingIntent
-    anon_id: str | None = None
+    anon_id: AnonId | None = None
     temp_profile: Profile | None = None
     size: str | None = None
 
