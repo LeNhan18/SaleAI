@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 from saleai.adapters.mock_catalog import MockMarketplaceAdapter
 from saleai.adapters.woocommerce import WooCommerceCatalog
 from saleai.config import DEV_ORIGINS, Settings, settings
+from saleai.middleware import RequestBodyLimit
 from saleai.routers import demo, marketplaces, ocr, outfit, profile, shop, storefront, voice, voice_stream
 from saleai.services import profiles
 from saleai.services.ratelimit import RateLimiter
@@ -35,6 +36,7 @@ def create_app(config: Settings = settings) -> FastAPI:
     application.state.settings = config
     application.state.limiter = RateLimiter(config.rate_limit_per_minute)
     application.state.voice_sessions = BoundedSemaphore(max(1, config.stt_max_concurrent))
+    application.add_middleware(RequestBodyLimit)
     origins = [o.strip().rstrip("/") for o in config.cors_origins.split(",") if o.strip()]
     if origins:
         # Production: chỉ đúng các origin khai báo, không regex localhost/LAN, không credentials.

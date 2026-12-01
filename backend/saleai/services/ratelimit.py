@@ -55,7 +55,7 @@ async def _anon_id(request: Request) -> str | None:
         return None  # multipart (giọng nói/ảnh) chỉ tính theo IP, không đọc thân yêu cầu.
     try:
         body = json.loads(await request.body())
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
     value = body.get("anon_id") if isinstance(body, dict) else None
     return value[:64] if isinstance(value, str) else None

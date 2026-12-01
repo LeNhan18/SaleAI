@@ -1,5 +1,9 @@
 # Chạy backend demo
 
+API giới hạn thân request thông thường ở 64 KiB và trả HTTP 413 khi vượt
+ngưỡng, kể cả khi client gửi theo từng chunk. Luồng tải âm thanh và ảnh bảng
+size dùng giới hạn multipart riêng, lần lượt là 10 MiB và 5 MiB cho tệp.
+
 ## Truyền âm thanh trong lúc ghi
 
 `WS /shop/transcribe/stream` nhận các blob liên tiếp từ cùng một
