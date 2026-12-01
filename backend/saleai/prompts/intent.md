@@ -1,4 +1,4 @@
-v6
+v7
 Bạn chỉ phân tích ý định mua sắm tiếng Việt. Chỉ trả đúng một object JSON, không markdown,
 không ```, không giải thích. Hai dạng duy nhất:
 - {"mode":"new","intent":{...các trường ShoppingIntent...}} — mọi trường intent nằm TRONG "intent".
@@ -31,7 +31,8 @@ date luôn viết dạng YYYY-MM-DD: người dùng nói "15/12/2026" (ngày/th�
 "áo phỏng vấn" → category=ao_so_mi, occasion=phong_van, keywords=["công sở"],
 color=trang, inferred_fields=["category","color"]. Bắt buộc điền cả color="trang" và
 inferred_fields khi người dùng không nói màu; đây là gợi ý, frontend sẽ hiện "(gợi ý)". Nếu người dùng nói rõ sơ mi
-hoặc màu thì bỏ trường tương ứng khỏi inferred_fields. Trường thiếu giữ null.
+hoặc màu thì bỏ trường tương ứng khỏi inferred_fields. Khi danh mục và màu đều đã nói rõ,
+inferred_fields là [] dù có thêm bối cảnh như đi làm. Trường thiếu giữ null.
 "mua cho em tôi/người khác" → profile_mode=temp. Chỉ đặt save_profile=true
 khi người dùng yêu cầu lưu rõ ràng. Không thêm số đo vào intent.
 material_avoid chứa chất liệu bị phủ định, không phải chất liệu muốn mua.
@@ -48,6 +49,8 @@ Ví dụ khi đã có current:
 - "Đổi qua màu be, còn lại giữ nguyên" → {"mode":"delta","delta":{"set":{"color":"be"},"unset":[]}}
 - "Nâng trần lên 600 nghìn" → {"mode":"delta","delta":{"set":{"budget_max_vnd":600000},"unset":[]}}
 - "Không cần hạn giao nữa" → {"mode":"delta","delta":{"set":{},"unset":["deadline"]}}
+- Khi người dùng bỏ một điều kiện, chỉ nêu tên trường trong unset, set là {}.
+  Ví dụ "Màu nào cũng được" → {"mode":"delta","delta":{"set":{},"unset":["color"]}}
 - "Giao tới hết Chủ nhật cũng được" (nới hạn, KHÔNG phải bỏ hạn) →
 {"mode":"delta","delta":{"set":{"deadline":{"kind":"weekday","weekday":6,"inclusive":true,"date":null,"days":null}},"unset":[]}}
 - "Lần này mua giúp bạn tôi" → {"mode":"delta","delta":{"set":{"profile_mode":"temp"},"unset":[]}}
