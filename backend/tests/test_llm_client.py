@@ -101,6 +101,22 @@ def reply(content):
     return json.dumps({"choices": [{"finish_reason": "stop", "message": {"content": content}}]}).encode()
 
 
+def test_json_budget_can_be_reserved_for_the_answer(monkeypatch):
+    sent = configure(monkeypatch, "off", [SUCCESS, SUCCESS])
+    monkeypatch.setattr(llm_client, "settings", replace(llm_client.settings, llm_disable_thinking=False))
+    llm_client.chat_json("fixed", "synthetic", json_schema=SCHEMA)
+    monkeypatch.setattr(llm_client, "settings", replace(llm_client.settings, llm_disable_thinking=True))
+    llm_client.chat_json("fixed", "synthetic", json_schema=SCHEMA)
+    assert "chat_template_kwargs" not in sent[0]
+    assert sent[1]["chat_template_kwargs"] == {"enable_thinking": False}
+
+
+def test_malformed_choice_raises_safe_error(monkeypatch):
+    configure(monkeypatch, "off", [b'{"choices":["invalid"]}'])
+    with pytest.raises(AIUnavailable):
+        llm_client.chat_json("fixed", "synthetic")
+
+
 @pytest.mark.parametrize("content", [
     '```json\n{"color":"trang"}\n```',
     '```\n{"color":"trang"}\n```',

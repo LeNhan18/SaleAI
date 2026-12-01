@@ -1,5 +1,25 @@
 # Chạy backend demo
 
+## Qwen3.5-9B trên llama.cpp
+
+Khi llama.cpp chỉ lắng nghe ở `127.0.0.1:8000` của máy GPU, mở một cửa sổ PowerShell trên máy chạy SaleAI. Thay `<ssh-host>` bằng tên máy đã cấu hình trong SSH, rồi giữ cửa sổ mở.
+
+```powershell
+ssh -NT -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L 127.0.0.1:18000:127.0.0.1:8000 <ssh-host>
+```
+
+Trong cửa sổ thứ hai, từ thư mục `backend`, xem mã model ở trường `data.id` rồi khởi chạy API.
+
+```powershell
+(Invoke-RestMethod http://127.0.0.1:18000/v1/models).data.id
+$env:LLM_DISABLE_THINKING = '1'
+$env:LLM_STRUCTURED_MODE = 'off'
+$env:SALEAI_CATALOG = 'mock'
+.\.venv\Scripts\python.exe -m saleai.run_live --base-url http://127.0.0.1:18000/v1 --model qwen3.5-9b --port 8013
+```
+
+Mở [Swagger local](http://127.0.0.1:8013/docs) và gửi một câu tới `POST /shop/intent`. Tùy chọn `LLM_DISABLE_THINKING=1` dành ngân sách token cho JSON đầu ra của Qwen. Giá trị mặc định `0` dùng cấu hình suy luận của máy chủ. Backend lấy cấu hình từ môi trường của tiến trình.
+
 ## Chợ Mây — trang thương mại điện tử mô phỏng
 
 Trong `E:\SaleAI-backend-codex\backend`, chạy bằng PowerShell:
@@ -72,7 +92,7 @@ Trong PowerShell ở thư mục `backend` của nhánh backend:
 ```powershell
 $env:SALEAI_CATALOG = 'live'
 $env:AI_MODE = 'mock'
-.\.venv\Scripts\python.exe -m uvicorn saleai.main:app --port 8000
+.\.venv\Scripts\python.exe -m uvicorn saleai.main:app --port 8000 --no-access-log
 ```
 
 Chạy frontend ở nhánh frontend với `NEXT_PUBLIC_USE_MOCKS=0`. Thử “Tìm áo sơ mi
@@ -97,7 +117,7 @@ uv pip install --python .venv/Scripts/python.exe -e ".[dev]"
 $env:AI_MODE="mock"
 $env:SALEAI_TODAY="2026-12-04"
 $env:DEMO_MODE="1"
-python -m uvicorn saleai.main:app --host 127.0.0.1 --port 8000
+python -m uvicorn saleai.main:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
 Chỉ tạo venv khi chưa có. Không đọc/tạo `.env`. SQLite tự tạo khi khởi động ở

@@ -71,6 +71,8 @@ def chat_json(system: str, user: str, *, max_tokens: int = 800, timeout: int = 3
         "response_format": response_format,
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
     }
+    if settings.llm_disable_thinking:
+        payload["chat_template_kwargs"] = {"enable_thinking": False}
     headers = {"Content-Type": "application/json"}
     if settings.llm_api_key:
         headers["Authorization"] = f"Bearer {settings.llm_api_key}"
@@ -96,6 +98,8 @@ def chat_json(system: str, user: str, *, max_tokens: int = 800, timeout: int = 3
             raise AIUnavailable("Phản hồi AI quá lớn.")
         data = json.loads(raw)
         choice = data["choices"][0]
+        if not isinstance(choice, dict):
+            raise AIUnavailable("AI chưa trả được kết quả hợp lệ.")
         if choice.get("finish_reason") != "stop":
             raise AIUnavailable("AI chưa trả lời xong; vui lòng thử lại.")
         result = json.loads(_strip_fence(choice["message"]["content"]))
