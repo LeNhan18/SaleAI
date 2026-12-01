@@ -65,6 +65,11 @@ export function formatDeadlineChip(deadline: DeadlineSpec | null, deliverBy: str
   if (deadline?.kind === "days" && deadline.days !== null) {
     return shortDate ? `Trong ${deadline.days} ngày (${shortDate})` : `Trong ${deadline.days} ngày`;
   }
+  if (deadline?.kind === "date") {
+    const dateTarget = shortDate ?? (deadline.date ? formatShortDateDdMm(deadline.date) : null);
+    if (!dateTarget) return null;
+    return deadline.inclusive ? `Đến ${dateTarget}` : `Nhận trước ${dateTarget}`;
+  }
   if (shortDate) {
     return `Nhận trước ${shortDate}`;
   }
@@ -103,7 +108,14 @@ export function getUnverifiedLabel(reason: CheckReason): string {
 }
 
 export const CATALOG_SCOPE_MESSAGE =
-  "Bản demo hiện có áo sơ mi, áo thun, quần tây, quần jean, váy và túi xách. Bạn thử một câu mẫu bên dưới nhé.";
+  "SaleAI hiện hỗ trợ áo sơ mi, áo thun, quần tây, quần jean, váy và túi xách. Bạn thử một câu mẫu bên dưới nhé.";
+
+export function getCatalogScopeMessage(isMock = false): string {
+  if (isMock) {
+    return "Chế độ thử hiện có áo sơ mi, áo thun, quần tây, quần jean, váy và túi xách. Bạn thử một câu mẫu bên dưới nhé.";
+  }
+  return CATALOG_SCOPE_MESSAGE;
+}
 
 export const CATEGORY_SAMPLE_PROMPTS: string[] = [
   "Tìm áo sơ mi trắng, dưới 500 nghìn cả ship.",
@@ -111,9 +123,9 @@ export const CATEGORY_SAMPLE_PROMPTS: string[] = [
   "Tìm quần tây đen, dưới 400 nghìn.",
 ];
 
-export function getClarificationQuestion(fields: string[]): string {
+export function getClarificationQuestion(fields: string[], isMock = false): string {
   if (fields.includes("category")) {
-    return CATALOG_SCOPE_MESSAGE;
+    return getCatalogScopeMessage(isMock);
   }
   if (fields.includes("budget_max_vnd")) {
     return "Ngân sách tối đa cả ship của bạn khoảng bao nhiêu?";

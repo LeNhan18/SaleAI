@@ -224,7 +224,7 @@ export function ConditionChips({
             <button
               type="button"
               onClick={() => setEditing(null)}
-              className="min-h-[36px] px-2 text-xs font-semibold text-slate-500 hover:text-slate-800"
+              className="inline-flex min-h-[44px] items-center rounded-lg px-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-200/60 hover:text-slate-900"
             >
               Đóng
             </button>
@@ -255,7 +255,7 @@ export function ConditionChips({
             <button
               type="button"
               onClick={() => applyUpdate({ color: null }, "color")}
-              className="min-h-[36px] rounded-lg px-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+              className="inline-flex min-h-[44px] items-center rounded-lg px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
             >
               Bỏ lọc màu
             </button>
@@ -286,7 +286,7 @@ export function ConditionChips({
             <button
               type="button"
               onClick={() => applyUpdate({ budget_max_vnd: null }, "budget_max_vnd")}
-              className="min-h-[36px] rounded-lg px-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+              className="inline-flex min-h-[44px] items-center rounded-lg px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
             >
               Bỏ ngân sách
             </button>
@@ -297,7 +297,7 @@ export function ConditionChips({
                 key={val}
                 type="button"
                 onClick={() => applyUpdate({ budget_max_vnd: val }, "budget_max_vnd")}
-                className={`min-h-[40px] rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
+                className={`inline-flex min-h-[44px] items-center rounded-lg border px-3 py-2 text-xs font-semibold ${
                   intent.budget_max_vnd === val
                     ? "border-teal-700 bg-teal-700 text-white"
                     : "border-slate-300 bg-white text-slate-800 hover:bg-teal-50"
@@ -345,7 +345,7 @@ export function ConditionChips({
             <button
               type="button"
               onClick={() => applyUpdate({ deadline: null, deliver_by: null }, "deadline")}
-              className="min-h-[36px] rounded-lg px-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+              className="inline-flex min-h-[44px] items-center rounded-lg px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
             >
               Bỏ hạn giao
             </button>
@@ -396,7 +396,7 @@ export function ConditionChips({
             <button
               type="button"
               onClick={() => applyUpdate({ fit: null }, "fit")}
-              className="min-h-[36px] rounded-lg px-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+              className="inline-flex min-h-[44px] items-center rounded-lg px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
             >
               Theo hồ sơ
             </button>
@@ -427,7 +427,7 @@ export function ConditionChips({
             <button
               type="button"
               onClick={() => setEditing(null)}
-              className="min-h-[36px] px-2 text-xs font-semibold text-slate-500 hover:text-slate-800"
+              className="inline-flex min-h-[44px] items-center rounded-lg px-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-200/60 hover:text-slate-900"
             >
               Đóng
             </button>

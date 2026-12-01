@@ -78,6 +78,8 @@
         "rating": 4.8,
         "review_count": 312,
         "return_days": 7,
+        "variant_size": null,
+        "in_stock": null,
         "source": "mock_catalog",
         "checked_at": "2026-12-04T20:46:10+07:00"
       },
@@ -195,6 +197,8 @@
         "rating": 4.5,
         "review_count": 128,
         "return_days": 7,
+        "variant_size": null,
+        "in_stock": null,
         "source": "mock_catalog",
         "checked_at": "2026-12-04T20:46:10+07:00",
         "momo_voucher_vnd": 0
@@ -313,6 +317,8 @@
         "rating": 4.6,
         "review_count": 87,
         "return_days": 5,
+        "variant_size": null,
+        "in_stock": null,
         "source": "mock_catalog",
         "checked_at": "2026-12-04T20:46:10+07:00",
         "momo_voucher_vnd": 0
@@ -432,6 +438,8 @@
         "rating": 4.7,
         "review_count": 205,
         "return_days": 7,
+        "variant_size": null,
+        "in_stock": null,
         "source": "mock_catalog",
         "checked_at": "2026-12-04T20:46:10+07:00",
         "momo_voucher_vnd": 0
@@ -548,6 +556,8 @@
         "rating": 4.7,
         "review_count": 176,
         "return_days": 7,
+        "variant_size": null,
+        "in_stock": null,
         "source": "mock_catalog",
         "checked_at": "2026-12-04T20:46:10+07:00",
         "momo_voucher_vnd": 0
@@ -615,5 +625,6 @@
   ],
   "relax_suggestions": [],
   "profile_used": "self",
-  "checked_at": "2026-12-04T20:46:10+07:00"
+  "checked_at": "2026-12-04T20:46:10+07:00",
+  "unavailable_shops": []
 }

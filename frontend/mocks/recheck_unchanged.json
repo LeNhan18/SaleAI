@@ -54,6 +54,8 @@
       "rating": 4.8,
       "review_count": 312,
       "return_days": 7,
+      "variant_size": null,
+      "in_stock": null,
       "source": "mock_catalog",
       "checked_at": "2026-12-04T20:47:05+07:00"
     },

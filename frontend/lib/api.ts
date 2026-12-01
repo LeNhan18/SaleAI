@@ -1,20 +1,18 @@
 // Kiểu dữ liệu khớp 1:1 với docs/api-contract.md v1.2 và backend/saleai/schemas/{shop,marketplaces}.py.
-// Mọi lời gọi API đi qua file này. NEXT_PUBLIC_USE_MOCKS=1 → trả dữ liệu trong mocks/ (ca demo chủ đạo).
-import intentNewMock from "@/mocks/intent_new.json";
-import intentDeltaMock from "@/mocks/intent_delta.json";
-import searchWhiteMock from "@/mocks/search_white.json";
-import searchLightBlueMock from "@/mocks/search_lightblue.json";
-import recheckOkMock from "@/mocks/recheck_unchanged.json";
-import recheckChangedMock from "@/mocks/recheck_changed.json";
-import orderPrepareMock from "@/mocks/order_prepare.json";
-import orderPrepareChangedMock from "@/mocks/order_prepare_changed.json";
-import profileMock from "@/mocks/profile.json";
+// Mọi lời gọi API đi qua file này. NEXT_PUBLIC_USE_MOCKS=1 → tải động dữ liệu trong mocks/ (ca demo chủ đạo).
 
 export { getAnonId, peekAnonId, clearAnonId, resetAnonId } from "./anon";
 export { formatVnd, formatIsoDateVi } from "./format";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS === "1";
+
+export const IS_MOCK_MODE = USE_MOCKS;
+
+export type HealthResponse = {
+  status: string;
+  ai_mode: string;
+};
 
 export type Category = "ao_so_mi" | "ao_thun" | "quan_tay" | "quan_jean" | "vay" | "tui_xach" | "khac";
 export type Color = "trang" | "den" | "xanh_nhat" | "xanh_navy" | "xam" | "be" | "hong" | "khac";
@@ -257,76 +255,184 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public readonly status: number,
+    public readonly retryAfterSeconds?: number,
   ) {
     super(message);
+    this.name = "ApiError";
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+function createAbortError(): Error {
+  if (typeof DOMException !== "undefined") {
+    return new DOMException("The operation was aborted.", "AbortError");
+  }
+  const err = new Error("The operation was aborted.");
+  err.name = "AbortError";
+  return err;
+}
+
+export function isAbortError(err: unknown): boolean {
+  return (
+    (err instanceof DOMException && err.name === "AbortError") ||
+    (err instanceof Error && err.name === "AbortError")
+  );
+}
+
+function parseRetryAfter(headerValue: string | null): number | undefined {
+  if (!headerValue) return undefined;
+  const trimmed = headerValue.trim();
+  if (/^\d+$/.test(trimmed)) {
+    const sec = Number.parseInt(trimmed, 10);
+    return Number.isFinite(sec) && sec > 0 ? sec : undefined;
+  }
+  const parsedDate = Date.parse(trimmed);
+  if (!Number.isNaN(parsedDate)) {
+    const diffSec = Math.ceil((parsedDate - Date.now()) / 1000);
+    return diffSec > 0 ? diffSec : undefined;
+  }
+  return undefined;
+}
+
+function defaultErrorMessage(status: number, retryAfterSeconds?: number): string {
+  if (status === 429) {
+    return retryAfterSeconds
+      ? `Bạn gửi hơi nhanh, vui lòng chờ khoảng ${retryAfterSeconds} giây rồi thử lại nhé.`
+      : "Bạn gửi hơi nhanh, vui lòng chờ vài giây rồi thử lại nhé.";
+  }
+  if (status === 503) {
+    return "Máy chủ hoặc shop đang tạm bận, bạn thử lại sau giây lát nhé.";
+  }
+  return "Chưa xử lý được yêu cầu, bạn thử lại nhé.";
+}
+
+function normalizeAnonId(anonId: string | null | undefined): string | null {
+  if (!anonId) return null;
+  const trimmed = anonId.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+async function request<T>(path: string, init?: RequestInit, signal?: AbortSignal): Promise<T> {
+  const effectiveSignal = signal ?? init?.signal;
+  const fetchInit: RequestInit | undefined =
+    effectiveSignal !== undefined ? { ...init, signal: effectiveSignal } : init;
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, init);
-  } catch {
+    res = await fetch(`${BASE}${path}`, fetchInit);
+  } catch (err) {
+    if (isAbortError(err) || effectiveSignal?.aborted) {
+      throw err;
+    }
     throw new ApiError("Không kết nối được máy chủ. Bạn kiểm tra mạng rồi thử lại nhé.", 0);
   }
   if (!res.ok) {
-    let detail = "Chưa xử lý được yêu cầu, bạn thử lại nhé.";
+    const retryAfterSeconds =
+      res.status === 429 ? parseRetryAfter(res.headers.get("Retry-After")) : undefined;
+    let detail = defaultErrorMessage(res.status, retryAfterSeconds);
     try {
       const body: unknown = await res.json();
-      if (body && typeof body === "object" && "detail" in body && typeof body.detail === "string") {
+      if (
+        body &&
+        typeof body === "object" &&
+        "detail" in body &&
+        typeof body.detail === "string" &&
+        body.detail.trim().length > 0
+      ) {
         detail = body.detail;
       }
-    } catch {
-      // giữ câu mặc định
+    } catch (err) {
+      if (isAbortError(err) || effectiveSignal?.aborted) {
+        throw err;
+      }
+      // giữ câu mặc định theo mã lỗi
     }
-    throw new ApiError(detail, res.status);
+    throw new ApiError(detail, res.status, retryAfterSeconds);
   }
   return (await res.json()) as T;
 }
 
-const json = (body: unknown): RequestInit => ({
+const json = (body: unknown, signal?: AbortSignal): RequestInit => ({
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(body),
+  signal,
 });
 
-const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
+function delay(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) {
+    return Promise.reject(createAbortError());
+  }
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    function onAbort() {
+      clearTimeout(timer);
+      reject(createAbortError());
+    }
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
 
 // JSON mock suy kiểu rộng (string thay vì union) nên ép qua unknown; nội dung đã được validate bằng schema backend.
 const fromMock = <T,>(data: unknown): T => data as T;
 
-export async function transcribe(audio: Blob): Promise<TranscribeResponse> {
+export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
   if (USE_MOCKS) {
-    await delay(600);
+    return { status: "ok", ai_mode: "mock" };
+  }
+  return request<HealthResponse>("/health", { method: "GET" }, signal);
+}
+
+export async function transcribe(audio: Blob, signal?: AbortSignal): Promise<TranscribeResponse> {
+  if (USE_MOCKS) {
+    await delay(600, signal);
     return { transcript: "Tìm áo phỏng vấn, dưới 500 nghìn cả ship, nhận trước thứ Hai.", duration_ms: 3400 };
   }
   const form = new FormData();
   form.append("audio", audio, "voice.webm");
-  return request<TranscribeResponse>("/shop/transcribe", { method: "POST", body: form });
+  return request<TranscribeResponse>("/shop/transcribe", { method: "POST", body: form }, signal);
 }
 
 export async function parseIntent(
   text: string,
   current: ShoppingIntent | null,
   anonId: string | null,
+  signal?: AbortSignal,
 ): Promise<IntentResponse> {
   if (USE_MOCKS) {
-    await delay(500);
-    return fromMock<IntentResponse>(current ? intentDeltaMock : intentNewMock);
+    await delay(500, signal);
+    const mod = current
+      ? await import("@/mocks/intent_delta.json")
+      : await import("@/mocks/intent_new.json");
+    return fromMock<IntentResponse>(mod.default);
   }
-  return request<IntentResponse>("/shop/intent", json({ text, current, anon_id: anonId }));
+  return request<IntentResponse>(
+    "/shop/intent",
+    json({ text, current, anon_id: normalizeAnonId(anonId) }, signal),
+  );
 }
 
 export async function search(
   intent: ShoppingIntent,
   anonId: string | null,
   tempProfile: Profile | null = null,
+  signal?: AbortSignal,
 ): Promise<SearchResponse> {
   if (USE_MOCKS) {
-    await delay(700);
-    return fromMock<SearchResponse>(intent.color === "xanh_nhat" ? searchLightBlueMock : searchWhiteMock);
+    await delay(700, signal);
+    const mod =
+      intent.color === "xanh_nhat"
+        ? await import("@/mocks/search_lightblue.json")
+        : await import("@/mocks/search_white.json");
+    const res = fromMock<SearchResponse>(mod.default);
+    return { ...res, unavailable_shops: res.unavailable_shops ?? [] };
   }
-  return request<SearchResponse>("/shop/search", json({ intent, anon_id: anonId, temp_profile: tempProfile }));
+  const res = await request<SearchResponse>(
+    "/shop/search",
+    json({ intent, anon_id: normalizeAnonId(anonId), temp_profile: tempProfile }, signal),
+  );
+  return { ...res, unavailable_shops: res.unavailable_shops ?? [] };
 }
 
 export async function recheck(
@@ -335,15 +441,19 @@ export async function recheck(
   anonId: string | null,
   size: string | null,
   tempProfile: Profile | null = null,
+  signal?: AbortSignal,
 ): Promise<RecheckResponse> {
   if (USE_MOCKS) {
-    await delay(900);
+    await delay(900, signal);
     const changed = typeof window !== "undefined" && window.location.search.includes("drift=1");
-    return fromMock<RecheckResponse>(changed ? recheckChangedMock : recheckOkMock);
+    const mod = changed
+      ? await import("@/mocks/recheck_changed.json")
+      : await import("@/mocks/recheck_unchanged.json");
+    return fromMock<RecheckResponse>(mod.default);
   }
   return request<RecheckResponse>(
     `/shop/offers/${encodeURIComponent(offerId)}/recheck`,
-    json({ intent, anon_id: anonId, temp_profile: tempProfile, size }),
+    json({ intent, anon_id: normalizeAnonId(anonId), temp_profile: tempProfile, size }, signal),
   );
 }
 
@@ -353,22 +463,31 @@ export async function prepareOrder(
   anonId: string | null,
   size: string | null,
   tempProfile: Profile | null = null,
+  signal?: AbortSignal,
 ): Promise<OrderPrepareResponse> {
   if (USE_MOCKS) {
-    await delay(700);
+    await delay(700, signal);
     const changed = typeof window !== "undefined" && window.location.search.includes("drift=1");
-    return fromMock<OrderPrepareResponse>(changed ? orderPrepareChangedMock : orderPrepareMock);
+    const mod = changed
+      ? await import("@/mocks/order_prepare_changed.json")
+      : await import("@/mocks/order_prepare.json");
+    return fromMock<OrderPrepareResponse>(mod.default);
   }
   return request<OrderPrepareResponse>(
     "/shop/order/prepare",
-    json({ intent, anon_id: anonId, temp_profile: tempProfile, offer_id: offerId, size }),
+    json({ intent, anon_id: normalizeAnonId(anonId), temp_profile: tempProfile, offer_id: offerId, size }, signal),
   );
 }
 
-export async function getProfile(anonId: string): Promise<Profile | null> {
-  if (USE_MOCKS) return { ...fromMock<Profile>(profileMock), anon_id: anonId };
+export async function getProfile(anonId: string, signal?: AbortSignal): Promise<Profile | null> {
+  const normalized = normalizeAnonId(anonId);
+  if (!normalized) return null;
+  if (USE_MOCKS) {
+    const mod = await import("@/mocks/profile.json");
+    return { ...fromMock<Profile>(mod.default), anon_id: normalized };
+  }
   try {
-    return await request<Profile>(`/shop/profile?anon_id=${encodeURIComponent(anonId)}`);
+    return await request<Profile>(`/shop/profile?anon_id=${encodeURIComponent(normalized)}`, undefined, signal);
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) return null;
     throw e;
@@ -385,8 +504,9 @@ export async function saveProfile(profile: Profile): Promise<Profile> {
 }
 
 export async function deleteProfile(anonId: string): Promise<void> {
-  if (USE_MOCKS) return;
-  await request<{ deleted: boolean }>(`/shop/profile?anon_id=${encodeURIComponent(anonId)}`, { method: "DELETE" });
+  const normalized = normalizeAnonId(anonId);
+  if (!normalized || USE_MOCKS) return;
+  await request<{ deleted: boolean }>(`/shop/profile?anon_id=${encodeURIComponent(normalized)}`, { method: "DELETE" });
 }
 
 const MOCK_CATEGORIES: Record<Category, string> = {
