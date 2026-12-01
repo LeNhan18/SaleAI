@@ -15,6 +15,7 @@ import {
 import { ConditionChips } from "./ConditionChips";
 import { ErrorState } from "./ErrorState";
 import { LoadingState } from "./LoadingState";
+import { MarketplaceHelper } from "./MarketplaceHelper";
 import { RecheckSheet } from "./RecheckSheet";
 import { RejectedOffers } from "./RejectedOffers";
 import { SearchResults } from "./SearchResults";
@@ -203,6 +204,8 @@ export function ShopWorkspace() {
           />
         </div>
       ) : null}
+
+      {intent ? <MarketplaceHelper intent={intent} /> : null}
 
       {selectedOffer && intent ? (
         <RecheckSheet

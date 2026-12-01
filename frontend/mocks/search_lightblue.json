@@ -1,4 +1,4 @@
-{
+﻿{
   "intent": {
     "category": "ao_so_mi",
     "occasion": "phong_van",
@@ -53,23 +53,23 @@
           "rows": [
             {
               "size": "M",
-              "chest_cm": 96,
-              "shoulder_cm": 42,
-              "length_cm": 70,
+              "chest_cm": 96.0,
+              "shoulder_cm": 42.0,
+              "length_cm": 70.0,
               "waist_cm": null
             },
             {
               "size": "L",
-              "chest_cm": 102,
-              "shoulder_cm": 44,
-              "length_cm": 72,
+              "chest_cm": 102.0,
+              "shoulder_cm": 44.0,
+              "length_cm": 72.0,
               "waist_cm": null
             },
             {
               "size": "XL",
-              "chest_cm": 108,
-              "shoulder_cm": 46,
-              "length_cm": 74,
+              "chest_cm": 108.0,
+              "shoulder_cm": 46.0,
+              "length_cm": 74.0,
               "waist_cm": null
             }
           ]
@@ -78,9 +78,7 @@
         "review_count": 312,
         "return_days": 7,
         "source": "mock_catalog",
-        "checked_at": "2026-12-04T20:46:10+07:00",
-        "variant_size": null,
-        "in_stock": null
+        "checked_at": "2026-12-04T20:46:10+07:00"
       },
       "total_vnd": 409000,
       "recommended_size": "L",
@@ -172,23 +170,23 @@
           "rows": [
             {
               "size": "M",
-              "chest_cm": 90,
+              "chest_cm": 90.0,
               "shoulder_cm": null,
-              "length_cm": 70,
+              "length_cm": 70.0,
               "waist_cm": null
             },
             {
               "size": "L",
-              "chest_cm": 94,
+              "chest_cm": 94.0,
               "shoulder_cm": null,
-              "length_cm": 72,
+              "length_cm": 72.0,
               "waist_cm": null
             },
             {
               "size": "XL",
-              "chest_cm": 100,
+              "chest_cm": 100.0,
               "shoulder_cm": null,
-              "length_cm": 74,
+              "length_cm": 74.0,
               "waist_cm": null
             }
           ]
@@ -198,9 +196,7 @@
         "return_days": 5,
         "source": "mock_catalog",
         "checked_at": "2026-12-04T20:46:10+07:00",
-        "momo_voucher_vnd": 0,
-        "variant_size": null,
-        "in_stock": null
+        "momo_voucher_vnd": 0
       },
       "total_vnd": 397000,
       "recommended_size": "L",
@@ -258,7 +254,7 @@
       "all_pass": false,
       "score": 0.73,
       "reasons": [
-        "Rẻ hơn 32.000đ",
+        "Rẻ hơn 12.000đ",
         "Có thể giao trễ"
       ],
       "summary": "Mẫu này 397.000đ cả ship, size L theo bảng size của shop, nhưng có thể giao sau Thứ Hai."
@@ -293,23 +289,23 @@
           "rows": [
             {
               "size": "M",
-              "chest_cm": 95,
-              "shoulder_cm": 42,
-              "length_cm": 70,
+              "chest_cm": 95.0,
+              "shoulder_cm": 42.0,
+              "length_cm": 70.0,
               "waist_cm": null
             },
             {
               "size": "L",
-              "chest_cm": 101,
-              "shoulder_cm": 44,
-              "length_cm": 72,
+              "chest_cm": 101.0,
+              "shoulder_cm": 44.0,
+              "length_cm": 72.0,
               "waist_cm": null
             },
             {
               "size": "XL",
-              "chest_cm": 107,
-              "shoulder_cm": 46,
-              "length_cm": 74,
+              "chest_cm": 107.0,
+              "shoulder_cm": 46.0,
+              "length_cm": 74.0,
               "waist_cm": null
             }
           ]
@@ -319,9 +315,7 @@
         "return_days": 7,
         "source": "mock_catalog",
         "checked_at": "2026-12-04T20:46:10+07:00",
-        "momo_voucher_vnd": 0,
-        "variant_size": null,
-        "in_stock": null
+        "momo_voucher_vnd": 0
       },
       "total_vnd": 520000,
       "recommended_size": "L",
@@ -393,6 +387,5 @@
     }
   ],
   "profile_used": "self",
-  "checked_at": "2026-12-04T20:46:40+07:00",
-  "unavailable_shops": []
+  "checked_at": "2026-12-04T20:46:40+07:00"
 }

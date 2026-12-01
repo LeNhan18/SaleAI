@@ -61,6 +61,44 @@ function GarmentSvg({ category, color }: { category: Category; color: Color | nu
     );
   }
 
+  if (category === "tui_xach") {
+    return (
+      <svg viewBox="0 0 120 120" fill="none" className="h-full w-full drop-shadow-sm">
+        <path
+          d="M44 38C44 25 50 18 60 18C70 18 76 25 76 38"
+          stroke={palette.stroke}
+          strokeWidth="4"
+          strokeLinecap="round"
+        />
+        <rect
+          x="24"
+          y="38"
+          width="72"
+          height="62"
+          rx="14"
+          fill={palette.fill}
+          stroke={palette.stroke}
+          strokeWidth="2.5"
+        />
+        <path
+          d="M24 56H96"
+          stroke={palette.detail}
+          strokeWidth="2"
+        />
+        <rect
+          x="52"
+          y="51"
+          width="16"
+          height="10"
+          rx="3"
+          fill={palette.shade}
+          stroke={palette.detail}
+          strokeWidth="1.8"
+        />
+      </svg>
+    );
+  }
+
   if (category === "ao_thun") {
     return (
       <svg viewBox="0 0 120 120" fill="none" className="h-full w-full drop-shadow-sm">

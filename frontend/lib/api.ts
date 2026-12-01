@@ -1,4 +1,4 @@
-// Kiểu dữ liệu khớp 1:1 với docs/api-contract.md v1.0 và backend/saleai/schemas/shop.py.
+// Kiểu dữ liệu khớp 1:1 với docs/api-contract.md v1.1 và backend/saleai/schemas/{shop,marketplaces}.py.
 // Mọi lời gọi API đi qua file này. NEXT_PUBLIC_USE_MOCKS=1 → trả dữ liệu trong mocks/ (ca demo chủ đạo).
 import intentNewMock from "@/mocks/intent_new.json";
 import intentDeltaMock from "@/mocks/intent_delta.json";
@@ -183,6 +183,45 @@ export type RecheckResponse = {
   checked_at: string;
 };
 
+export type Marketplace = "shopee" | "tiktok_shop";
+export type LinkKind = "product_page" | "shared_link";
+export type BudgetStatus = "pass" | "fail" | "unverified";
+
+export type MarketplaceCandidateInput = {
+  url: string;
+  price_vnd?: number | null;
+  shipping_fee_vnd?: number | null;
+};
+
+export type MarketplacePrepareRequest = {
+  category: Category | null;
+  color: Color | null;
+  budget_max_vnd: number | null;
+  candidates: MarketplaceCandidateInput[];
+};
+
+export type MarketplaceDestination = {
+  marketplace: Marketplace;
+  url: string;
+};
+
+export type MarketplaceCandidate = {
+  marketplace: Marketplace;
+  open_url: string;
+  link_kind: LinkKind;
+  price_vnd: number | null;
+  shipping_fee_vnd: number | null;
+  total_vnd: number | null;
+  budget_status: BudgetStatus;
+};
+
+export type MarketplacePrepareResponse = {
+  search_term: string;
+  destinations: MarketplaceDestination[];
+  candidates: MarketplaceCandidate[];
+  recommended_index: number | null;
+};
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -299,4 +338,124 @@ export async function saveProfile(profile: Profile): Promise<Profile> {
 export async function deleteProfile(anonId: string): Promise<void> {
   if (USE_MOCKS) return;
   await request<{ deleted: boolean }>(`/shop/profile?anon_id=${encodeURIComponent(anonId)}`, { method: "DELETE" });
+}
+
+const MOCK_CATEGORIES: Record<Category, string> = {
+  ao_so_mi: "áo sơ mi",
+  ao_thun: "áo thun",
+  quan_tay: "quần tây",
+  quan_jean: "quần jean",
+  vay: "váy",
+  tui_xach: "túi xách",
+  khac: "",
+};
+
+const MOCK_COLORS: Record<Color, string> = {
+  trang: "trắng",
+  den: "đen",
+  xanh_nhat: "xanh nhạt",
+  xanh_navy: "xanh navy",
+  xam: "xám",
+  be: "be",
+  hong: "hồng",
+  khac: "",
+};
+
+export async function prepareMarketplaces(
+  body: MarketplacePrepareRequest,
+): Promise<MarketplacePrepareResponse> {
+  if (USE_MOCKS) {
+    await delay(300);
+    const parts = [
+      body.category ? MOCK_CATEGORIES[body.category] : "",
+      body.color ? MOCK_COLORS[body.color] : "",
+    ].filter(Boolean);
+    const searchTerm = parts.join(" ");
+    const shopeeUrl = searchTerm
+      ? `https://shopee.vn/search?keyword=${encodeURIComponent(searchTerm)}`
+      : "https://shopee.vn/";
+    const candidates: MarketplaceCandidate[] = body.candidates.map((row) => {
+      const trimmed = row.url.trim();
+      const isShopee =
+        trimmed.startsWith("https://shopee.vn/") ||
+        trimmed.startsWith("https://www.shopee.vn/") ||
+        trimmed.startsWith("https://s.shopee.vn/") ||
+        trimmed.startsWith("https://vn.shp.ee/");
+      const isTikTok =
+        trimmed.startsWith("https://shop.tiktok.com/") ||
+        trimmed.startsWith("https://tiktok.com/") ||
+        trimmed.startsWith("https://www.tiktok.com/") ||
+        trimmed.startsWith("https://vt.tiktok.com/") ||
+        trimmed.startsWith("https://vm.tiktok.com/");
+      if (!isShopee && !isTikTok) {
+        throw new ApiError(
+          "Chỉ nhận link sản phẩm hoặc link chia sẻ Shopee Việt Nam và TikTok Shop.",
+          422,
+        );
+      }
+      const marketplace: Marketplace = isShopee ? "shopee" : "tiktok_shop";
+      const linkKind: LinkKind =
+        trimmed.includes("s.shopee.vn") ||
+        trimmed.includes("vn.shp.ee") ||
+        trimmed.includes("vt.tiktok.com") ||
+        trimmed.includes("vm.tiktok.com")
+          ? "shared_link"
+          : "product_page";
+      const price = row.price_vnd ?? null;
+      const ship = row.shipping_fee_vnd ?? null;
+      const total = price !== null && ship !== null ? price + ship : null;
+      const budgetStatus: BudgetStatus =
+        total === null || body.budget_max_vnd === null
+          ? "unverified"
+          : total <= body.budget_max_vnd
+            ? "pass"
+            : "fail";
+      return {
+        marketplace,
+        open_url: trimmed,
+        link_kind: linkKind,
+        price_vnd: price,
+        shipping_fee_vnd: ship,
+        total_vnd: total,
+        budget_status: budgetStatus,
+      };
+    });
+
+    let recommendedIndex: number | null = null;
+    let bestTotal: number | null = null;
+    candidates.forEach((c, idx) => {
+      if (
+        c.total_vnd !== null &&
+        (body.budget_max_vnd === null || c.total_vnd <= body.budget_max_vnd) &&
+        (bestTotal === null || c.total_vnd < bestTotal)
+      ) {
+        bestTotal = c.total_vnd;
+        recommendedIndex = idx;
+      }
+    });
+
+    return {
+      search_term: searchTerm,
+      destinations: [
+        { marketplace: "shopee", url: shopeeUrl },
+        { marketplace: "tiktok_shop", url: "https://shop.tiktok.com/vn" },
+      ],
+      candidates,
+      recommended_index: recommendedIndex,
+    };
+  }
+  return request<MarketplacePrepareResponse>("/shop/marketplaces/prepare", json(body));
+}
+
+export async function ocrSizeChart(
+  image: File,
+  measureType: "garment" | "body",
+): Promise<SizeChart> {
+  if (USE_MOCKS) {
+    throw new ApiError("Chế độ thử không bật đọc ảnh bảng size (OCR).", 404);
+  }
+  const form = new FormData();
+  form.append("image", image);
+  form.append("measure_type", measureType);
+  return request<SizeChart>("/shop/ocr/size-chart", { method: "POST", body: form });
 }
