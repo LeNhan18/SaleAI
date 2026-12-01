@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Speech Lab · SaleAI</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="brand">SALEAI <span>/</span> SPEECH LAB</p>
+      <h1>Thử giọng nói với hai model</h1>
+      <p class="intro">Dùng cùng một đoạn tiếng Việt để so bản chép và thời gian xử lý của Zipformer và Whisper Turbo.</p>
+    </header>
+    <section class="source" aria-label="Âm thanh kiểm tra">
+      <div class="source-top">
+        <div><h2>Âm thanh kiểm tra</h2><p>Tối đa 30 giây. Âm thanh chỉ xử lý trong bộ nhớ trên máy này.</p></div>
+        <span class="chip">CPU · INT8 · 2 luồng</span>
+      </div>
+      <div class="controls">
+        <button id="record" type="button" class="primary"><span class="dot"></span><span id="record-label">Bắt đầu ghi âm</span></button>
+        <label class="file">Chọn tệp âm thanh<input type="file" accept="audio/*,.wav,.mp3,.m4a,.webm,.ogg" id="file"></label>
+        <div id="samples" class="samples"></div>
+      </div>
+      <audio id="audio" controls hidden></audio>
+      <p id="status" role="status">Ghi âm, chọn tệp hoặc dùng một câu mẫu để bắt đầu.</p>
+      <label class="option"><input id="paced" type="checkbox" checked> Phát lại theo thời gian thực để xem chữ Zipformer xuất hiện</label>
+      <button id="compare" type="button" disabled>Chạy cả hai model</button>
+    </section>
+    <section class="results" aria-label="Kết quả hai model">
+      <article class="model zip" id="zipformer">
+        <div class="model-top"><h2>VietNote Zipformer</h2><span class="chip">Theo từng đoạn</span></div>
+        <div class="transcript" aria-live="polite"><p>Chưa có bản chép.</p></div>
+        <dl><div><dt>Chữ đầu · mốc âm thanh</dt><dd class="first">—</dd></div><div><dt>Tổng thời gian tính toán</dt><dd class="compute">—</dd></div><div><dt>Xử lý khi chốt đoạn</dt><dd class="final">—</dd></div></dl>
+      </article>
+      <article class="model whisper" id="whisper">
+        <div class="model-top"><h2>Whisper Large-v3 Turbo</h2><span class="chip">Cả đoạn</span></div>
+        <div class="transcript" aria-live="polite"><p>Chưa có bản chép.</p></div>
+        <dl><div><dt>Chữ đầu · mốc âm thanh</dt><dd class="first">—</dd></div><div><dt>Tổng thời gian tính toán</dt><dd class="compute">—</dd></div><div><dt>Xử lý khi chốt đoạn</dt><dd class="final">—</dd></div></dl>
+      </article>
+    </section>
+    <p class="footnote">Hai model chạy lần lượt. Zipformer nhận từng đoạn 100 ms từ bản ghi đã hoàn tất. Thời gian tính toán không gồm nạp model, truyền tệp hoặc chờ phát lại.</p>
+  </main>
+</body>
+</html>
