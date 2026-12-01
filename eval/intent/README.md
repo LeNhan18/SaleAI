@@ -15,6 +15,9 @@ backend/.venv/Scripts/python eval/run_intent_eval.py --base-url http://localhost
 Dùng `--cases eval/intent/cases_asr.jsonl` để đo intent trên văn bản mô phỏng
 đầu ra nhận dạng giọng nói. Dùng `--cases eval/intent/cases_explicit.jsonl`
 để kiểm nhãn gợi ý ở câu yêu cầu rõ danh mục và màu, cùng một câu suy ra từ ngữ cảnh.
+Dùng `--cases eval/intent/cases_confirm_labels.jsonl` để kiểm nhãn qua các lượt
+chỉnh và xác nhận. Ca chọn một màu trực tiếp có thể chạy bằng quy tắc của SaleAI
+trong API live.
 
 Runner kiểm `/health`, từ chối nhầm server mock. `--allow-mock` chỉ phục vụ smoke
 test và được ghi nhãn `ai_mode=mock`; không dùng để công bố độ chính xác model.

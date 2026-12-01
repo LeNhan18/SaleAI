@@ -132,3 +132,98 @@ def test_discourse_marker_does_not_confirm_category(monkeypatch, request_text):
         IntentRequest(text=request_text), None, replace(settings, ai_mode="live"),
     )
     assert output.intent.inferred_fields == ["category"]
+
+
+@pytest.mark.parametrize("request_text,fields,wanted", [
+    ("Chỉ hạ ngân sách xuống 450 nghìn.", {"budget_max_vnd": 450000}, ["category", "color"]),
+    ("Chốt màu trắng nhé.", {}, ["category"]),
+    ("Giữ màu trắng, hạ trần còn 450 nghìn.", {"budget_max_vnd": 450000}, ["category"]),
+    ("Chốt sơ mi.", {}, ["color"]),
+    ("Sơ mi hay áo thun đều được.", {}, ["category", "color"]),
+    ("Trắng/đen đều được.", {}, ["category", "color"]),
+])
+def test_delta_drops_inference_label_only_for_confirmed_equal_value(monkeypatch, request_text, fields, wanted):
+    reply = {"mode": "delta", "delta": {"set": {"category": "ao_so_mi", "color": "trang", **fields}}}
+    monkeypatch.setattr(intent.llm_client, "chat_json", lambda *a, **k: reply)
+    current = fixture("intent_new")["intent"]
+    output = intent.parse(
+        IntentRequest(text=request_text, current=current), None, replace(settings, ai_mode="live"),
+    )
+    assert output.mode == "delta" and output.intent.inferred_fields == wanted
+    assert output.changed_fields == list(fields)
+    assert output.intent.budget_max_vnd == fields.get("budget_max_vnd", 500000)
+
+
+def test_simple_confirmation_preserves_values_and_works_in_mock(client):
+    current = fixture("intent_new")["intent"]
+    result = client.post("/shop/intent", json={"text": "Chốt màu trắng nhé.", "current": current}).json()
+    assert result["mode"] == "delta" and result["changed_fields"] == []
+    assert result["intent"] == {**current, "inferred_fields": ["category"]}
+    result = client.post("/shop/intent", json={"text": "Chốt màu đen.", "current": current}).json()
+    assert result["mode"] == "delta" and result["changed_fields"] == ["color"]
+    assert result["intent"] == {**current, "color": "den", "inferred_fields": ["category"]}
+
+
+@pytest.mark.parametrize("request_text", [
+    "Giữ màu trắng, hạ trần còn 450 nghìn.", "Lấy sơ mi, à thôi lấy áo thun.", "Chọn sơ mi?",
+])
+def test_unknown_mock_followup_returns_safe_error_instead_of_resetting_current(client, request_text):
+    current = fixture("intent_new")["intent"]
+    response = client.post("/shop/intent", json={"text": request_text, "current": current})
+    assert response.status_code == 502
+    assert response.json()["detail"].startswith("Chưa hiểu phần bạn muốn đổi.")
+
+
+def test_confirmation_is_not_lost_when_model_omits_repeated_value(monkeypatch):
+    reply = {"mode": "delta", "delta": {"set": {"budget_max_vnd": 450000}}}
+    monkeypatch.setattr(intent.llm_client, "chat_json", lambda *a, **k: reply)
+    current = fixture("intent_new")["intent"]
+    output = intent.parse(
+        IntentRequest(text="Giữ màu trắng, hạ trần còn 450 nghìn.", current=current),
+        None, replace(settings, ai_mode="live"),
+    )
+    assert output.intent.inferred_fields == ["category"]
+    assert output.intent.color == "trang" and output.changed_fields == ["budget_max_vnd"]
+
+
+def test_direct_choice_bypasses_model_and_multi_clause_uses_model(monkeypatch):
+    calls = []
+
+    def reply(*args, **kwargs):
+        calls.append(True)
+        return {"mode": "delta", "delta": {"set": {"color": "xanh_nhat", "budget_max_vnd": 450000}}}
+
+    monkeypatch.setattr(intent.llm_client, "chat_json", reply)
+    current = fixture("intent_new")["intent"]
+    live = replace(settings, ai_mode="live")
+    same = intent.parse(IntentRequest(text="Chốt màu trắng.", current=current), None, live)
+    assert not calls and same.intent.inferred_fields == ["category"]
+    new = intent.parse(IntentRequest(text="Chốt sơ mi xanh nhạt.", current=current), None, live)
+    assert not calls and new.intent.color == "xanh_nhat" and new.changed_fields == ["color"]
+    combined = intent.parse(
+        IntentRequest(text="Chốt sơ mi xanh nhạt, hạ trần còn 450 nghìn.", current=current), None, live,
+    )
+    assert calls and combined.changed_fields == ["color", "budget_max_vnd"]
+
+
+@pytest.mark.parametrize("request_text,delta,field,value", [
+    ("Lấy sơ mi, à thôi lấy áo thun.", {"set": {"category": "ao_thun"}}, "category", "ao_thun"),
+    ("Giữ màu trắng, à thôi bỏ yêu cầu màu.", {"unset": ["color"]}, "color", None),
+    ("Giữ màu trắng, nhưng đổi ý lấy đen.", {"set": {"color": "den"}}, "color", "den"),
+])
+def test_mixed_utterance_does_not_override_replacement_or_removal(monkeypatch, request_text, delta, field, value):
+    monkeypatch.setattr(intent.llm_client, "chat_json", lambda *a, **k: {"mode": "delta", "delta": delta})
+    current = fixture("intent_new")["intent"]
+    output = intent.parse(IntentRequest(text=request_text, current=current), None, replace(settings, ai_mode="live"))
+    assert output.changed_fields == [field]
+    assert getattr(output.intent, field) == value
+
+
+def test_question_is_not_treated_as_confirmation(monkeypatch):
+    reply = {"mode": "delta", "delta": {"set": {"category": "ao_so_mi"}}}
+    monkeypatch.setattr(intent.llm_client, "chat_json", lambda *a, **k: reply)
+    current = fixture("intent_new")["intent"]
+    output = intent.parse(
+        IntentRequest(text="Chọn sơ mi?", current=current), None, replace(settings, ai_mode="live"),
+    )
+    assert output.intent.inferred_fields == current["inferred_fields"]
