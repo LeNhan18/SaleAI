@@ -33,6 +33,7 @@ class Settings:
     demo_mode: bool = os.getenv("DEMO_MODE", "0") == "1"
     semantic_matching: bool = os.getenv("SEMANTIC_MATCHING", "0") == "1"
     stt_max_concurrent: int = int(os.getenv("STT_MAX_CONCURRENT", "2"))
+    cors_origins: str = os.getenv("CORS_ORIGINS", "")
     rate_limit_per_minute: int = int(os.getenv("RATE_LIMIT_PER_MINUTE", "30"))
     ocr_enabled: bool = os.getenv("OCR_ENABLED", "0") == "1"
     ocr_layout_model_dir: str = os.getenv("OCR_LAYOUT_MODEL_DIR", "")

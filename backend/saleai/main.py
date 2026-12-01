@@ -33,11 +33,17 @@ def create_app(config: Settings = settings) -> FastAPI:
     application = FastAPI(title="SaleAI API", version="0.1.0", lifespan=lifespan)
     application.state.settings = config
     application.state.limiter = RateLimiter(config.rate_limit_per_minute)
-    application.add_middleware(
-        CORSMiddleware,
-        allow_origin_regex=r"http://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?",
-        allow_methods=["*"], allow_headers=["*"],
-    )
+    origins = [o.strip().rstrip("/") for o in config.cors_origins.split(",") if o.strip()]
+    if origins:
+        # Production: chỉ đúng các origin khai báo, không regex localhost/LAN, không credentials.
+        application.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=False,
+                                   allow_methods=["*"], allow_headers=["*"])
+    else:
+        application.add_middleware(
+            CORSMiddleware,
+            allow_origin_regex=r"http://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?",
+            allow_methods=["*"], allow_headers=["*"],
+        )
     application.include_router(shop.router)
     application.include_router(profile.router)
     application.include_router(demo.router)

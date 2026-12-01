@@ -223,11 +223,13 @@ Biến môi trường chỉ đặt trong tiến trình/nền tảng deploy, khô
 | `DB_PATH` | tệp SQLite hồ sơ, đặt trên ổ bền | `/data/saleai.sqlite3` (image) |
 | `DEMO_MODE` | `1` bật `/shop/demo/drift` và giọng nói mẫu; **không bật ở bản công khai** | `0` |
 | `SALEAI_TODAY` | ghim ngày `YYYY-MM-DD` khi quay demo; để trống khi chạy thật | trống |
+| `CORS_ORIGINS` | origin frontend chính xác, cách nhau bằng dấu phẩy (vd `https://saleai.vercel.app`); khi đặt thì chỉ cho các origin này, bỏ localhost/LAN, không credentials | trống (chế độ dev) |
+| `FORWARDED_ALLOW_IPS` | IP/dải của reverse proxy được tin `X-Forwarded-For` (uvicorn `--proxy-headers`); **không dùng `*`** | `127.0.0.1` |
 | `RATE_LIMIT_PER_MINUTE` | lượt/phút/khoá (IP + `anon_id`); theo IP riêng gấp 4; `0` tắt | `30` |
 | `STT_MAX_CONCURRENT` | số lượt chuyển giọng nói chạy cùng lúc, quá thì 503 | `2` |
 | `WHISPER_MODEL`, `WHISPER_DEVICE` | model và thiết bị faster-whisper (cần `[voice]`) | `large-v3-turbo`, `cuda` |
 | `SEMANTIC_MATCHING` | `1` bật lý do phong cách bằng embedding (cần `[semantic]`) | `0` |
 | `OCR_ENABLED`, `OCR_LAYOUT_MODEL_DIR`, `OCR_VL_MODEL_DIR` | đọc ảnh bảng size (cần `[paddle]`) | `0`, rỗng |
 
-Giới hạn tần suất dùng IP của kết nối trực tiếp; sau reverse proxy mọi người dùng chung một IP nên cân nhắc nâng
-`RATE_LIMIT_PER_MINUTE`. Bộ đếm nằm trong bộ nhớ, chạy một tiến trình (một worker).
+Giới hạn tần suất dùng IP của kết nối. Sau reverse proxy, đặt `FORWARDED_ALLOW_IPS` đúng IP/dải của proxy để uvicorn
+lấy IP thật của người dùng; code không tự đọc `X-Forwarded-For`. Nếu để mặc định thì mọi người dùng chung IP của proxy. Bộ đếm nằm trong bộ nhớ, chạy một tiến trình (một worker).

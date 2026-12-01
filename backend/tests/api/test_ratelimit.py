@@ -67,3 +67,19 @@ def test_delete_accepts_legacy_non_uuid_id_but_get_requires_uuid(tmp_path):
         assert client.delete("/shop/profile", params={"anon_id": "x" * 65}).status_code == 422
         assert client.delete("/shop/profile", params={"anon_id": ""}).status_code == 422
         assert client.get("/shop/profile", params={"anon_id": "demo-anon-0001"}).status_code == 422
+
+
+def test_cors_dev_default_and_exact_origins(tmp_path):
+    lan = {"Origin": "http://192.168.1.5:3000", "Access-Control-Request-Method": "POST"}
+    site = {"Origin": "https://saleai.vercel.app", "Access-Control-Request-Method": "POST"}
+    with make(tmp_path, 30) as client:
+        assert client.options("/shop/intent", headers=lan).headers.get("access-control-allow-origin") == lan["Origin"]
+        assert "access-control-allow-origin" not in client.options("/shop/intent", headers=site).headers
+    config = replace(settings, db_path=tmp_path / "c.sqlite3", cors_origins="https://saleai.vercel.app/, https://b.example")
+    with TestClient(create_app(config)) as client:
+        ok = client.options("/shop/intent", headers=site)
+        assert ok.headers["access-control-allow-origin"] == "https://saleai.vercel.app"
+        assert "access-control-allow-credentials" not in ok.headers
+        assert "access-control-allow-origin" not in client.options("/shop/intent", headers=lan).headers
+        local = {**lan, "Origin": "http://localhost:3000"}
+        assert "access-control-allow-origin" not in client.options("/shop/intent", headers=local).headers
