@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import secrets
 import sys
 import wave
 from collections.abc import Callable
@@ -21,6 +22,8 @@ RATE = 16000
 MAX_SAMPLES = 30 * RATE
 ASSETS = Path(__file__).parent
 Emit = Callable[..., None]
+BUSY = "Đang xử lý lượt khác. Hãy thử lại khi đã xong."
+MODEL_ERROR = "Không chạy được model. Kiểm tra bộ trọng số và môi trường cài đặt."
 
 
 def read_wav(data: bytes) -> np.ndarray:
@@ -35,6 +38,44 @@ def read_wav(data: bytes) -> np.ndarray:
     return np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768
 
 
+class ZipformerStream:
+    def __init__(self, recognizer):
+        self.recognizer = recognizer
+        self.stream = recognizer.create_stream()
+        self.samples = 0
+        self.compute = 0.0
+        self.first = None
+        self.text = ""
+
+    def decode(self) -> str:
+        while self.recognizer.is_ready(self.stream):
+            self.recognizer.decode_stream(self.stream)
+        return self.recognizer.get_result(self.stream).strip()
+
+    def accept(self, audio: np.ndarray) -> dict:
+        self.samples += len(audio)
+        started = perf_counter()
+        self.stream.accept_waveform(RATE, audio)
+        text = self.decode()
+        self.compute += perf_counter() - started
+        if not text or text == self.text:
+            return {}
+        self.text = text
+        position = self.samples / RATE
+        if self.first is None:
+            self.first = position
+        return {"text": text, "audio_seconds": round(position, 2)}
+
+    def finish(self) -> dict:
+        started = perf_counter()
+        self.stream.accept_waveform(RATE, np.zeros(int(0.66 * RATE), dtype=np.float32))
+        self.stream.input_finished()
+        text = self.decode()
+        tail = perf_counter() - started
+        return {"text": text, "compute_ms": round((self.compute + tail) * 1000),
+                "final_ms": round(tail * 1000), "first_seconds": self.first}
+
+
 class Models:
     def __init__(self, zip_dir: Path, whisper: str) -> None:
         self.zip_dir = zip_dir
@@ -43,7 +84,7 @@ class Models:
         self.whisper = None
         self.lock = Lock()
 
-    def zipformer(self, audio: np.ndarray, emit: Emit, paced: bool) -> None:
+    def open_zipformer(self) -> ZipformerStream:
         if self.zip is None:
             files = self.zip_dir / "streaming" / "int8"
             self.zip = sherpa_onnx.OnlineRecognizer.from_transducer(
@@ -54,35 +95,19 @@ class Models:
                 num_threads=2, sample_rate=RATE, feature_dim=80,
                 decoding_method="modified_beam_search", max_active_paths=4,
             )
-        stream = self.zip.create_stream()
+        return ZipformerStream(self.zip)
+
+    def zipformer(self, audio: np.ndarray, emit: Emit, paced: bool) -> None:
+        stream = self.open_zipformer()
         started = perf_counter()
-        compute = 0.0
-        first = None
-        previous = ""
         for offset in range(0, len(audio), RATE // 10):
             chunk = audio[offset:offset + RATE // 10]
             position = (offset + len(chunk)) / RATE
             if paced:
                 sleep(max(0, started + position - perf_counter()))
-            step = perf_counter()
-            stream.accept_waveform(RATE, chunk)
-            while self.zip.is_ready(stream):
-                self.zip.decode_stream(stream)
-            partial = self.zip.get_result(stream).strip()
-            compute += perf_counter() - step
-            if partial and partial != previous:
-                first = position if first is None else first
-                previous = partial
-                emit("partial", "zipformer", text=partial, audio_seconds=round(position, 2))
-        step = perf_counter()
-        stream.accept_waveform(RATE, np.zeros(int(0.66 * RATE), dtype=np.float32))
-        stream.input_finished()
-        while self.zip.is_ready(stream):
-            self.zip.decode_stream(stream)
-        transcript = self.zip.get_result(stream).strip()
-        tail = perf_counter() - step
-        emit("result", "zipformer", text=transcript, compute_ms=round((compute + tail) * 1000),
-             final_ms=round(tail * 1000), first_seconds=first)
+            if partial := stream.accept(chunk):
+                emit("partial", "zipformer", **partial)
+        emit("result", "zipformer", **stream.finish())
 
     def faster_whisper(self, audio: np.ndarray, emit: Emit, _paced: bool) -> None:
         if self.whisper is None:
@@ -95,11 +120,36 @@ class Models:
         emit("result", "whisper", text=transcript, compute_ms=elapsed, final_ms=elapsed, first_seconds=None)
 
 
+class LiveRecording:
+    def __init__(self, stream: ZipformerStream) -> None:
+        self.stream = stream
+        self.token = secrets.token_urlsafe(24)
+        self.pcm = bytearray()
+        self.started = self.last_chunk = perf_counter()
+
+    def expired(self) -> bool:
+        now = perf_counter()
+        return now - self.last_chunk >= 10 or now - self.started >= 60
+
+
 class DemoServer(ThreadingHTTPServer):
     def __init__(self, port: int, models: Models, samples: Path | None) -> None:
         super().__init__(("127.0.0.1", port), Handler)
         self.models = models
         self.samples = samples
+        self.live: LiveRecording | None = None
+
+    def expire_recording(self) -> None:
+        if self.live is not None and self.live.expired():
+            self.live = None
+
+    def service_actions(self) -> None:
+        live = self.live
+        if live is not None and live.expired() and self.models.lock.acquire(blocking=False):
+            try:
+                self.expire_recording()
+            finally:
+                self.models.lock.release()
 
     def handle_error(self, request, client_address) -> None:
         # Do not write speech input or recognizer output to logs.
@@ -144,6 +194,8 @@ class Handler(BaseHTTPRequestHandler):
         assets = {
             "/": ("index.html", "text/html; charset=utf-8"),
             "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+            "/live.js": ("live.js", "text/javascript; charset=utf-8"),
+            "/microphone.js": ("microphone.js", "text/javascript; charset=utf-8"),
             "/style.css": ("style.css", "text/css; charset=utf-8"),
         }
         if self.path in assets:
@@ -168,6 +220,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         if not self.allowed():
             return
+        if self.path in {"/live/start", "/live/chunk", "/live/finish", "/live/cancel"}:
+            self.live_request()
+            return
         if self.path not in {"/compare", "/compare/fast"}:
             self.error(404, "Không tìm thấy.")
             return
@@ -183,32 +238,114 @@ class Handler(BaseHTTPRequestHandler):
             return
         models = self.server.models
         if not models.lock.acquire(blocking=False):
-            self.error(409, "Đang xử lý lượt khác. Hãy thử lại khi đã xong.")
+            self.error(409, BUSY)
             return
         try:
+            self.server.expire_recording()
+            if self.server.live is not None:
+                self.error(409, BUSY)
+                return
             try:
                 audio = read_wav(self.rfile.read(length))
             except (EOFError, OSError, ValueError, wave.Error):
                 self.error(422, "Cần WAV PCM 16-bit, mono, 16 kHz và dài tối đa 30 giây.")
                 return
-            self.send_response(200)
-            self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Content-Type-Options", "nosniff")
-            self.end_headers()
+            self.start_results()
+            self.run_model("zipformer", models.zipformer, audio, self.path == "/compare")
+            self.run_model("whisper", models.faster_whisper, audio)
+        finally:
+            models.lock.release()
 
-            def emit(kind: str, model: str, **fields) -> None:
-                self.wfile.write((json.dumps(dict(kind=kind, model=model, **fields)) + "\n").encode())
-                self.wfile.flush()
+    def start_results(self) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
 
-            for name, run in (("zipformer", models.zipformer), ("whisper", models.faster_whisper)):
-                emit("start", name)
-                try:
-                    run(audio, emit, self.path == "/compare")
-                except (BrokenPipeError, ConnectionResetError):
+    def emit(self, kind: str, model: str, **fields) -> None:
+        self.wfile.write((json.dumps(dict(kind=kind, model=model, **fields)) + "\n").encode())
+        self.wfile.flush()
+
+    def run_model(self, name: str, run, audio: np.ndarray, paced: bool = False) -> None:
+        self.emit("start", name)
+        try:
+            run(audio, self.emit, paced)
+        except (ConnectionError, TimeoutError):
+            raise
+        except (OSError, ValueError, RuntimeError):
+            self.emit("error", name, text=MODEL_ERROR)
+
+    def live_request(self) -> None:
+        if self.headers.get("Content-Type") != "application/octet-stream":
+            self.error(415, "Chỉ nhận PCM từ micro.")
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = -1
+        chunk = self.path == "/live/chunk"
+        if (chunk and not (0 < length <= RATE * 2 and length % 2 == 0)) or (not chunk and length != 0):
+            self.error(422, "Gói âm thanh không hợp lệ.")
+            return
+        pcm = self.rfile.read(length)
+        if len(pcm) != length:
+            self.error(422, "Gói âm thanh bị thiếu.")
+            return
+        models = self.server.models
+        if not models.lock.acquire(blocking=False):
+            self.error(409, BUSY)
+            return
+        try:
+            self.server.expire_recording()
+            live = self.server.live
+            if self.path == "/live/start":
+                if live is not None:
+                    self.error(409, BUSY)
                     return
-                except (OSError, ValueError, RuntimeError):
-                    emit("error", name, text="Không chạy được model. Kiểm tra bộ trọng số và môi trường cài đặt.")
+                live = LiveRecording(models.open_zipformer())
+                self.server.live = live
+                self.reply(200, "application/json", json.dumps({"session": live.token}).encode())
+                return
+            if live is None or live.token != self.headers.get("X-Speech-Session"):
+                self.error(410, "Phiên micro đã kết thúc. Hãy mở lại micro.")
+                return
+            if self.path == "/live/cancel":
+                self.server.live = None
+                self.reply(200, "application/json", b"{}")
+                return
+            if self.headers.get("X-Sample-Offset") != str(len(live.pcm) // 2):
+                self.error(409, "Thứ tự gói âm thanh không khớp.")
+                return
+            if chunk:
+                if len(live.pcm) + length > MAX_SAMPLES * 2:
+                    self.server.live = None
+                    self.error(413, "Chọn âm thanh tối đa 30 giây.")
+                    return
+                result = live.stream.accept(np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768)
+                live.pcm.extend(pcm)
+                live.last_chunk = perf_counter()
+                self.reply(200, "application/json", json.dumps(result).encode())
+                return
+
+            self.server.live = None
+            if not live.pcm:
+                self.error(422, "Chưa nhận được âm thanh từ micro.")
+                return
+            audio = np.frombuffer(live.pcm, dtype="<i2").astype(np.float32) / 32768
+            self.start_results()
+            try:
+                result = live.stream.finish()
+            except (ValueError, RuntimeError, OSError):
+                self.emit("error", "zipformer", text=MODEL_ERROR)
+            else:
+                self.emit("result", "zipformer", **result)
+            self.run_model("whisper", models.faster_whisper, audio)
+        except (ConnectionError, TimeoutError):
+            return
+        except (ValueError, RuntimeError, OSError):
+            self.server.live = None
+            self.error(503, MODEL_ERROR)
         finally:
             models.lock.release()
 

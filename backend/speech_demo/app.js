@@ -2,6 +2,7 @@
 
 const $ = selector => document.querySelector(selector);
 const record = $("#record");
+const liveButton = $("#live");
 const file = $("#file");
 const compare = $("#compare");
 const status = $("#status");
@@ -10,25 +11,34 @@ const rate = 16000;
 let input, previewUrl, recorder, recordingTimer;
 let recording = false;
 let busy = false;
+let liveActive = false;
+let stopLive;
 const sampleLabels = ["Mẫu: Áo phỏng vấn", "Mẫu: Quần jean navy"];
 
 function updateControls() {
-  record.disabled = busy;
-  file.disabled = busy || recording;
+  record.disabled = busy || liveActive;
+  liveButton.disabled = busy || recording || (liveActive && !stopLive);
+  file.disabled = busy || recording || liveActive;
   file.parentElement.classList.toggle("disabled", file.disabled);
-  compare.disabled = busy || recording || !input;
-  $("#paced").disabled = busy || recording;
+  compare.disabled = file.disabled || !input;
+  $("#paced").disabled = file.disabled;
   for (const button of $("#samples").querySelectorAll("button")) button.disabled = file.disabled;
 }
 
 function wavFromSamples(samples) {
-  const bytes = new ArrayBuffer(44 + samples.length * 2);
+  const pcm = Int16Array.from(samples, sample =>
+    Math.max(-32768, Math.min(32767, Math.round(sample * 32768))));
+  return wavFromPcm([pcm], samples.length);
+}
+
+function wavFromPcm(chunks, length) {
+  const bytes = new ArrayBuffer(44);
   const view = new DataView(bytes);
   const ascii = (offset, text) => {
     for (const [index, char] of [...text].entries()) view.setUint8(offset + index, char.charCodeAt(0));
   };
   ascii(0, "RIFF");
-  view.setUint32(4, bytes.byteLength - 8, true);
+  view.setUint32(4, 36 + length * 2, true);
   ascii(8, "WAVEfmt ");
   view.setUint32(16, 16, true);
   view.setUint16(20, 1, true);
@@ -38,11 +48,16 @@ function wavFromSamples(samples) {
   view.setUint16(32, 2, true);
   view.setUint16(34, 16, true);
   ascii(36, "data");
-  view.setUint32(40, samples.length * 2, true);
-  for (const [index, sample] of samples.entries()) {
-    view.setInt16(44 + index * 2, Math.max(-32768, Math.min(32767, Math.round(sample * 32768))), true);
-  }
-  return new Blob([bytes], { type: "audio/wav" });
+  view.setUint32(40, length * 2, true);
+  return new Blob([bytes, ...chunks], { type: "audio/wav" });
+}
+
+function preview(blob) {
+  input = blob;
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = URL.createObjectURL(input);
+  player.src = previewUrl;
+  player.hidden = false;
 }
 
 async function prepareAudio(blob, label, trimRecording = false) {
@@ -66,11 +81,7 @@ async function prepareAudio(blob, label, trimRecording = false) {
   source.connect(offline.destination);
   source.start();
   const audio = await offline.startRendering();
-  input = wavFromSamples(audio.getChannelData(0));
-  if (previewUrl) URL.revokeObjectURL(previewUrl);
-  previewUrl = URL.createObjectURL(input);
-  player.src = previewUrl;
-  player.hidden = false;
+  preview(wavFromSamples(audio.getChannelData(0)));
   resetResults();
   status.textContent = label + " đã sẵn sàng.";
 }
@@ -167,36 +178,39 @@ function show(event) {
   }
 }
 
+async function readResults(response) {
+  if (!response.ok) throw new Error((await response.json()).error);
+  const completed = new Set();
+  let failed = false;
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    const lines = buffer.split("\n");
+    buffer = lines.pop();
+    for (const line of lines) {
+      if (!line) continue;
+      const event = JSON.parse(line);
+      show(event);
+      if (event.kind === "result" || event.kind === "error") completed.add(event.model);
+      if (event.kind === "error") failed = true;
+    }
+  }
+  if (completed.size !== 2) throw new Error("Kết nối bị gián đoạn trước khi nhận đủ hai kết quả.");
+  status.textContent = failed ? "Có model không chạy được. Xem thông báo bên dưới."
+    : "Hoàn tất. Bạn có thể nghe lại và đối chiếu hai bản chép.";
+}
+
 compare.addEventListener("click", async () => {
   busy = true;
   updateControls();
   resetResults();
   status.textContent = "Đang nhận diện. Lượt đầu cần thêm thời gian để nạp model.";
-  const completed = new Set();
-  let failed = false;
   try {
     const url = $("#paced").checked ? "/compare" : "/compare/fast";
-    const response = await fetch(url, { method: "POST", body: input });
-    if (!response.ok) throw new Error((await response.json()).error);
-    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-    let buffer = "";
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += value;
-      const lines = buffer.split("\n");
-      buffer = lines.pop();
-      for (const line of lines) {
-        if (!line) continue;
-        const event = JSON.parse(line);
-        show(event);
-        if (event.kind === "result" || event.kind === "error") completed.add(event.model);
-        if (event.kind === "error") failed = true;
-      }
-    }
-    if (completed.size !== 2) throw new Error("Kết nối bị gián đoạn trước khi nhận đủ hai kết quả.");
-    status.textContent = failed ? "Có model không chạy được. Xem thông báo bên dưới."
-      : "Hoàn tất. Bạn có thể nghe lại và đối chiếu hai bản chép.";
+    await readResults(await fetch(url, { method: "POST", body: input }));
   } catch (error) {
     status.textContent = error.message || "Không kết nối được máy chủ demo.";
   } finally {

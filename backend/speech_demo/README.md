@@ -1,11 +1,11 @@
 # SaleAI Speech Lab
 
 Trang thử hai model trên cùng đoạn ghi âm, tệp người dùng chọn hoặc câu mẫu.
-Chạy local trên CPU với INT8 và hai luồng. Zipformer nhận từng đoạn 100 ms của
-bản ghi đã hoàn tất và trả chữ dần. Whisper nhận cả đoạn. Bỏ chọn chế độ phát
-lại theo thời gian thực để gửi các đoạn cho Zipformer nhanh nhất có thể.
-Số đo loại trừ thời gian nạp model và phát lại. Âm thanh và bản chép của người
-dùng chỉ nằm trong bộ nhớ. Server chỉ lắng nghe trên loopback.
+Chạy local trên CPU với INT8 và hai luồng. Khi cấp quyền micro, Zipformer
+nhận các đoạn PCM trong lúc nói và hiển thị chữ tạm. Nhấn dừng để nhận
+kết quả cuối của Zipformer và chạy Whisper trên cùng đoạn, tối đa 30 giây.
+Tệp và câu mẫu hỗ trợ phát lại theo thời gian thực để so độ trễ. Âm thanh
+và bản chép chỉ nằm trong bộ nhớ. Server lắng nghe trên loopback.
 
 Chuẩn bị Python 3.12 trong venv riêng. Hai runtime dưới đây cần để chạy trọng số
 ONNX và CTranslate2. PyAV 16.1.0 khớp với bản faster-whisper đã thử:
