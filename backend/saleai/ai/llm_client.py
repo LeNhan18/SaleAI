@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -21,6 +22,12 @@ def _unsupported(error: HTTPError, parameter: str) -> bool:
     return parameter in detail and any(marker in detail for marker in (
         "unknown", "unrecognized", "unsupported", "not supported", "unexpected", "extra inputs", "not permitted",
     ))
+
+
+def _strip_fence(content: str) -> str:
+    """Một số model bọc JSON trong rào markdown ```json ... ```; bóc ra trước khi parse."""
+    match = re.fullmatch(r"\s*```[A-Za-z0-9_-]*\s*(.*?)\s*```\s*", content, re.DOTALL)
+    return match.group(1) if match else content
 
 
 def _post(payload: dict, headers: dict[str, str], timeout: int) -> bytes:
@@ -79,11 +86,11 @@ def chat_json(system: str, user: str, *, max_tokens: int = 800, timeout: int = 3
         try:
             raw = _post(payload, headers, timeout)
         except HTTPError as exc:
-            fallback = mode != "off" and _unsupported(exc, mode)
+            fallback = mode != "off" and (exc.code >= 500 or _unsupported(exc, mode))
             exc.close()
             if not fallback:
                 raise
-            logger.warning("Server không hỗ trợ JSON constraint đã chọn; dùng định dạng JSON hiện tại.")
+            logger.warning("Server không hỗ trợ hoặc lỗi với JSON constraint đã chọn; dùng định dạng JSON hiện tại.")
             raw = _post(ordinary, headers, timeout)
         if len(raw) > 200_000:
             raise AIUnavailable("Phản hồi AI quá lớn.")
@@ -91,7 +98,7 @@ def chat_json(system: str, user: str, *, max_tokens: int = 800, timeout: int = 3
         choice = data["choices"][0]
         if choice.get("finish_reason") != "stop":
             raise AIUnavailable("AI chưa trả lời xong; vui lòng thử lại.")
-        result = json.loads(choice["message"]["content"])
+        result = json.loads(_strip_fence(choice["message"]["content"]))
         if not isinstance(result, dict):
             raise AIUnavailable("AI chưa trả được JSON hợp lệ.")
         return result

@@ -79,3 +79,42 @@ def test_fallback_failure_is_safe_and_bounded(monkeypatch):
     with pytest.raises(AIUnavailable, match="Chưa kết nối"):
         llm_client.chat_json("fixed", "private", json_schema=SCHEMA)
     assert len(sent) == 2
+
+
+def test_constrained_5xx_falls_back_to_ordinary_request(monkeypatch):
+    error = HTTPError("http://localhost", 500, "boom", {}, BytesIO(b"internal error"))
+    sent = configure(monkeypatch, "guided_json", [error, SUCCESS])
+    assert llm_client.chat_json("fixed", "private", json_schema=SCHEMA) == {"color": "trang"}
+    assert len(sent) == 2 and "guided_json" in sent[0] and "guided_json" not in sent[1]
+    assert sent[1]["response_format"]["type"] == "json_schema"
+
+
+def test_5xx_without_constraint_does_not_retry(monkeypatch):
+    error = HTTPError("http://localhost", 500, "boom", {}, BytesIO(b"x"))
+    sent = configure(monkeypatch, "off", [error])
+    with pytest.raises(AIUnavailable):
+        llm_client.chat_json("fixed", "private", json_schema=SCHEMA)
+    assert len(sent) == 1
+
+
+def reply(content):
+    return json.dumps({"choices": [{"finish_reason": "stop", "message": {"content": content}}]}).encode()
+
+
+@pytest.mark.parametrize("content", [
+    '```json\n{"color":"trang"}\n```',
+    '```\n{"color":"trang"}\n```',
+    '  ```JSON\r\n{"color":"trang"}\r\n```  ',
+    '```json{"color":"trang"}```',
+    '{"color":"trang"}',
+])
+def test_markdown_fence_is_stripped(monkeypatch, content):
+    configure(monkeypatch, "off", [reply(content)])
+    assert llm_client.chat_json("fixed", "synthetic", json_schema=SCHEMA) == {"color": "trang"}
+
+
+@pytest.mark.parametrize("content", ['```json\n{"color":\n```', "```json\n[1]\n```", "chữ thường ```json {} ``` thêm"])
+def test_bad_fenced_content_is_safe_error(monkeypatch, content):
+    configure(monkeypatch, "off", [reply(content)])
+    with pytest.raises(AIUnavailable):
+        llm_client.chat_json("fixed", "synthetic", json_schema=SCHEMA)
