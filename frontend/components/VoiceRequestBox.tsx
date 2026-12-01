@@ -135,6 +135,7 @@ export function VoiceRequestBox({
     promise: Promise<IntentResponse | null>;
   } | null>(null);
   const confirmSeqRef = useRef(0);
+  const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const transcriptInputRef = useRef<HTMLTextAreaElement | null>(null);
   const typedInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -296,6 +297,7 @@ export function VoiceRequestBox({
       }
       if (timerRef.current) clearInterval(timerRef.current);
       if (browserLevelTimerRef.current) clearInterval(browserLevelTimerRef.current);
+      if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
       if (recorderRef.current) {
         recorderRef.current.ondataavailable = null;
@@ -342,13 +344,18 @@ export function VoiceRequestBox({
 
   useEffect(() => {
     if (voiceState === "idle") return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         cancelActiveVoice();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, [voiceState, cancelActiveVoice]);
 
   function startAudioAnalysis(stream: MediaStream) {
@@ -393,14 +400,14 @@ export function VoiceRequestBox({
   function startRecordCountdown(onLimitReached: () => void) {
     stopRecordTimer();
     setRecordSeconds(0);
+    let elapsed = 0;
     timerRef.current = setInterval(() => {
-      setRecordSeconds((prev) => {
-        const next = prev + 1;
-        if (next >= MAX_RECORD_SECONDS) {
-          onLimitReached();
-        }
-        return next;
-      });
+      elapsed += 1;
+      setRecordSeconds(elapsed);
+      if (elapsed >= MAX_RECORD_SECONDS) {
+        stopRecordTimer();
+        onLimitReached();
+      }
     }, 1000);
   }
 
@@ -445,8 +452,15 @@ export function VoiceRequestBox({
     }
   }
 
+  function dismissTextInputs() {
+    setIsEditingTranscript(false);
+    transcriptInputRef.current?.blur();
+    typedInputRef.current?.blur();
+  }
+
   function startBrowserSpeech() {
     if (isBusy || isConfirmingPrefetch) return;
+    dismissTextInputs();
     onUserInputStart?.();
     cancelPrefetch();
 
@@ -543,6 +557,7 @@ export function VoiceRequestBox({
 
   async function startRecording() {
     if (isBusy || isConfirmingPrefetch || voiceState !== "idle") return;
+    dismissTextInputs();
     onUserInputStart?.();
     cancelPrefetch();
     setVoiceError(null);
@@ -624,11 +639,26 @@ export function VoiceRequestBox({
   }
 
   function switchToTyping() {
+    setIsEditingTranscript(false);
     if (voiceState !== "idle") {
       cancelActiveVoice();
     }
-    setTimeout(() => {
-      typedInputRef.current?.focus();
+    if (focusTimerRef.current) {
+      clearTimeout(focusTimerRef.current);
+    }
+    focusTimerRef.current = setTimeout(() => {
+      focusTimerRef.current = null;
+      const input = typedInputRef.current;
+      if (!input) return;
+      input.focus();
+      const prefersReducedMotion =
+        typeof window !== "undefined" &&
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      input.scrollIntoView({
+        behavior: prefersReducedMotion ? "auto" : "smooth",
+        block: "nearest",
+      });
     }, 50);
   }
 
@@ -699,6 +729,19 @@ export function VoiceRequestBox({
     onSubmitText(clean);
   }
 
+  function handleTranscriptKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      setIsEditingTranscript(false);
+      return;
+    }
+    if (e.key === "Enter" && (!e.shiftKey || e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      void handleUseTranscript();
+    }
+  }
+
   function handleTypedSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const clean = typedText.trim();
@@ -747,7 +790,7 @@ export function VoiceRequestBox({
           role="dialog"
           aria-modal="true"
           aria-label="Chế độ giọng nói SaleAI"
-          className="fixed inset-0 z-40 flex flex-col items-center justify-between bg-gradient-to-b from-teal-50 via-white to-teal-100/80 px-6 py-8"
+          className="pb-safe fixed inset-0 z-40 flex flex-col items-center justify-between overflow-y-auto overscroll-contain bg-gradient-to-b from-teal-50 via-white to-teal-100/80 px-6 pt-8"
         >
           <div className="flex flex-col items-center gap-2 text-center">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-100 px-3 py-1 text-xs font-bold text-teal-800">
@@ -801,12 +844,12 @@ export function VoiceRequestBox({
             ) : null}
           </div>
 
-          <div className="flex w-full max-w-xs flex-col gap-2.5">
+          <div className="flex w-full max-w-xs flex-col gap-2.5 pb-4">
             {isRecording ? (
               <button
                 type="button"
                 onClick={stopRecording}
-                className="inline-flex min-h-[48px] w-full items-center justify-center rounded-2xl bg-teal-700 px-5 py-3 text-base font-bold text-white shadow-md transition hover:bg-teal-800 active:scale-[0.99]"
+                className="inline-flex min-h-[48px] w-full items-center justify-center rounded-2xl bg-teal-700 px-5 py-3 text-base font-bold text-white shadow-md transition hover:bg-teal-800 active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100"
               >
                 {isBrowserListening ? "Dừng & kiểm tra câu" : "Dừng & xử lý"}
               </button>
@@ -816,7 +859,7 @@ export function VoiceRequestBox({
               <button
                 type="button"
                 onClick={startBrowserSpeech}
-                className="inline-flex min-h-[44px] w-full items-center justify-center rounded-2xl border border-teal-300 bg-teal-50/95 px-4 py-2.5 text-sm font-semibold text-teal-900 transition hover:bg-teal-100"
+                className="inline-flex min-h-[44px] w-full items-center justify-center rounded-2xl border border-teal-300 bg-teal-50/95 px-4 py-2.5 text-sm font-semibold text-teal-900 transition hover:bg-teal-100 motion-reduce:transition-none"
               >
                 Nghe trực tiếp trên trình duyệt
               </button>
@@ -825,7 +868,7 @@ export function VoiceRequestBox({
             <button
               type="button"
               onClick={switchToTyping}
-              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-2xl border border-teal-200 bg-white/90 px-4 py-2.5 text-sm font-semibold text-teal-900 transition hover:bg-teal-50"
+              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-2xl border border-teal-200 bg-white/90 px-4 py-2.5 text-sm font-semibold text-teal-900 transition hover:bg-teal-50 motion-reduce:transition-none"
             >
               Chuyển sang gõ chữ
             </button>
@@ -833,7 +876,7 @@ export function VoiceRequestBox({
         </div>
       ) : null}
 
-      <section className="rounded-2xl border border-teal-100 bg-white p-4 shadow-sm transition-all duration-300">
+      <section className="rounded-2xl border border-teal-100 bg-white p-4 shadow-sm transition-all duration-300 motion-reduce:transition-none">
         {orbState === "done" ? (
           /* Trạng thái done: orb thu nhỏ, nhường chỗ cho transcript và chip điều kiện */
           <div className="flex items-center gap-3.5">
@@ -970,7 +1013,7 @@ export function VoiceRequestBox({
                   type="button"
                   disabled={effectiveBusy}
                   onClick={() => setIsEditingTranscript(true)}
-                  className="min-h-[44px] rounded-lg px-2.5 text-xs font-semibold text-teal-700 hover:bg-teal-100 disabled:opacity-50"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-2.5 text-xs font-semibold text-teal-700 transition hover:bg-teal-100 motion-reduce:transition-none disabled:opacity-50"
                 >
                   Chạm để sửa
                 </button>
@@ -978,20 +1021,26 @@ export function VoiceRequestBox({
             </div>
 
             {isEditingTranscript ? (
-              <textarea
-                ref={transcriptInputRef}
-                value={transcript}
-                onChange={(e) => handleTranscriptChange(e.target.value)}
-                rows={2}
-                aria-label="Chỉnh sửa nội dung vừa nói"
-                className="mt-1.5 w-full rounded-xl border border-teal-300 bg-white px-3 py-2 text-base text-slate-900 focus:border-teal-600 focus:outline-none"
-              />
+              <div>
+                <textarea
+                  ref={transcriptInputRef}
+                  value={transcript}
+                  onChange={(e) => handleTranscriptChange(e.target.value)}
+                  onKeyDown={handleTranscriptKeyDown}
+                  rows={2}
+                  aria-label="Chỉnh sửa nội dung vừa nói"
+                  className="mt-1.5 w-full rounded-xl border border-teal-300 bg-white px-3 py-2 text-base text-slate-900 focus:border-teal-600 focus:outline-none"
+                />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Nhấn Enter để tìm ngay · Shift+Enter xuống dòng
+                </p>
+              </div>
             ) : (
               <button
                 type="button"
                 disabled={effectiveBusy}
                 onClick={() => setIsEditingTranscript(true)}
-                className="mt-1 block min-h-[44px] w-full rounded-lg px-1 py-1.5 text-left text-base font-medium leading-relaxed text-slate-900 hover:bg-white/60 disabled:opacity-60"
+                className="mt-1 block min-h-[44px] w-full break-words rounded-lg px-1 py-1.5 text-left text-base font-medium leading-relaxed text-slate-900 hover:bg-white/60 disabled:opacity-60"
               >
                 “{transcript}”
               </button>
@@ -1002,7 +1051,7 @@ export function VoiceRequestBox({
                 type="button"
                 onClick={() => void handleUseTranscript()}
                 disabled={effectiveBusy || !cleanTranscript}
-                className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-teal-800 active:bg-teal-900 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-teal-800 active:bg-teal-900 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {effectiveBusy ? "Đang phân tích…" : "Dùng câu này"}
               </button>
@@ -1014,7 +1063,7 @@ export function VoiceRequestBox({
                   setIsEditingTranscript(false);
                 }}
                 disabled={effectiveBusy}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 motion-reduce:transition-none"
               >
                 Xoá
               </button>
@@ -1066,6 +1115,7 @@ export function VoiceRequestBox({
               value={typedText}
               onChange={(e) => {
                 onUserInputStart?.();
+                if (voiceError) setVoiceError(null);
                 setTypedText(e.target.value);
               }}
               disabled={effectiveBusy}
@@ -1079,7 +1129,7 @@ export function VoiceRequestBox({
             <button
               type="submit"
               disabled={effectiveBusy || !typedText.trim()}
-              className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl bg-teal-700 px-4 text-sm font-bold text-white transition hover:bg-teal-800 active:bg-teal-900 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-[44px] min-w-[56px] shrink-0 items-center justify-center rounded-xl bg-teal-700 px-4 text-sm font-bold text-white transition hover:bg-teal-800 active:bg-teal-900 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
             >
               Tìm
             </button>

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   ApiError,
@@ -41,18 +42,47 @@ function pushIntentHistory(history: ShoppingIntent[], item: ShoppingIntent): Sho
   return next.length > MAX_INTENT_HISTORY ? next.slice(next.length - MAX_INTENT_HISTORY) : next;
 }
 
-function formatWorkspaceError(err: unknown, fallback: string): string {
+type WorkspaceError = {
+  title?: string;
+  message: string;
+  hint?: string;
+};
+
+function buildWorkspaceError(err: unknown, fallback: string): WorkspaceError {
   if (err instanceof ApiError) {
     if (err.status === 429) {
-      if (typeof err.retryAfterSeconds === "number" && err.retryAfterSeconds > 0) {
-        const waitSeconds = Math.ceil(err.retryAfterSeconds);
-        return `Bạn gửi hơi nhanh, vui lòng chờ khoảng ${waitSeconds} giây rồi thử lại nhé.`;
-      }
-      return "Bạn gửi hơi nhanh, vui lòng chờ vài giây rồi thử lại nhé.";
+      const waitSeconds =
+        typeof err.retryAfterSeconds === "number" && err.retryAfterSeconds > 0
+          ? Math.ceil(err.retryAfterSeconds)
+          : null;
+      return {
+        title: "Tạm giới hạn lượt tìm kiếm",
+        message: waitSeconds
+          ? `Bạn gửi hơi nhanh, vui lòng chờ khoảng ${waitSeconds} giây rồi thử lại nhé.`
+          : "Bạn gửi hơi nhanh, vui lòng chờ vài giây rồi thử lại nhé.",
+        hint: "Giới hạn ngắn giúp hệ thống giữ ổn định. Bạn có thể đợi vài giây rồi bấm Thử lại hoặc chỉnh nhẹ chip điều kiện.",
+      };
     }
-    return err.message;
+    if (err.status === 503) {
+      return {
+        title: "Hệ thống hoặc shop đang tạm bận",
+        message: err.message,
+        hint: "Đợi vài giây rồi bấm Thử lại nhé — nếu một shop đang bận, SaleAI sẽ ưu tiên các shop còn phản hồi.",
+      };
+    }
+    return {
+      message: err.message,
+      hint:
+        err.status >= 500
+          ? "Sự cố tạm thời từ máy chủ. Bạn thử lại sau vài giây nhé."
+          : undefined,
+    };
   }
-  return fallback;
+  return {
+    title: "Không kết nối được máy chủ",
+    message: fallback,
+    hint: "Kiểm tra lại kết nối Wi-Fi/4G trên thiết bị rồi bấm Thử lại. Nếu máy chủ đang khởi động lại, hãy chờ vài giây nhé.",
+  };
 }
 
 function formatIntentPreview(target: ShoppingIntent, current: ShoppingIntent | null): string {
@@ -86,7 +116,7 @@ export function ShopWorkspace() {
   const [scopeNotice, setScopeNotice] = useState<string | null>(null);
   const [searchData, setSearchData] = useState<SearchResponse | null>(null);
   const [loadingMessage, setLoadingMessage] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [workspaceError, setWorkspaceError] = useState<WorkspaceError | null>(null);
   const [retryAction, setRetryAction] = useState<(() => void) | null>(null);
   const [selectedOffer, setSelectedOffer] = useState<RankedOffer | null>(null);
   const [tempProfile, setTempProfile] = useState<Profile | null>(null);
@@ -123,7 +153,14 @@ export function ShopWorkspace() {
 
   useEffect(() => {
     if (!loadingMessage && searchData && resultsSectionRef.current) {
-      resultsSectionRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+      const prefersReducedMotion =
+        typeof window !== "undefined" &&
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      resultsSectionRef.current.scrollIntoView({
+        behavior: prefersReducedMotion ? "auto" : "smooth",
+        block: "start",
+      });
     }
   }, [loadingMessage, searchData]);
 
@@ -151,7 +188,7 @@ export function ShopWorkspace() {
 
   async function runSearch(targetIntent: ShoppingIntent, overrideTempProfile?: Profile | null) {
     const { reqId, signal, controller } = beginRequest();
-    setErrorMessage(null);
+    setWorkspaceError(null);
     const activeTemp =
       targetIntent.profile_mode === "temp"
         ? (overrideTempProfile !== undefined ? overrideTempProfile : tempProfile)
@@ -167,8 +204,8 @@ export function ShopWorkspace() {
       if (isAbortError(err) || !isCurrentRequest(reqId, controller)) {
         return;
       }
-      setErrorMessage(
-        formatWorkspaceError(err, "Chưa tải được kết quả kiểm chứng. Bạn thử lại nhé."),
+      setWorkspaceError(
+        buildWorkspaceError(err, "Chưa tải được kết quả kiểm chứng. Bạn thử lại nhé."),
       );
     } finally {
       if (isCurrentRequest(reqId, controller)) {
@@ -180,7 +217,7 @@ export function ShopWorkspace() {
 
   async function handleSubmitText(text: string, prefetched?: IntentResponse) {
     const { reqId, signal, controller } = beginRequest();
-    setErrorMessage(null);
+    setWorkspaceError(null);
     setScopeNotice(null);
     setRetryAction(() => () => void handleSubmitText(text));
 
@@ -235,8 +272,8 @@ export function ShopWorkspace() {
       if (isAbortError(err) || !isCurrentRequest(reqId, controller)) {
         return;
       }
-      setErrorMessage(
-        formatWorkspaceError(err, "Chưa xử lý được yêu cầu lúc này. Bạn thử lại nhé."),
+      setWorkspaceError(
+        buildWorkspaceError(err, "Chưa xử lý được yêu cầu lúc này. Bạn thử lại nhé."),
       );
     } finally {
       if (isCurrentRequest(reqId, controller)) {
@@ -256,7 +293,7 @@ export function ShopWorkspace() {
     if (nextIntent.category === "khac") {
       cancelActiveRequest();
       setLoadingMessage(null);
-      setErrorMessage(null);
+      setWorkspaceError(null);
       setSearchData(null);
       setScopeNotice(getCatalogScopeMessage(IS_MOCK_MODE));
       return;
@@ -312,7 +349,7 @@ export function ShopWorkspace() {
     if (previous.category === "khac") {
       cancelActiveRequest();
       setLoadingMessage(null);
-      setErrorMessage(null);
+      setWorkspaceError(null);
       setSearchData(null);
       setScopeNotice(getCatalogScopeMessage(IS_MOCK_MODE));
       return;
@@ -331,7 +368,7 @@ export function ShopWorkspace() {
     setScopeNotice(null);
     setSearchData(null);
     setLoadingMessage(null);
-    setErrorMessage(null);
+    setWorkspaceError(null);
     setRetryAction(null);
     setSelectedOffer(null);
     setTempProfile(null);
@@ -447,8 +484,13 @@ export function ShopWorkspace() {
         />
       ) : null}
 
-      {errorMessage ? (
-        <ErrorState message={errorMessage} onRetry={retryAction ?? undefined} />
+      {workspaceError ? (
+        <ErrorState
+          title={workspaceError.title}
+          message={workspaceError.message}
+          hint={workspaceError.hint}
+          onRetry={retryAction ?? undefined}
+        />
       ) : null}
 
       {!loadingMessage && searchData ? (
@@ -479,6 +521,33 @@ export function ShopWorkspace() {
       ) : null}
 
       {intent ? <MarketplaceHelper intent={intent} /> : null}
+
+      {/* Thẻ dẫn đường gọn sang tính năng phối trọn bộ /outfit */}
+      <aside
+        aria-label="Khám phá tính năng phối trọn bộ"
+        className="rounded-2xl border border-pink-200/80 bg-gradient-to-r from-pink-50/90 via-white to-teal-50/80 p-4 shadow-sm"
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <span className="inline-flex items-center rounded-full bg-pink-100/90 px-2.5 py-0.5 text-[11px] font-bold text-pink-800">
+              Gợi ý combo
+            </span>
+            <h2 className="mt-1.5 text-sm font-extrabold leading-snug text-slate-900">
+              Phối trọn bộ áo + quần theo ngân sách
+            </h2>
+            <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+              Chọn dịp mặc và trần tổng tiền — SaleAI ghép sẵn bộ đạt đúng size &amp; hạn giao.
+            </p>
+          </div>
+          <Link
+            href="/outfit"
+            className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-teal-800 active:bg-teal-900 motion-reduce:transition-none sm:w-auto"
+          >
+            <span>Mở phối bộ</span>
+            <span aria-hidden="true">→</span>
+          </Link>
+        </div>
+      </aside>
 
       {selectedOffer && intent ? (
         <RecheckSheet

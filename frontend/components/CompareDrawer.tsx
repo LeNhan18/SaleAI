@@ -19,14 +19,28 @@ export function CompareDrawer({
   onSelectOffer,
 }: CompareDrawerProps) {
   useEffect(() => {
+    if (offers.length === 0) return;
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  }, [offers.length, onClose]);
+
+  useEffect(() => {
+    if (offers.length === 0) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [offers.length]);
 
   if (offers.length === 0) return null;
+
+  const offerColWidthClass = offers.length >= 3 ? "min-w-[148px]" : "min-w-[136px]";
+  const stickyColClass =
+    "sticky left-0 z-10 w-[88px] min-w-[88px] border-r border-slate-200 bg-slate-50 px-2.5 shadow-[2px_0_4px_-2px_rgba(15,23,42,0.08)]";
 
   return (
     <div
@@ -75,14 +89,24 @@ export function CompareDrawer({
         </div>
 
         {/* Nội dung bảng so sánh song song */}
-        <div className="flex-1 overflow-auto px-3 py-3">
+        <div className="flex-1 overflow-auto overscroll-contain px-3 py-3">
+          {offers.length >= 3 ? (
+            <div
+              role="note"
+              className="mb-2 flex items-center justify-center gap-1.5 rounded-xl bg-teal-50/80 px-3 py-1.5 text-[11px] font-semibold text-teal-800 sm:hidden"
+            >
+              <span aria-hidden="true">←</span>
+              <span>Vuốt ngang bảng để xem đủ 3 mẫu</span>
+              <span aria-hidden="true">→</span>
+            </div>
+          ) : null}
           <div className="overflow-x-auto rounded-2xl border border-slate-200">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/90 align-top">
                   <th
                     scope="col"
-                    className="sticky left-0 z-10 w-[92px] min-w-[92px] border-r border-slate-200 bg-slate-50 px-2.5 py-3 text-[11px] font-bold uppercase tracking-wide text-slate-500"
+                    className={`${stickyColClass} py-3 text-[11px] font-bold uppercase tracking-wide text-slate-500`}
                   >
                     Tiêu chí
                   </th>
@@ -92,7 +116,7 @@ export function CompareDrawer({
                       <th
                         key={offer.offer_id}
                         scope="col"
-                        className="min-w-[132px] border-r border-slate-200 px-2.5 py-3 font-normal last:border-r-0"
+                        className={`${offerColWidthClass} border-r border-slate-200 px-2.5 py-3 font-normal last:border-r-0`}
                       >
                         <div className="flex flex-col gap-2">
                           <div className="flex items-start justify-between gap-1.5">
@@ -102,20 +126,23 @@ export function CompareDrawer({
                                 type="button"
                                 onClick={() => onRemove(offer.offer_id)}
                                 aria-label={`Bỏ ${offer.title} khỏi so sánh`}
-                                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700 motion-reduce:transition-none"
                               >
                                 ✕
                               </button>
                             ) : null}
                           </div>
                           <div>
-                            <p className="line-clamp-2 text-xs font-extrabold leading-snug text-slate-900">
+                            <p
+                              title={offer.title}
+                              className="line-clamp-2 break-words text-xs font-extrabold leading-snug text-slate-900"
+                            >
                               {offer.title}
                             </p>
                             <p className="mt-0.5 truncate text-[11px] text-slate-500">
                               {offer.shop_name}
                             </p>
-                            <span className="mt-1 inline-block rounded bg-slate-200/70 px-1.5 py-0.5 text-[11px] font-medium text-slate-700">
+                            <span className="mt-1 inline-block max-w-full truncate rounded bg-slate-200/70 px-1.5 py-0.5 text-[11px] font-medium text-slate-700">
                               {offer.color_label}
                             </span>
                           </div>
@@ -131,7 +158,7 @@ export function CompareDrawer({
                 <tr>
                   <th
                     scope="row"
-                    className="sticky left-0 z-10 border-r border-slate-200 bg-slate-50 px-2.5 py-2.5 font-bold text-slate-700"
+                    className={`${stickyColClass} py-2.5 font-bold text-slate-700`}
                   >
                     Tổng đến tay
                   </th>
@@ -142,20 +169,37 @@ export function CompareDrawer({
                         key={offer.offer_id}
                         className="border-r border-slate-200 px-2.5 py-2.5 align-top last:border-r-0"
                       >
-                        <div className="text-sm font-extrabold text-teal-700">
+                        <div className="whitespace-nowrap text-sm font-extrabold tabular-nums text-teal-700">
                           {total_vnd !== null
                             ? formatVnd(total_vnd)
                             : realProduct
                               ? formatVnd(offer.price_vnd)
                               : "Chưa rõ"}
                         </div>
-                        <div className="mt-0.5 text-[11px] leading-snug text-slate-500">
-                          {offer.shipping_fee_vnd !== null
-                            ? `Giá ${formatVnd(offer.price_vnd)} + ship ${formatVnd(offer.shipping_fee_vnd)}`
-                            : `Giá ${formatVnd(offer.price_vnd)} · ship chưa rõ`}
+                        <div className="mt-0.5 text-[11px] leading-snug tabular-nums text-slate-500">
+                          {offer.shipping_fee_vnd !== null ? (
+                            <>
+                              Giá{" "}
+                              <span className="whitespace-nowrap">
+                                {formatVnd(offer.price_vnd)}
+                              </span>{" "}
+                              + ship{" "}
+                              <span className="whitespace-nowrap">
+                                {formatVnd(offer.shipping_fee_vnd)}
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              Giá{" "}
+                              <span className="whitespace-nowrap">
+                                {formatVnd(offer.price_vnd)}
+                              </span>{" "}
+                              · ship chưa rõ
+                            </>
+                          )}
                         </div>
                         {offer.verified_discount_vnd > 0 ? (
-                          <div className="mt-0.5 text-[11px] font-medium text-emerald-700">
+                          <div className="mt-0.5 whitespace-nowrap text-[11px] font-medium tabular-nums text-emerald-700">
                             Đã trừ {formatVnd(offer.verified_discount_vnd)}
                           </div>
                         ) : null}
@@ -168,7 +212,7 @@ export function CompareDrawer({
                 <tr>
                   <th
                     scope="row"
-                    className="sticky left-0 z-10 border-r border-slate-200 bg-slate-50 px-2.5 py-2.5 font-bold text-slate-700"
+                    className={`${stickyColClass} py-2.5 font-bold text-slate-700`}
                   >
                     Ưu đãi MoMo
                   </th>
@@ -178,7 +222,7 @@ export function CompareDrawer({
                       className="border-r border-slate-200 px-2.5 py-2.5 align-top last:border-r-0"
                     >
                       {offer.momo_voucher_vnd > 0 ? (
-                        <span className="inline-flex rounded-full bg-pink-50 px-2 py-0.5 text-[11px] font-bold text-pink-700 ring-1 ring-inset ring-pink-200">
+                        <span className="inline-flex whitespace-nowrap rounded-full bg-pink-50 px-2 py-0.5 text-[11px] font-bold tabular-nums text-pink-700 ring-1 ring-inset ring-pink-200">
                           − {formatVnd(offer.momo_voucher_vnd)}
                         </span>
                       ) : (
@@ -192,7 +236,7 @@ export function CompareDrawer({
                 <tr>
                   <th
                     scope="row"
-                    className="sticky left-0 z-10 border-r border-slate-200 bg-slate-50 px-2.5 py-2.5 font-bold text-slate-700"
+                    className={`${stickyColClass} py-2.5 font-bold text-slate-700`}
                   >
                     Size gợi ý
                   </th>
@@ -219,14 +263,14 @@ export function CompareDrawer({
                 <tr>
                   <th
                     scope="row"
-                    className="sticky left-0 z-10 border-r border-slate-200 bg-slate-50 px-2.5 py-2.5 font-bold text-slate-700"
+                    className={`${stickyColClass} py-2.5 font-bold text-slate-700`}
                   >
                     Ngày giao
                   </th>
                   {offers.map(({ offer }) => (
                     <td
                       key={offer.offer_id}
-                      className="border-r border-slate-200 px-2.5 py-2.5 align-top font-medium text-slate-800 last:border-r-0"
+                      className="border-r border-slate-200 px-2.5 py-2.5 align-top font-medium tabular-nums text-slate-800 last:border-r-0"
                     >
                       {formatEtaRange(offer.eta_from, offer.eta_to)}
                     </td>
@@ -237,7 +281,7 @@ export function CompareDrawer({
                 <tr>
                   <th
                     scope="row"
-                    className="sticky left-0 z-10 border-r border-slate-200 bg-slate-50 px-2.5 py-2.5 font-bold text-slate-700"
+                    className={`${stickyColClass} py-2.5 font-bold text-slate-700`}
                   >
                     Đổi trả
                   </th>
@@ -247,7 +291,9 @@ export function CompareDrawer({
                       className="border-r border-slate-200 px-2.5 py-2.5 align-top text-slate-800 last:border-r-0"
                     >
                       {offer.return_days !== null ? (
-                        <span className="font-semibold">{offer.return_days} ngày</span>
+                        <span className="whitespace-nowrap font-semibold tabular-nums">
+                          {offer.return_days} ngày
+                        </span>
                       ) : (
                         <span className="text-slate-500">Chưa rõ</span>
                       )}
@@ -259,7 +305,7 @@ export function CompareDrawer({
                 <tr>
                   <th
                     scope="row"
-                    className="sticky left-0 z-10 border-r border-slate-200 bg-slate-50 px-2.5 py-2.5 font-bold text-slate-700"
+                    className={`${stickyColClass} py-2.5 font-bold text-slate-700`}
                   >
                     Kiểm chứng
                   </th>
@@ -273,7 +319,7 @@ export function CompareDrawer({
                         className="border-r border-slate-200 px-2.5 py-2.5 align-top last:border-r-0"
                       >
                         {all_pass ? (
-                          <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800 ring-1 ring-inset ring-emerald-200">
+                          <span className="inline-flex whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800 ring-1 ring-inset ring-emerald-200">
                             ✓ Đạt đủ
                           </span>
                         ) : (
@@ -301,7 +347,7 @@ export function CompareDrawer({
                 <tr>
                   <th
                     scope="row"
-                    className="sticky left-0 z-10 border-r border-slate-200 bg-slate-50 px-2.5 py-2.5 font-bold text-slate-700"
+                    className={`${stickyColClass} py-2.5 font-bold text-slate-700`}
                   >
                     Tin cậy
                   </th>
@@ -315,10 +361,12 @@ export function CompareDrawer({
                         {trustCheck ? (
                           <div className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-amber-950">
                             <span className="block font-extrabold">⚠ Cần cẩn trọng</span>
-                            <p className="mt-0.5 leading-snug">{trustCheck.message}</p>
+                            <p className="mt-0.5 break-words leading-snug">{trustCheck.message}</p>
                           </div>
                         ) : (
-                          <span className="font-medium text-emerald-800">✓ Bình thường</span>
+                          <span className="whitespace-nowrap font-medium text-emerald-800">
+                            ✓ Bình thường
+                          </span>
                         )}
                       </td>
                     );
@@ -330,7 +378,7 @@ export function CompareDrawer({
                   <tr className="bg-slate-50/70">
                     <th
                       scope="row"
-                      className="sticky left-0 z-10 border-r border-slate-200 bg-slate-50 px-2.5 py-2.5 font-bold text-slate-700"
+                      className={`${stickyColClass} py-2.5 font-bold text-slate-700`}
                     >
                       Chọn mua
                     </th>
@@ -342,7 +390,7 @@ export function CompareDrawer({
                         <button
                           type="button"
                           onClick={() => onSelectOffer(ranked)}
-                          className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-teal-700 px-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-teal-800 active:bg-teal-900"
+                          className="inline-flex min-h-[44px] w-full items-center justify-center whitespace-nowrap rounded-xl bg-teal-700 px-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-teal-800 active:bg-teal-900 motion-reduce:transition-none"
                         >
                           Kiểm tra &amp; mua
                         </button>
@@ -356,11 +404,11 @@ export function CompareDrawer({
         </div>
 
         {/* Chân bảng */}
-        <div className="border-t border-slate-200 bg-white px-4 py-3">
+        <div className="pb-safe border-t border-slate-200 bg-white px-4 pt-3">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 hover:bg-slate-50"
+            className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 transition hover:bg-slate-50 motion-reduce:transition-none"
           >
             Đóng so sánh
           </button>

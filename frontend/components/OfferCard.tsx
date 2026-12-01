@@ -71,14 +71,11 @@ export function OfferCard({
   const trustCheck = checks.find((c) => c.name === "trust");
   const realProduct = offer.source === "woocommerce";
   const productUrl = realProduct && offer.url.startsWith("https://") ? offer.url : null;
-  const priceLine =
-    offer.shipping_fee_vnd !== null
-      ? `giá ${formatVnd(offer.price_vnd)} + ship ${formatVnd(offer.shipping_fee_vnd)}`
-      : `giá ${formatVnd(offer.price_vnd)} + ship chưa rõ`;
+  const hasDualPrimaryActions = Boolean(productUrl && onSelect);
 
   return (
     <article
-      className={`overflow-hidden rounded-2xl border bg-white shadow-sm transition ${
+      className={`overflow-hidden rounded-2xl border bg-white shadow-sm transition motion-reduce:transition-none ${
         isCompared
           ? "border-teal-500 ring-2 ring-teal-200/80"
           : trustCheck
@@ -160,39 +157,60 @@ export function OfferCard({
         {/* Hàng trên: tên sản phẩm + tổng tiền */}
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <h3 className="text-base font-bold leading-snug text-slate-900">{offer.title}</h3>
-            <p className="mt-0.5 text-sm text-slate-600">{offer.shop_name}</p>
+            <h3
+              title={offer.title}
+              className="line-clamp-2 break-words text-base font-bold leading-snug text-slate-900"
+            >
+              {offer.title}
+            </h3>
+            <p className="mt-0.5 truncate text-sm text-slate-600">{offer.shop_name}</p>
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
-              <span className="rounded-md bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
+              <span className="max-w-full truncate rounded-md bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
                 Màu: {offer.color_label}
               </span>
               {offer.material ? (
-                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-slate-600">
+                <span className="max-w-full truncate rounded-md bg-slate-100 px-2 py-0.5 text-slate-600">
                   {offer.material}
                 </span>
               ) : null}
             </div>
           </div>
 
-          <div className="shrink-0 text-right">
-            <div className="text-lg font-extrabold text-teal-700">
+          <div className="max-w-[148px] shrink-0 text-right">
+            <div className="whitespace-nowrap text-lg font-extrabold tabular-nums text-teal-700">
               {total_vnd !== null
                 ? formatVnd(total_vnd)
                 : realProduct
                   ? formatVnd(offer.price_vnd)
                   : "Chưa rõ tổng"}
             </div>
-            <div className="mt-0.5 text-xs text-slate-500">
-              {realProduct && total_vnd === null ? "Giá sản phẩm · chưa rõ phí ship" : priceLine}
+            <div className="mt-0.5 text-xs leading-snug tabular-nums text-slate-500">
+              {realProduct && total_vnd === null ? (
+                "Giá sản phẩm · chưa rõ phí ship"
+              ) : offer.shipping_fee_vnd !== null ? (
+                <>
+                  giá <span className="whitespace-nowrap">{formatVnd(offer.price_vnd)}</span> + ship{" "}
+                  <span className="whitespace-nowrap">{formatVnd(offer.shipping_fee_vnd)}</span>
+                </>
+              ) : (
+                <>
+                  giá <span className="whitespace-nowrap">{formatVnd(offer.price_vnd)}</span> + ship
+                  chưa rõ
+                </>
+              )}
             </div>
             {offer.verified_discount_vnd > 0 ? (
-              <div className="text-xs font-medium text-emerald-700">
-                đã trừ {formatVnd(offer.verified_discount_vnd)}
+              <div className="mt-0.5 text-xs font-medium tabular-nums text-emerald-700">
+                đã trừ{" "}
+                <span className="whitespace-nowrap">
+                  {formatVnd(offer.verified_discount_vnd)}
+                </span>
               </div>
             ) : null}
             {offer.momo_voucher_vnd > 0 ? (
-              <div className="text-xs font-bold text-pink-700">
-                − Voucher MoMo {formatVnd(offer.momo_voucher_vnd)}
+              <div className="mt-0.5 text-xs font-bold tabular-nums text-pink-700">
+                − Voucher MoMo{" "}
+                <span className="whitespace-nowrap">{formatVnd(offer.momo_voucher_vnd)}</span>
               </div>
             ) : null}
           </div>
@@ -200,7 +218,7 @@ export function OfferCard({
 
         {/* Size gợi ý + ngày giao */}
         <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm">
-          <div>
+          <div className="min-w-0">
             <span className="block text-xs text-slate-500">
               {recommended_size
                 ? "Size gợi ý"
@@ -208,13 +226,13 @@ export function OfferCard({
                   ? "Size của biến thể"
                   : "Size gợi ý"}
             </span>
-            <span className="font-bold text-slate-900">
+            <span className="block break-words font-bold text-slate-900">
               {recommended_size ?? offer.variant_size ?? "Chưa xác định"}
             </span>
           </div>
-          <div>
+          <div className="min-w-0">
             <span className="block text-xs text-slate-500">Dự kiến nhận</span>
-            <span className="font-semibold text-slate-900">
+            <span className="block font-semibold tabular-nums text-slate-900">
               {formatEtaRange(offer.eta_from, offer.eta_to)}
             </span>
           </div>
@@ -246,9 +264,9 @@ export function OfferCard({
         {/* Reasons dạng tag */}
         {reasons.length > 0 ? (
           <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {reasons.map((reason) => (
+            {reasons.map((reason, idx) => (
               <span
-                key={reason}
+                key={`${idx}-${reason}`}
                 className="rounded-lg bg-teal-50/80 px-2.5 py-1 text-xs font-medium text-teal-900"
               >
                 {reason}
@@ -259,7 +277,13 @@ export function OfferCard({
       </div>
 
       {/* Thanh hành động dưới thẻ: "Vì sao?", "So sánh", mở shop (nếu có), "Kiểm tra & mua" */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/60 px-3 py-2">
+      <div
+        className={`border-t border-slate-100 bg-slate-50/60 px-3 py-2.5 ${
+          hasDualPrimaryActions || onToggleCompare
+            ? "flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
+            : "flex items-center justify-between gap-2"
+        }`}
+      >
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -268,14 +292,14 @@ export function OfferCard({
               setShowChecks((prev) => !prev);
             }}
             aria-expanded={showChecks}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold text-teal-700 hover:bg-teal-50"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-sm font-semibold text-teal-700 transition hover:bg-teal-50 motion-reduce:transition-none"
           >
             <span>{showChecks ? "Ẩn chi tiết" : "Vì sao?"}</span>
             <svg
               aria-hidden="true"
               viewBox="0 0 20 20"
               fill="currentColor"
-              className={`h-4 w-4 transition ${showChecks ? "rotate-180" : ""}`}
+              className={`h-4 w-4 transition motion-reduce:transition-none ${showChecks ? "rotate-180" : ""}`}
             >
               <path
                 fillRule="evenodd"
@@ -299,7 +323,7 @@ export function OfferCard({
                   ? `Bỏ ${offer.title} khỏi bảng so sánh`
                   : `Chọn ${offer.title} để so sánh`
               }
-              className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+              className={`inline-flex min-h-[44px] items-center justify-center gap-1 whitespace-nowrap rounded-xl border px-3 text-xs font-bold transition motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-45 ${
                 isCompared
                   ? "border-teal-600 bg-teal-50 text-teal-900"
                   : "border-slate-300 bg-white text-slate-700 hover:border-teal-400 hover:bg-teal-50/40"
@@ -309,31 +333,45 @@ export function OfferCard({
               <span>{isCompared ? "Đang so sánh" : "So sánh"}</span>
             </button>
           ) : null}
-
-          {productUrl ? (
-            <a
-              href={productUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              className="inline-flex min-h-[44px] items-center rounded-xl px-2.5 text-sm font-semibold text-teal-700 hover:bg-teal-50"
-            >
-              Xem tại shop ↗
-            </a>
-          ) : null}
         </div>
 
-        {onSelect ? (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onSelect(ranked);
-            }}
-            className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-teal-700 px-3.5 text-sm font-bold text-white shadow-sm hover:bg-teal-800 active:bg-teal-900"
+        {productUrl || onSelect ? (
+          <div
+            className={
+              hasDualPrimaryActions
+                ? "grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center"
+                : onToggleCompare
+                  ? "flex w-full sm:w-auto"
+                  : "flex shrink-0"
+            }
           >
-            <span>Kiểm tra &amp; mua</span>
-          </button>
+            {productUrl ? (
+              <a
+                href={productUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="inline-flex min-h-[44px] w-full items-center justify-center whitespace-nowrap rounded-xl border border-teal-200 bg-white px-3 text-xs font-bold text-teal-800 transition hover:bg-teal-50 motion-reduce:transition-none sm:w-auto sm:text-sm"
+              >
+                Xem tại shop ↗
+              </a>
+            ) : null}
+
+            {onSelect ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelect(ranked);
+                }}
+                className={`inline-flex min-h-[44px] items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-teal-700 px-3.5 text-xs font-bold text-white shadow-sm transition hover:bg-teal-800 active:bg-teal-900 motion-reduce:transition-none sm:text-sm ${
+                  hasDualPrimaryActions || onToggleCompare ? "w-full sm:w-auto" : ""
+                }`}
+              >
+                <span>Kiểm tra &amp; mua</span>
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </div>
 
