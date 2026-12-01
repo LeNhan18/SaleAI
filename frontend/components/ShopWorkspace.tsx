@@ -34,6 +34,8 @@ export function ShopWorkspace() {
   const [retryAction, setRetryAction] = useState<(() => void) | null>(null);
   const [selectedOffer, setSelectedOffer] = useState<RankedOffer | null>(null);
   const [tempProfile, setTempProfile] = useState<Profile | null>(null);
+  // Ngăn xếp intent của phiên (chỉ trong state, không lưu localStorage) để "Quay lại yêu cầu trước".
+  const [intentHistory, setIntentHistory] = useState<ShoppingIntent[]>([]);
   const resultsSectionRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -72,6 +74,11 @@ export function ShopWorkspace() {
     try {
       const anonId = getAnonId();
       const parsed = await parseIntent(text, intent, anonId);
+      if (parsed.mode === "delta" && intent) {
+        setIntentHistory((h) => [...h, intent]);
+      } else if (parsed.mode === "new") {
+        setIntentHistory([]);
+      }
       setIntent(parsed.intent);
       setLastMode(parsed.mode);
       setChangedFields(parsed.changed_fields);
@@ -107,6 +114,7 @@ export function ShopWorkspace() {
   }
 
   function handleChipUpdate(nextIntent: ShoppingIntent) {
+    if (intent) setIntentHistory((h) => [...h, intent]);
     setIntent(nextIntent);
     setLastMode(null);
     setChangedFields([]);
@@ -139,11 +147,23 @@ export function ShopWorkspace() {
       return;
     }
 
+    setIntentHistory((h) => [...h, intent]);
     setIntent(nextIntent);
     setLastMode("delta");
     setChangedFields([suggestion.field]);
     setFlashVersion((v) => v + 1);
     void runSearch(nextIntent);
+  }
+
+  function handleUndo() {
+    const previous = intentHistory[intentHistory.length - 1];
+    if (!previous) return;
+    setIntentHistory((h) => h.slice(0, -1));
+    setIntent(previous);
+    setLastMode(null);
+    setChangedFields([]);
+    setNeedsClarification([]);
+    void runSearch(previous);
   }
 
   return (
@@ -164,6 +184,18 @@ export function ShopWorkspace() {
           isBusy={loadingMessage !== null}
           onUpdateIntent={handleChipUpdate}
         />
+      ) : null}
+
+      {intentHistory.length > 0 ? (
+        <button
+          type="button"
+          onClick={handleUndo}
+          disabled={loadingMessage !== null}
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
+        >
+          <span aria-hidden="true">↩</span>
+          <span>Quay lại yêu cầu trước</span>
+        </button>
       ) : null}
 
       {intent?.profile_mode === "temp" ? (
