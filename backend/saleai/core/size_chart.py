@@ -23,6 +23,7 @@ _UNIT_LABEL = re.compile(r"(?:don vi(?: do)?|units?|so do (?:duoc )?tinh (?:theo
 _TABLE_TITLE = re.compile(r"(?:bang size|size chart)(?: (.*))?")
 _TITLE_UNITS = {"cm", "mm", "m", "in", "inch", "inches", "ft", "feet", "kg"}
 _UNIT_SYMBOL = re.compile(r"""[%'"″′“”‘’]""")
+_PRIMARY_MEASUREMENTS = {"chest_cm", "waist_cm"}
 
 
 class SizeChartParseError(ValueError):
@@ -158,10 +159,11 @@ def _rows(text: str) -> list[list[str]]:
         return ([[" ".join(parser.caption)]] if parser.caption else []) + parser.rows
     rows = []
     for line in text.splitlines():
-        line = line.strip().strip("|").strip()
-        if not line or re.fullmatch(r"[\s|:\-]+", line):
+        if not line.strip() or re.fullmatch(r"[\s|:\-]+", line):
             continue
-        cells = re.split(r"\s*\|\s*|\t|;", line)
+        if "|" in line:
+            line = line.strip().removeprefix("|").removesuffix("|")
+        cells = [cell.strip() for cell in re.split(r"\s*\|\s*|\t|;", line)]
         if len(cells) == 1:
             normalized = _normalize(line)
             if not _UNIT_LABEL.fullmatch(normalized) and not _TABLE_TITLE.fullmatch(normalized):
@@ -183,7 +185,8 @@ def parse(text: str, measure_type: Literal["garment", "body"]) -> SizeChart:
         raise _invalid()
     headers = [_column(value) for value in rows[header_index]]
     columns = [name for name, _ in headers]
-    if len(set(columns)) != len(columns) or not {"size", "chest_cm"} <= set(columns):
+    primary = _PRIMARY_MEASUREMENTS.intersection(columns)
+    if len(set(columns)) != len(columns) or "size" not in columns or not primary:
         raise _invalid()
     data_rows = rows[header_index + 1 :]
     unit_declarations = [_unit_label(row, allow_title=True) for row in rows[:header_index]]
@@ -207,7 +210,7 @@ def parse(text: str, measure_type: Literal["garment", "body"]) -> SizeChart:
         values = {}
         for column, raw in cells.items():
             raw = raw.strip()
-            if raw in {"", "-", "?"} and column != "chest_cm":
+            if raw in {"", "-", "?"}:
                 values[column] = None
                 continue
             if not re.fullmatch(r"\d{1,3}(?:[.,]\d{1,2})?", raw):
@@ -217,4 +220,6 @@ def parse(text: str, measure_type: Literal["garment", "body"]) -> SizeChart:
                 raise _invalid()
             values[column] = value
         parsed.append(SizeRow(size=size, **values))
+    if not any(all(getattr(row, field) is not None for row in parsed) for field in primary):
+        raise _invalid()
     return SizeChart(measure_type=measure_type, rows=parsed)

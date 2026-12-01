@@ -45,6 +45,9 @@ SaleAI loại metadata trước khi gửi. Kết quả chỉ được dùng khi 
 Đơn vị cm cần ghi ở từng cột có số đo hoặc trên dòng khai báo cho cả bảng,
 ví dụ `Đơn vị: cm`. Bảng có đơn vị mâu thuẫn hoặc còn thiếu đơn vị trả 422 để
 người dùng kiểm lại và nhập số đo thủ công.
+Các bảng quần hoặc chân váy có thể chỉ ghi vòng eo. OCR cần ít nhất một
+cột vòng ngực hoặc vòng eo có số đo ở mọi hàng. Cột thiếu được trả về `null`
+trong dữ liệu đọc từ bảng.
 Mặc định `OCR_PROVIDER=local`.
 
 ## Qwen3.5-9B trên llama.cpp

@@ -46,11 +46,27 @@ def test_parse_explicit_global_units_and_vietnamese_multitoken_headers(text):
     assert (row.size, row.chest_cm, row.shoulder_cm) == ("L", 104, 44)
 
 
+@pytest.mark.parametrize("text", [
+    "Đơn vị: cm\nSize Vòng eo Chiều dài\nM 74 98\nL 82 101",
+    "Size | Vòng ngực (cm) | Vòng eo (cm) | Dài (cm)\nM | - | 74 | 98\nL | - | 82 | 101",
+    "Size\tVòng eo (cm)\tDài (cm)\tVòng ngực (cm)\nM\t74\t98\t\nL\t82\t101\t",
+    "| Size | Vòng eo (cm) | Dài (cm) | Vòng ngực (cm) |\n| M | 74 | 98 ||\n| L | 82 | 101 ||",
+])
+def test_parse_waist_sizing_table_without_fabricating_chest(text):
+    rows = parse(text, "garment").rows
+    assert [(row.size, row.waist_cm, row.length_cm, row.chest_cm) for row in rows] == [
+        ("M", 74, 98, None), ("L", 82, 101, None),
+    ]
+
+
 @pytest.mark.parametrize(
     "text",
     [
         "",
         "Size | Ngực\nL | 104",
+        "Size | Dài (cm)\nL | 104",
+        "Size | Vòng eo (cm)\nM | 74\nL | -",
+        "Size | Ngực (cm) | Vòng eo (cm)\nM | 98 | -\nL | - | 82",
         "Ảnh có khung Ảnh 30 cm\nSize | Ngực\nL | 38",
         "Size | Ngực (cm) | Vai\nL | 104 | 17",
         "Size (cm) | Ngực\nL | 38",
