@@ -1,9 +1,10 @@
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from saleai.schemas.shop import UUID_PATTERN, Profile
 from saleai.services import profiles
+from saleai.services.ratelimit import rate_limit
 
-router = APIRouter(prefix="/shop/profile")
+router = APIRouter(prefix="/shop/profile", dependencies=[Depends(rate_limit)])
 
 
 @router.get("", response_model=Profile)
@@ -20,7 +21,7 @@ def put(body: Profile, request: Request) -> Profile:
 
 
 @router.delete("")
-def delete(request: Request, anon_id: str = Query(pattern=UUID_PATTERN)) -> dict[str, bool]:
+def delete(request: Request, anon_id: str = Query(min_length=1, max_length=64)) -> dict[str, bool]:
     profiles.delete(request.app.state.engine, anon_id)
     request.app.state.shop.forget(anon_id)
     return {"deleted": True}

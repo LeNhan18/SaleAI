@@ -46,3 +46,24 @@ def test_window_and_disabled():
     assert limiter.allow("1.1.1.1", "x") and limiter.allow("1.1.1.1", "x")
     assert not limiter.allow("1.1.1.1", "x")
     assert RateLimiter(0).allow("1.1.1.1", "x")
+
+
+def test_profile_and_marketplaces_are_limited(tmp_path):
+    with make(tmp_path, 1) as client:
+        profile = {"anon_id": UUID_A, "measurements": {"chest_cm": 92}}
+        codes = [client.put("/shop/profile", json=profile).status_code for _ in range(2)]
+        assert codes == [200, 429]
+    with make(tmp_path, 1) as client:
+        codes = [client.get("/shop/profile", params={"anon_id": UUID_A}).status_code for _ in range(5)]
+        assert codes[-1] == 429
+    with make(tmp_path, 1) as client:
+        codes = [client.post("/shop/marketplaces/prepare", json={}).status_code for _ in range(5)]
+        assert codes[-1] == 429
+
+
+def test_delete_accepts_legacy_non_uuid_id_but_get_requires_uuid(tmp_path):
+    with make(tmp_path, 30) as client:
+        assert client.delete("/shop/profile", params={"anon_id": "demo-anon-0001"}).json() == {"deleted": True}
+        assert client.delete("/shop/profile", params={"anon_id": "x" * 65}).status_code == 422
+        assert client.delete("/shop/profile", params={"anon_id": ""}).status_code == 422
+        assert client.get("/shop/profile", params={"anon_id": "demo-anon-0001"}).status_code == 422
