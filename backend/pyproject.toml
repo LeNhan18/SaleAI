@@ -13,6 +13,8 @@ dependencies = [
 dev = ["pytest>=8", "ruff>=0.6", "httpx>=0.27", "uvicorn>=0.30", "websockets>=12", "Pillow>=10,<13"]
 # Giọng nói → chữ trên GPU; cài riêng khi chạy AI thật
 voice = ["faster-whisper>=1.1", "websockets>=12"]
+# Model streaming CPU tùy chọn cho WebSocket.
+voice-zipformer = ["sherpa-onnx>=2.0.3,<3", "av>=16.1,<17", "numpy>=1.26,<3", "websockets>=12"]
 # Tùy chọn: encoder CPU để thêm lý do phong cách, không đổi lọc cứng.
 semantic = ["sentence-transformers>=3,<6"]
 # P1: đọc ảnh bảng size

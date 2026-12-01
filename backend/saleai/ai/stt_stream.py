@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import closing
 from threading import Condition
 from typing import Any
 
@@ -60,6 +61,84 @@ class AudioBuffer:
             return chunk
 
 
+def pcm_blocks(audio: AudioBuffer, media_format: str, block_size: int) -> Generator[Any]:
+    import av
+
+    samples = 0
+    resampler = av.AudioResampler(format="fltp", layout="mono", rate=RATE, frame_size=block_size)
+    # MediaRecorder mở một container. Giữ decoder đó suốt phiên để mỗi packet chỉ đọc một lần.
+    with av.open(audio, format=media_format, buffer_size=4096) as container:
+        for frame in container.decode(audio=0):
+            if audio.cancelled:
+                return
+            for wave in resampler.resample(frame):
+                pcm = wave.to_ndarray().reshape(-1)
+                samples += len(pcm)
+                if samples > stt.MAX_SECONDS * RATE:
+                    raise AudioInputError("Âm thanh tối đa 60 giây.")
+                yield pcm
+        for wave in resampler.resample(None):
+            pcm = wave.to_ndarray().reshape(-1)
+            samples += len(pcm)
+            if samples > stt.MAX_SECONDS * RATE:
+                raise AudioInputError("Âm thanh tối đa 60 giây.")
+            yield pcm
+
+
+def _whisper(
+    audio: AudioBuffer, media_format: str, config: Settings, partial: Callable[[str], None],
+) -> TranscribeResponse:
+    import numpy as np
+    from faster_whisper.vad import get_speech_timestamps
+
+    chunks: list[Any] = []
+    phrases = []
+    previous = None
+    quiet = 0
+    samples = 0
+
+    def transcribe_segment() -> None:
+        if not chunks or audio.cancelled:
+            return
+        segments, _ = stt._model(config).transcribe(
+            np.concatenate(chunks), language="vi", beam_size=1, condition_on_previous_text=False,
+        )
+        chunks.clear()
+        text = " ".join(segment.text.strip() for segment in segments).strip()
+        if text:
+            phrases.append(text)
+            partial(" ".join(phrases))
+
+    def process(block: Any) -> bool:
+        nonlocal previous, quiet
+        speech = bool(get_speech_timestamps(block, min_speech_duration_ms=110, min_silence_duration_ms=80))
+        if speech:
+            if not chunks and previous is not None:
+                chunks.append(previous)
+            chunks.append(block)
+            quiet = 0
+        else:
+            quiet += len(block)
+            if chunks:
+                chunks.append(block)
+                if quiet >= BLOCK:
+                    transcribe_segment()
+        previous = block
+        return bool(phrases) and quiet >= 2 * BLOCK
+
+    with closing(pcm_blocks(audio, media_format, BLOCK)) as blocks:
+        for pending in blocks:
+            samples += len(pending)
+            if chunks and len(pending) < BLOCK:
+                chunks.append(pending)
+            elif process(pending):
+                break
+    transcribe_segment()
+    if not phrases:
+        raise AudioInputError("Chưa nghe rõ lời nói; bạn thử lại nhé.")
+    return TranscribeResponse(transcript=" ".join(phrases), duration_ms=round(samples / 16))
+
+
 def recognize(
     audio: AudioBuffer, media_format: str, config: Settings, partial: Callable[[str], None],
 ) -> TranscribeResponse:
@@ -67,72 +146,14 @@ def recognize(
     if not slot.acquire(blocking=False):
         raise ServiceBusy(stt.BUSY_MESSAGE)
     try:
-        import av
-        import numpy as np
-        from faster_whisper.vad import get_speech_timestamps
+        if config.stt_stream_provider == "zipformer":
+            from saleai.ai.stt_zipformer import recognize_zipformer
 
-        resampler = av.AudioResampler(format="fltp", layout="mono", rate=RATE, frame_size=BLOCK)
-        chunks: list[Any] = []
-        phrases = []
-        previous = None
-        quiet = 0
-        samples = 0
-
-        def transcribe_segment() -> None:
-            if not chunks or audio.cancelled:
-                return
-            segments, _ = stt._model(config).transcribe(
-                np.concatenate(chunks), language="vi", beam_size=1, condition_on_previous_text=False,
-            )
-            chunks.clear()
-            text = " ".join(segment.text.strip() for segment in segments).strip()
-            if text:
-                phrases.append(text)
-                partial(" ".join(phrases))
-
-        def process(block: Any) -> bool:
-            nonlocal previous, quiet
-            speech = bool(get_speech_timestamps(block, min_speech_duration_ms=110, min_silence_duration_ms=80))
-            if speech:
-                if not chunks and previous is not None:
-                    chunks.append(previous)
-                chunks.append(block)
-                quiet = 0
-            else:
-                quiet += len(block)
-                if chunks:
-                    chunks.append(block)
-                    if quiet >= BLOCK:
-                        transcribe_segment()
-            previous = block
-            return bool(phrases) and quiet >= 2 * BLOCK
-
-        # Input không seek được. Khai báo container từ header MediaRecorder; mỗi packet chỉ giải mã một lần.
-        with av.open(audio, format=media_format, buffer_size=4096) as container:
-            for frame in container.decode(audio=0):
-                if audio.cancelled:
-                    break
-                for wave in resampler.resample(frame):
-                    pending = wave.to_ndarray().reshape(-1)
-                    samples += len(pending)
-                    if samples > stt.MAX_SECONDS * RATE:
-                        raise AudioInputError("Âm thanh tối đa 60 giây.")
-                    if process(pending):
-                        return TranscribeResponse(transcript=" ".join(phrases), duration_ms=round(samples / 16))
-            for wave in resampler.resample(None):
-                pending = wave.to_ndarray().reshape(-1)
-                samples += len(pending)
-                if samples > stt.MAX_SECONDS * RATE:
-                    raise AudioInputError("Âm thanh tối đa 60 giây.")
-                if chunks:
-                    chunks.append(pending)
-                else:
-                    process(pending)
-        transcribe_segment()
-        if not phrases:
-            raise AudioInputError("Chưa nghe rõ lời nói; bạn thử lại nhé.")
-        return TranscribeResponse(transcript=" ".join(phrases), duration_ms=round(samples / 16))
-    except AudioInputError:
+            return recognize_zipformer(audio, media_format, config.zipformer_model_dir, partial)
+        if config.stt_stream_provider != "whisper":
+            raise AIUnavailable("Cấu hình nhận dạng giọng nói chưa hợp lệ.")
+        return _whisper(audio, media_format, config, partial)
+    except (AudioInputError, AIUnavailable):
         raise
     except ImportError:
         raise AIUnavailable("Chưa cài bộ nhận giọng nói; hãy gõ yêu cầu.") from None

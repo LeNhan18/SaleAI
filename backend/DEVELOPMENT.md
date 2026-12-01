@@ -15,6 +15,20 @@ Origin của frontend dùng `CORS_ORIGINS`. Khi thử trên CPU, chọn
 `WHISPER_DEVICE=cpu`, `WHISPER_COMPUTE_TYPE=int8` và số luồng phù hợp với máy qua
 `WHISPER_CPU_THREADS`. Chế độ mock chỉ phát bản chép mẫu khi bật `DEMO_MODE=1`.
 
+Để thử Zipformer CPU trên cùng WebSocket, cài thêm nhóm `voice-zipformer`.
+Đặt `STT_STREAM_PROVIDER=zipformer` và `ZIPFORMER_MODEL_DIR` trỏ tới thư mục có
+`tokens.txt` và ba tệp `encoder.int8.onnx`, `decoder.int8.onnx`,
+`joiner.int8.onnx` trong `streaming/int8`. Model phát chữ tạm khi nghe và tự
+kết thúc sau khoảng lặng. Mặc định WebSocket dùng Whisper. Luồng dự phòng
+`POST /shop/transcribe` dùng Whisper từ nhóm `voice`.
+
+Đo một câu tiếng Việt trên CPU với cùng mẫu âm thanh và cách chia chunk.
+Thời gian đến chữ tạm với Zipformer là 2,83 giây cho WebM và 1,38 giây cho
+Ogg. Whisper INT8 hai luồng lần lượt là 19,17 và 15,59 giây. Zipformer
+trên Chromium MediaRecorder hiện chữ tạm sau 1,06 giây và có bản cuối sau
+6,22 giây với micro ảo. Các số này tính từ lúc bắt đầu gửi hoặc ghi âm
+và dùng để kiểm tra luồng, chưa phải số liệu đại diện cho mọi câu nói.
+
 ## Đọc ảnh bảng size qua PaddleOCR từ xa
 
 Cài nhóm phụ thuộc `ocr-remote` của backend. Bật `AI_MODE=live`,
