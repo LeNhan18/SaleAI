@@ -30,5 +30,8 @@ nội suy tuyến tính, tính cả request lỗi. Request lỗi được tính 
 kỳ vọng; runner trả exit 1 nếu có ca sai, exit 2 nếu cấu hình/đầu vào không hợp lệ.
 Trường thiếu khác với trường có giá trị null; thiếu trường luôn bị tính sai.
 
-Báo cáo chỉ lưu tổng hợp và ID ca sai, không lưu transcript, số đo hay toàn bộ
-intent. `eval/results/` đã được git ignore. Bộ ca hoàn toàn hư cấu.
+Báo cáo ghi thống kê, ID và tên trường sai của từng ca, tên và SHA-256 của bộ
+ca đã chạy. Khi so nhiều model, truyền `--model-label qwen3.5-9b --prompt-version v6`
+sau khi kiểm tra cấu hình của backend đang đo. Hai nhãn này do người chạy cung cấp.
+Báo cáo không lưu transcript, số đo hay giá trị intent. `eval/results/` đã được
+git ignore. Bộ ca hoàn toàn hư cấu.
