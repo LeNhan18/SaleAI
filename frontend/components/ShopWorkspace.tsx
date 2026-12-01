@@ -536,7 +536,7 @@ export function ShopWorkspace() {
               Phối trọn bộ áo + quần theo ngân sách
             </h2>
             <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-              Chọn dịp mặc và trần tổng tiền — SaleAI ghép sẵn bộ đạt đúng size &amp; hạn giao.
+              Chọn loại áo, quần, size và ngân sách trọn bộ — SaleAI ghép sẵn bộ và kiểm tổng tiền gồm ship.
             </p>
           </div>
           <Link

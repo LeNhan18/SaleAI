@@ -18,6 +18,13 @@ import {
   startWebSpeechSession,
   type WebSpeechSession,
 } from "@/lib/webSpeech";
+import {
+  VOICE_STREAM_TIMESLICE_MS,
+  isVoiceStreamSupported,
+  pickRecordingMimeType,
+  startVoiceStream,
+  type VoiceStreamSession,
+} from "@/lib/voiceStream";
 import { SaleMascot } from "./SaleMascot";
 import { VoiceOrb, type VoiceOrbState } from "./VoiceOrb";
 
@@ -45,6 +52,29 @@ type VoiceErrorNotice = {
 
 const MAX_RECORD_SECONDS = 60;
 const HOLD_THRESHOLD_MS = 400;
+const MOCK_STREAM_PARTIALS = [
+  "Tìm áo phỏng vấn",
+  "Tìm áo phỏng vấn, dưới 500 nghìn cả ship",
+] as const;
+
+function formatStreamServerError(detail: string, webSpeechAvailable: boolean): VoiceErrorNotice {
+  const cleanDetail =
+    detail.trim() || "Chưa nhận diện được giọng nói. Bạn gõ yêu cầu ở ô bên dưới nhé.";
+  const normalized = cleanDetail.toLowerCase();
+  const title =
+    normalized.includes("nhiều người") || normalized.includes("bận")
+      ? "Nhận diện giọng nói đang bận"
+      : normalized.includes("hơi nhanh") || normalized.includes("giới hạn")
+        ? "Tạm giới hạn lượt giọng nói"
+        : normalized.includes("chế độ thử")
+          ? "Chưa dùng được giọng nói máy chủ"
+          : "Chưa chuyển được giọng nói";
+  return {
+    title,
+    detail: cleanDetail,
+    offerBrowserFallback: webSpeechAvailable,
+  };
+}
 
 function formatTranscribeError(err: unknown, webSpeechAvailable: boolean): VoiceErrorNotice {
   if (err instanceof ApiError) {
@@ -124,6 +154,10 @@ export function VoiceRequestBox({
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const browserLevelTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const webSpeechSessionRef = useRef<WebSpeechSession | null>(null);
+  const voiceStreamRef = useRef<VoiceStreamSession | null>(null);
+  const streamChunkQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const fallbackBlobRef = useRef<Blob | null>(null);
+  const mockPreviewTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   const pointerDownAtRef = useRef<number | null>(null);
   const suppressClickRef = useRef(false);
   const cancelNextTranscribeRef = useRef(false);
@@ -240,8 +274,26 @@ export function VoiceRequestBox({
     }
   }, [stopAudioAnalysis, stopBrowserLevelPulse, stopRecordTimer]);
 
+  const clearMockPreviewTimers = useCallback(() => {
+    for (const timer of mockPreviewTimersRef.current) {
+      clearTimeout(timer);
+    }
+    mockPreviewTimersRef.current = [];
+  }, []);
+
+  const abortVoiceStream = useCallback(() => {
+    if (voiceStreamRef.current) {
+      voiceStreamRef.current.abort();
+      voiceStreamRef.current = null;
+    }
+    fallbackBlobRef.current = null;
+    streamChunkQueueRef.current = Promise.resolve();
+  }, []);
+
   const stopServerRecorderImmediately = useCallback(() => {
     cancelNextTranscribeRef.current = true;
+    clearMockPreviewTimers();
+    abortVoiceStream();
     const recorder = recorderRef.current;
     recorderRef.current = null;
     if (recorder) {
@@ -257,7 +309,7 @@ export function VoiceRequestBox({
     }
     chunksRef.current = [];
     stopStream();
-  }, [stopStream]);
+  }, [abortVoiceStream, clearMockPreviewTimers, stopStream]);
 
   const abortBrowserSpeech = useCallback(() => {
     if (webSpeechSessionRef.current) {
@@ -295,6 +347,15 @@ export function VoiceRequestBox({
         webSpeechSessionRef.current.abort();
         webSpeechSessionRef.current = null;
       }
+      if (voiceStreamRef.current) {
+        voiceStreamRef.current.abort();
+        voiceStreamRef.current = null;
+      }
+      fallbackBlobRef.current = null;
+      for (const timer of mockPreviewTimersRef.current) {
+        clearTimeout(timer);
+      }
+      mockPreviewTimersRef.current = [];
       if (timerRef.current) clearInterval(timerRef.current);
       if (browserLevelTimerRef.current) clearInterval(browserLevelTimerRef.current);
       if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
@@ -420,7 +481,23 @@ export function VoiceRequestBox({
     startSpeculativePrefetch(clean);
   }
 
-  async function sendAudioToTranscribe(blob: Blob) {
+  function scheduleMockPartials(reqId: number, delaysMs: readonly [number, number]) {
+    clearMockPreviewTimers();
+    delaysMs.forEach((ms, idx) => {
+      const text = MOCK_STREAM_PARTIALS[idx];
+      if (!text) return;
+      const timer = setTimeout(() => {
+        if (transcribeReqIdRef.current !== reqId) return;
+        setInterimTranscript(text);
+      }, ms);
+      mockPreviewTimersRef.current.push(timer);
+    });
+  }
+
+  async function sendAudioToTranscribe(
+    blob: Blob,
+    options?: { simulateStreamPartials?: boolean },
+  ) {
     const reqId = ++transcribeReqIdRef.current;
     transcribeAbortRef.current?.abort();
     const controller = new AbortController();
@@ -428,6 +505,9 @@ export function VoiceRequestBox({
     setVoiceState("transcribing");
     setVoiceSource("server");
     setVoiceError(null);
+    if (IS_MOCK_MODE && options?.simulateStreamPartials) {
+      scheduleMockPartials(reqId, [120, 360]);
+    }
     try {
       const res = await transcribe(blob, controller.signal);
       if (transcribeReqIdRef.current !== reqId || controller.signal.aborted) return;
@@ -446,6 +526,8 @@ export function VoiceRequestBox({
         transcribeAbortRef.current = null;
       }
       if (transcribeReqIdRef.current === reqId) {
+        clearMockPreviewTimers();
+        setInterimTranscript("");
         setVoiceState("idle");
         setRecordSeconds(0);
       }
@@ -560,6 +642,8 @@ export function VoiceRequestBox({
     dismissTextInputs();
     onUserInputStart?.();
     cancelPrefetch();
+    clearMockPreviewTimers();
+    abortVoiceStream();
     setVoiceError(null);
     setInterimTranscript("");
     setVoiceSource("server");
@@ -574,7 +658,9 @@ export function VoiceRequestBox({
       typeof MediaRecorder === "undefined"
     ) {
       if (isMockMode) {
-        await sendAudioToTranscribe(new Blob([], { type: "audio/webm" }));
+        await sendAudioToTranscribe(new Blob([], { type: "audio/webm" }), {
+          simulateStreamPartials: true,
+        });
         return;
       }
       setVoiceError({
@@ -587,47 +673,203 @@ export function VoiceRequestBox({
       return;
     }
 
+    const sessionReqId = ++transcribeReqIdRef.current;
+
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (transcribeReqIdRef.current !== sessionReqId) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+
       streamRef.current = stream;
       chunksRef.current = [];
       startAudioAnalysis(stream);
 
-      const preferredType = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "";
+      const preferredType = pickRecordingMimeType();
       const recorder = preferredType
         ? new MediaRecorder(stream, { mimeType: preferredType })
         : new MediaRecorder(stream);
+      const effectiveMimeType = recorder.mimeType || preferredType;
+
+      let activeStreamSession: VoiceStreamSession | null = null;
+      let streamSettledWithResultOrError = false;
+
+      if (!isMockMode && isVoiceStreamSupported(effectiveMimeType)) {
+        const started = startVoiceStream(effectiveMimeType, {
+          onPartial: (partialText) => {
+            if (transcribeReqIdRef.current !== sessionReqId) return;
+            setInterimTranscript(partialText);
+          },
+          onFinal: (finalText) => {
+            if (transcribeReqIdRef.current !== sessionReqId) return;
+            streamSettledWithResultOrError = true;
+            voiceStreamRef.current = null;
+            fallbackBlobRef.current = null;
+            stopServerRecorderImmediately();
+            setInterimTranscript("");
+            setVoiceState("idle");
+            setVoiceSource("server");
+            setRecordSeconds(0);
+            if (finalText.trim()) {
+              acceptVoiceTranscript(finalText);
+            } else {
+              setVoiceError({
+                title: "Chưa nghe rõ câu nói",
+                detail: "Bạn thử chạm lại để nói hoặc gõ yêu cầu ở ô bên dưới nhé.",
+                offerBrowserFallback: webSpeechAvailable,
+              });
+            }
+          },
+          onServerError: (detail) => {
+            if (transcribeReqIdRef.current !== sessionReqId) return;
+            streamSettledWithResultOrError = true;
+            voiceStreamRef.current = null;
+            fallbackBlobRef.current = null;
+            stopServerRecorderImmediately();
+            setInterimTranscript("");
+            setVoiceState("idle");
+            setVoiceSource("server");
+            setRecordSeconds(0);
+            setVoiceError(formatStreamServerError(detail, webSpeechAvailable));
+          },
+          onFallback: () => {
+            if (transcribeReqIdRef.current !== sessionReqId) return;
+            voiceStreamRef.current = null;
+            setInterimTranscript("");
+            const pendingBlob = fallbackBlobRef.current;
+            if (pendingBlob) {
+              fallbackBlobRef.current = null;
+              void sendAudioToTranscribe(pendingBlob);
+            }
+          },
+        });
+        if (started) {
+          activeStreamSession = started;
+          voiceStreamRef.current = started;
+          streamChunkQueueRef.current = Promise.resolve();
+        }
+      }
 
       recorder.ondataavailable = (ev) => {
-        if (ev.data.size > 0) {
-          chunksRef.current.push(ev.data);
+        if (ev.data.size <= 0) return;
+        chunksRef.current.push(ev.data);
+        if (
+          activeStreamSession &&
+          voiceStreamRef.current === activeStreamSession &&
+          !cancelNextTranscribeRef.current
+        ) {
+          const chunkBlob = ev.data;
+          const targetSession = activeStreamSession;
+          streamChunkQueueRef.current = streamChunkQueueRef.current.then(async () => {
+            if (
+              transcribeReqIdRef.current !== sessionReqId ||
+              voiceStreamRef.current !== targetSession ||
+              cancelNextTranscribeRef.current
+            ) {
+              return;
+            }
+            try {
+              const buffer = await chunkBlob.arrayBuffer();
+              if (
+                transcribeReqIdRef.current !== sessionReqId ||
+                voiceStreamRef.current !== targetSession ||
+                cancelNextTranscribeRef.current
+              ) {
+                return;
+              }
+              targetSession.sendChunk(buffer);
+            } catch {
+              // Giữ nguyên chunksRef để fallback qua POST /shop/transcribe nếu đọc chunk lỗi
+            }
+          });
         }
       };
 
       recorder.onstop = () => {
         stopStream();
+        clearMockPreviewTimers();
         const wasCancelled = cancelNextTranscribeRef.current;
         cancelNextTranscribeRef.current = false;
-        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        const blob = new Blob(chunksRef.current, { type: effectiveMimeType || "audio/webm" });
         chunksRef.current = [];
-        if (wasCancelled) {
-          setVoiceState("idle");
-          setRecordSeconds(0);
+
+        if (
+          wasCancelled ||
+          streamSettledWithResultOrError ||
+          transcribeReqIdRef.current !== sessionReqId
+        ) {
+          if (activeStreamSession && voiceStreamRef.current === activeStreamSession) {
+            abortVoiceStream();
+          }
+          if (transcribeReqIdRef.current === sessionReqId) {
+            setVoiceState("idle");
+            setRecordSeconds(0);
+            setInterimTranscript("");
+          }
           return;
+        }
+
+        if (
+          activeStreamSession &&
+          voiceStreamRef.current === activeStreamSession &&
+          activeStreamSession.isActive()
+        ) {
+          if (blob.size === 0) {
+            abortVoiceStream();
+            void sendAudioToTranscribe(blob);
+            return;
+          }
+          fallbackBlobRef.current = blob;
+          setVoiceState("transcribing");
+          const targetSession = activeStreamSession;
+          void streamChunkQueueRef.current.then(() => {
+            if (
+              transcribeReqIdRef.current !== sessionReqId ||
+              voiceStreamRef.current !== targetSession ||
+              streamSettledWithResultOrError
+            ) {
+              return;
+            }
+            if (targetSession.isActive()) {
+              targetSession.stop();
+            } else {
+              const pendingBlob = fallbackBlobRef.current;
+              fallbackBlobRef.current = null;
+              if (pendingBlob) {
+                void sendAudioToTranscribe(pendingBlob);
+              }
+            }
+          });
+          return;
+        }
+
+        if (isMockMode) {
+          setInterimTranscript(MOCK_STREAM_PARTIALS[1]);
         }
         void sendAudioToTranscribe(blob);
       };
 
       recorderRef.current = recorder;
-      recorder.start();
+      if (activeStreamSession) {
+        recorder.start(VOICE_STREAM_TIMESLICE_MS);
+      } else {
+        recorder.start();
+      }
       setVoiceState("recording");
+      if (isMockMode) {
+        scheduleMockPartials(sessionReqId, [650, 1400]);
+      }
       startRecordCountdown(() => {
         stopRecording();
       });
     } catch {
+      abortVoiceStream();
       stopStream();
       if (isMockMode) {
-        await sendAudioToTranscribe(new Blob([], { type: "audio/webm" }));
+        await sendAudioToTranscribe(new Blob([], { type: "audio/webm" }), {
+          simulateStreamPartials: true,
+        });
         return;
       }
       setVoiceError({
@@ -828,10 +1070,10 @@ export function VoiceRequestBox({
                   : "Đợi một chút nhé…"}
             </p>
 
-            {isBrowserListening && interimTranscript ? (
+            {interimTranscript ? (
               <p
                 aria-live="polite"
-                className="voice-pill-in mt-4 max-h-24 w-full overflow-y-auto rounded-2xl border border-teal-200 bg-white/90 px-4 py-2.5 text-sm font-medium leading-relaxed text-slate-900 shadow-sm"
+                className="voice-pill-in mt-4 max-h-24 w-full overflow-y-auto break-words rounded-2xl border border-teal-200 bg-white/90 px-4 py-2.5 text-sm font-medium leading-relaxed text-slate-900 shadow-sm"
               >
                 “{interimTranscript}”
               </p>

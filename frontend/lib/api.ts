@@ -159,6 +159,11 @@ export type RelaxSuggestion = {
 
 export type TranscribeResponse = { transcript: string; duration_ms: number };
 
+export type TranscribeStreamMessage =
+  | { type: "partial"; text: string }
+  | { type: "final"; text: string; duration_ms: number }
+  | { type: "error"; detail: string };
+
 export type IntentResponse = {
   intent: ShoppingIntent;
   mode: "new" | "delta";
@@ -525,13 +530,45 @@ export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
   return request<HealthResponse>("/health", { method: "GET" }, signal);
 }
 
+export function getTranscribeStreamUrl(): string | null {
+  const trimmed = BASE.trim();
+  if (!trimmed) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol === "https:") {
+    parsed.protocol = "wss:";
+  } else if (parsed.protocol === "http:") {
+    parsed.protocol = "ws:";
+  } else {
+    return null;
+  }
+  const cleanPath = parsed.pathname.replace(/\/+$/, "");
+  parsed.pathname = `${cleanPath}/shop/transcribe/stream`;
+  parsed.search = "";
+  parsed.hash = "";
+  return parsed.toString();
+}
+
 export async function transcribe(audio: Blob, signal?: AbortSignal): Promise<TranscribeResponse> {
   if (USE_MOCKS) {
     await delay(600, signal);
     return { transcript: "Tìm áo phỏng vấn, dưới 500 nghìn cả ship, nhận trước thứ Hai.", duration_ms: 3400 };
   }
+  const mime = audio.type.split(";")[0].trim().toLowerCase();
+  const ext =
+    mime === "audio/ogg"
+      ? "ogg"
+      : mime === "audio/wav" || mime === "audio/x-wav"
+        ? "wav"
+        : mime === "audio/mp4" || mime === "audio/m4a" || mime === "audio/x-m4a"
+          ? "m4a"
+          : "webm";
   const form = new FormData();
-  form.append("audio", audio, "voice.webm");
+  form.append("audio", audio, `voice.${ext}`);
   return request<TranscribeResponse>("/shop/transcribe", { method: "POST", body: form }, signal);
 }
 
