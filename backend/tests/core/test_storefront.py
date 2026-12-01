@@ -34,3 +34,41 @@ def test_catalog_keeps_unknowns_and_size_options(offer):
     assert product["total_vnd"] is None
     assert product["sizes"] == ["M", "L", "XL"]
     assert product["source"] == "mock_catalog"
+
+
+def test_compare_prefers_verified_delivered_price_or_return_days_and_keeps_input_order(offer):
+    cheap = offer.model_copy(update={"offer_id": "cheap", "price_vnd": 398000, "shipping_fee_vnd": 80000,
+                                     "return_days": 30})
+    sold_out = offer.model_copy(update={"offer_id": "sold-out", "price_vnd": 299000, "stock_by_size": {"L": 0}})
+    selected = [cheap, sold_out, offer]
+    result = storefront.compare(selected, "L", "total", {})
+    assert [item["offer_id"] for item in result["items"]] == ["cheap", "sold-out", offer.offer_id]
+    assert [item["total_vnd"] for item in result["items"]] == [458000, 309000, 409000]
+    assert result["items"][1]["stock"]["reason"] == "out_of_stock"
+    assert result["verdict"]["status"] == "pass"
+    assert result["verdict"]["preferred_offer_ids"] == [offer.offer_id]
+    assert storefront.compare(selected, "L", "returns", {})["verdict"]["preferred_offer_ids"] == ["cheap"]
+
+
+@pytest.mark.parametrize("updates,priority", [
+    ({"shipping_fee_vnd": None}, "total"), ({"stock_by_size": None}, "total"),
+    ({"shipping_fee_vnd": None}, "returns"), ({"return_days": None}, "returns"),
+    ({"review_count": 1}, "total"),
+])
+def test_compare_does_not_name_winner_with_missing_evidence(offer, updates, priority):
+    other = offer.model_copy(update={"offer_id": "other", **updates})
+    result = storefront.compare([offer, other], "L", priority, {})
+    assert result["verdict"]["status"] == "unverified"
+    assert result["verdict"]["preferred_offer_ids"] == []
+    if "shipping_fee_vnd" in updates:
+        assert result["items"][1]["total_vnd"] is None
+
+
+def test_compare_equal_values_and_all_unavailable(offer):
+    other = offer.model_copy(update={"offer_id": "other"})
+    assert storefront.compare([offer, other], "L", "total", {})["verdict"]["preferred_offer_ids"] == [
+        offer.offer_id, "other",
+    ]
+    empty = [item.model_copy(update={"stock_by_size": {"L": 0}}) for item in [offer, other]]
+    result = storefront.compare(empty, "L", "returns", {})
+    assert result["verdict"]["status"] == "fail" and result["verdict"]["preferred_offer_ids"] == []

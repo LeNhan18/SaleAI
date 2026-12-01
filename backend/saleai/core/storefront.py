@@ -1,22 +1,30 @@
 """Phiếu mua mô phỏng, dùng cùng dữ kiện và checks với SaleAI."""
 
-from saleai.core import rank, stock, total
+from typing import Literal
+
+from saleai.core import rank, stock, total, trust
 from saleai.schemas.shop import Offer, ShoppingIntent
+
+ComparePriority = Literal["total", "returns"]
+
+
+def sizes(offer: Offer) -> list[str]:
+    return list(dict.fromkeys([
+        *(offer.stock_by_size or {}),
+        *((row.size for row in offer.size_chart.rows) if offer.size_chart else ()),
+    ]))
 
 
 def product(offer: Offer) -> dict:
     data = offer.model_dump(mode="json")
-    data["sizes"] = list(dict.fromkeys([
-        *(offer.stock_by_size or {}),
-        *((row.size for row in offer.size_chart.rows) if offer.size_chart else ()),
-    ]))
+    data["sizes"] = sizes(offer)
     data["total_vnd"] = total.compute(offer)
     return data
 
 
-def quote(offer: Offer, selected_size: str, budget: int | None) -> dict:
-    result = rank.evaluate(offer, ShoppingIntent(budget_max_vnd=budget), None, selected_size)
-    inventory = stock.check(offer, selected_size)
+def quote(offer: Offer, selected_size: str, budget: int | None, category_median: float | None = None) -> dict:
+    result = rank.evaluate(offer, ShoppingIntent(budget_max_vnd=budget), None, selected_size, category_median)
+    inventory = next(check for check in result.checks if check.name == "stock")
     ready = result.total_vnd is not None and inventory.status == "pass" and not any(
         check.status == "fail" for check in result.checks
     )
@@ -33,3 +41,52 @@ def quote(offer: Offer, selected_size: str, budget: int | None) -> dict:
         "can_confirm": ready,
         "notice": "Đơn mô phỏng, không thanh toán, không giữ hàng. Chưa xác nhận độ vừa khi chưa có số đo.",
     }
+
+
+def compare(offers: list[Offer], selected_size: str, priority: ComparePriority, medians: dict[str, float]) -> dict:
+    """So sánh cùng size, giữ thứ tự người mua chọn kể cả khi thiếu dữ kiện."""
+    items = []
+    eligible = []
+    incomplete = False
+    for offer in offers:
+        inventory = stock.check(offer, selected_size)
+        warning = trust.check(offer, medians.get(offer.category))
+        amount = total.compute(offer)
+        items.append({
+            "offer_id": offer.offer_id,
+            "title": offer.title,
+            "color_label": offer.color_label,
+            "shop_name": offer.shop_name,
+            "price_vnd": offer.price_vnd,
+            "shipping_fee_vnd": offer.shipping_fee_vnd,
+            "verified_discount_vnd": offer.verified_discount_vnd,
+            "momo_voucher_vnd": offer.momo_voucher_vnd,
+            "total_vnd": amount,
+            "return_days": offer.return_days,
+            "stock": inventory.model_dump(mode="json"),
+            "trust": warning.model_dump(mode="json") if warning else None,
+        })
+        if inventory.status == "fail":
+            continue
+        value = amount if priority == "total" else offer.return_days
+        if inventory.status == "unverified" or warning or amount is None or value is None:
+            incomplete = True
+        else:
+            eligible.append((offer.offer_id, value))
+
+    preferred = []
+    if incomplete:
+        status = "unverified"
+        message = "Chưa đủ dữ kiện để chọn theo tiêu chí này. Xem các mục chưa xác minh bên dưới."
+    elif not eligible:
+        status = "fail"
+        message = f"Các lựa chọn đều hết size {selected_size}."
+    else:
+        status = "pass"
+        optimum = min if priority == "total" else max
+        best = optimum(value for _, value in eligible)
+        preferred = [offer_id for offer_id, value in eligible if value == best]
+        criterion = "tổng cả ship thấp nhất" if priority == "total" else "thời hạn đổi trả dài nhất"
+        message = f"Trong các lựa chọn còn size {selected_size}, sản phẩm được đánh dấu có {criterion}."
+    return {"simulated": True, "size": selected_size, "priority": priority, "items": items,
+            "verdict": {"status": status, "preferred_offer_ids": preferred, "message": message}}

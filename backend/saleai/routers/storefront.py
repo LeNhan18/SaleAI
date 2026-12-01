@@ -1,14 +1,15 @@
 """Cửa hàng local, chỉ bật với DEMO_MODE=1 và catalog/AI mock."""
 
 from pathlib import Path
+from typing import Annotated
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from saleai.config import today
-from saleai.core import storefront
+from saleai.core import storefront, trust
 
 
 def require_demo(request: Request) -> None:
@@ -32,13 +33,28 @@ class ConfirmRequest(QuoteRequest):
     expected_total_vnd: int = Field(ge=0)
 
 
+class CompareRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    offer_ids: list[Annotated[str, Field(min_length=1, max_length=160)]] = Field(min_length=2, max_length=3)
+    size: str = Field(min_length=1, max_length=20)
+    priority: storefront.ComparePriority = "total"
+
+    @field_validator("offer_ids")
+    @classmethod
+    def distinct_offers(cls, value: list[str]) -> list[str]:
+        if len(set(value)) != len(value):
+            raise ValueError("Chọn các biến thể khác nhau để so sánh.")
+        return value
+
+
 def make_quote(body: QuoteRequest, request: Request) -> dict:
-    offer = request.app.state.shop.adapter.get_offer(body.offer_id, today())
+    offers = request.app.state.shop.adapter.list_offers(today())
+    offer = next((item for item in offers if item.offer_id == body.offer_id), None)
     if offer is None:
         raise HTTPException(404, "Không tìm thấy sản phẩm.")
-    if body.size not in storefront.product(offer)["sizes"]:
+    if body.size not in storefront.sizes(offer):
         raise HTTPException(422, "Hãy chọn size có trong sản phẩm.")
-    return storefront.quote(offer, body.size, body.budget_max_vnd)
+    return storefront.quote(offer, body.size, body.budget_max_vnd, trust.category_medians(offers).get(offer.category))
 
 
 @router.get("", include_in_schema=False)
@@ -61,6 +77,18 @@ def stylesheet() -> FileResponse:
 def catalog(request: Request) -> dict:
     offers = request.app.state.shop.adapter.list_offers(today())
     return {"simulated": True, "products": [storefront.product(offer) for offer in offers]}
+
+
+@router.post("/api/compare")
+def compare(body: CompareRequest, request: Request) -> dict:
+    offers = request.app.state.shop.adapter.list_offers(today())
+    by_id = {offer.offer_id: offer for offer in offers}
+    if any(offer_id not in by_id for offer_id in body.offer_ids):
+        raise HTTPException(404, "Không tìm thấy một sản phẩm đã chọn.")
+    selected = [by_id[offer_id] for offer_id in body.offer_ids]
+    if not any(body.size in storefront.sizes(offer) for offer in selected):
+        raise HTTPException(422, "Hãy chọn size xuất hiện trong các sản phẩm so sánh.")
+    return storefront.compare(selected, body.size, body.priority, trust.category_medians(offers))
 
 
 @router.post("/api/quote")

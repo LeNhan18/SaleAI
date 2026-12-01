@@ -3,6 +3,16 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const money = value => value === null ? "Chưa xác minh" : new Intl.NumberFormat("vi-VN", {style:"currency",currency:"VND"}).format(value);
 const dialog = $("#detail");
 let products = [], category = "", selected = null, currentQuote = null, version = 0;
+const comparison = $("#comparison");
+const comparing = new Map();
+let comparisonVersion = 0;
+const priceFields = [
+  ["Giá sản phẩm", "price_vnd"],
+  ["Phí giao hàng", "shipping_fee_vnd"],
+  ["Giảm giá đã xác minh", "verified_discount_vnd"],
+  ["Voucher MoMo mô phỏng", "momo_voucher_vnd"],
+  ["Tổng cả ship", "total_vnd"],
+];
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -48,7 +58,114 @@ function render() {
     $("h3", card).textContent = product.title;
     $(".variant", card).textContent = product.color_label;
     $(".price", card).textContent = money(product.price_vnd);
-    card.addEventListener("click", () => openProduct(product)); grid.append(card);
+    $(".card", card).addEventListener("click", () => openProduct(product));
+    const toggle = $(".compare-toggle", card);
+    toggle.dataset.offerId = product.offer_id;
+    toggle.addEventListener("click", () => toggleCompare(product));
+    grid.append(card);
+  }
+  refreshCompareButtons();
+}
+
+function refreshCompareButtons() {
+  for (const button of document.querySelectorAll(".compare-toggle")) {
+    const chosen = comparing.has(button.dataset.offerId);
+    button.setAttribute("aria-pressed", String(chosen));
+    button.textContent = chosen ? "Bỏ so sánh" : "Thêm so sánh";
+    const card = button.closest(".product-card");
+    button.setAttribute("aria-label", [button.textContent, $("h3", card).textContent, $(".variant", card).textContent].join(" · "));
+    button.disabled = !chosen && comparing.size >= 3;
+  }
+  const tray = $("#compare-tray");
+  tray.hidden = comparing.size === 0;
+  tray.textContent = `So sánh sản phẩm (${comparing.size}/3)`;
+}
+
+function toggleCompare(product) {
+  if (comparing.has(product.offer_id)) comparing.delete(product.offer_id);
+  else if (comparing.size < 3) comparing.set(product.offer_id, product);
+  refreshCompareButtons();
+  if (comparison.open) {
+    if (comparing.size) showCompareSetup();
+    else comparison.close();
+  }
+}
+
+function clearComparison() {
+  comparisonVersion++;
+  $("#compare-result").replaceChildren();
+  $("#compare-message").textContent = comparing.size < 2 ? "Chọn thêm một sản phẩm trong cửa hàng để so sánh." : "";
+  $("#compare-submit").disabled = comparing.size < 2;
+}
+
+function showCompareSetup() {
+  clearComparison();
+  const list = $("#compare-list");
+  list.replaceChildren();
+  const sizes = new Set();
+  for (const product of comparing.values()) {
+    const label = product.title + " · " + product.color_label;
+    const remove = element("button", "compare-chip", label + " ×");
+    remove.type = "button";
+    remove.setAttribute("aria-label", "Bỏ " + label);
+    remove.addEventListener("click", () => toggleCompare(product));
+    list.append(remove);
+    for (const size of product.sizes) sizes.add(size);
+  }
+  const selector = $("#compare-size");
+  const previous = selector.value;
+  selector.replaceChildren(new Option("Chọn size", ""), ...Array.from(sizes, size => new Option(size, size)));
+  if (sizes.has(previous)) selector.value = previous;
+  if (!comparison.open) comparison.showModal();
+}
+
+function renderComparison(result) {
+  const table = element("table", "compare-table");
+  table.setAttribute("aria-label", "Đối chiếu các biến thể theo size " + result.size);
+  const header = table.createTHead().insertRow();
+  const heading = element("th", "", "Sản phẩm");
+  heading.scope = "col";
+  header.append(heading);
+  for (const item of result.items) {
+    const cell = element("th", "", item.title + " · " + item.color_label);
+    cell.scope = "col";
+    cell.append(element("small", "shop", item.shop_name));
+    if (result.verdict.preferred_offer_ids.includes(item.offer_id)) cell.append(element("span", "preferred", "Ưu tiên"));
+    header.append(cell);
+  }
+  const body = table.createTBody();
+  function row(label, display) {
+    const line = body.insertRow();
+    const field = element("th", "", label);
+    field.scope = "row";
+    line.append(field);
+    for (const item of result.items) line.insertCell().textContent = display(item);
+  }
+  for (const [label, key] of priceFields) row(label, item => money(item[key]));
+  row("Tồn kho size " + result.size, item => item.stock.message);
+  row("Đổi trả", item => item.return_days === null ? "Chưa xác minh" : item.return_days + " ngày");
+  row("Cảnh báo", item => item.trust?.message || "Chưa ghi nhận cảnh báo");
+  $("#compare-result").replaceChildren(table);
+}
+
+async function compareProducts(event) {
+  event.preventDefault();
+  const token = ++comparisonVersion;
+  const button = $("#compare-submit");
+  $("#compare-result").replaceChildren();
+  $("#compare-message").textContent = "Đang kiểm tra các lựa chọn…";
+  button.disabled = true;
+  try {
+    const result = await api("compare", {
+      offer_ids: Array.from(comparing.keys()), size: $("#compare-size").value, priority: $("#compare-priority").value,
+    });
+    if (token !== comparisonVersion || !comparison.open) return;
+    $("#compare-message").textContent = result.verdict.message;
+    renderComparison(result);
+  } catch (error) {
+    if (token === comparisonVersion) $("#compare-message").textContent = error.message;
+  } finally {
+    if (token === comparisonVersion) button.disabled = false;
   }
 }
 
@@ -105,8 +222,8 @@ async function inspectOrder(event) {
 function renderQuote(result) {
   const box = $("#quote"); box.replaceChildren(); box.hidden = false;
   box.append(element("h2", "", "Phiếu mua mô phỏng"));
-  for (const [label, value] of [["Giá sản phẩm",result.price_vnd],["Phí giao hàng",result.shipping_fee_vnd],["Giảm giá đã xác minh",result.verified_discount_vnd],["Voucher MoMo mô phỏng",result.momo_voucher_vnd],["Tổng thanh toán mô phỏng",result.total_vnd]]) {
-    const row = element("div", label.startsWith("Tổng") ? "money-row total" : "money-row"); row.append(element("span", "", label), element("span", "", money(value))); box.append(row);
+  for (const [label, key] of priceFields) {
+    const row = element("div", key === "total_vnd" ? "money-row total" : "money-row"); row.append(element("span", "", label), element("span", "", money(result[key]))); box.append(row);
   }
   const statuses = {pass:"Đạt",fail:"Không đạt",unverified:"Chưa xác minh"};
   for (const check of result.checks) box.append(element("div", "check " + check.status, `${statuses[check.status]} · ${check.message}`));
@@ -132,6 +249,11 @@ async function confirmOrder(event) {
 }
 
 $("#close").addEventListener("click", () => dialog.close());
+$("#compare-tray").addEventListener("click", showCompareSetup);
+$("#compare-close").addEventListener("click", () => comparison.close());
+$("#compare-form").addEventListener("submit", compareProducts);
+$("#compare-form").addEventListener("change", clearComparison);
+comparison.addEventListener("close", clearComparison);
 dialog.addEventListener("close", () => {version++; currentQuote = null;});
 $("#search").addEventListener("input", render);
 for (const button of document.querySelectorAll("[data-category]")) button.addEventListener("click", () => {
