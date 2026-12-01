@@ -50,6 +50,12 @@ Size do người dùng chọn, độ vừa vẫn chưa xác minh khi chưa có s
 Không lưu đơn, không thu tiền, không trừ tồn kho hoặc giữ hàng.
 Phiếu mua chỉ có một sản phẩm, một biến thể mỗi lượt.
 
+- Chọn 2–3 biến thể để so sánh cùng size theo tổng cả ship hoặc thời hạn đổi trả.
+  Kết quả hiển thị tình trạng tồn kho, dữ kiện thiếu và cảnh báo của từng món.
+- Mở [Phối đồ](http://127.0.0.1:8010/demo-store/outfit) để chọn size áo,
+  size quần và ngân sách chung. Tổng gồm hai phí giao riêng và giảm giá đã xác
+  minh. Voucher MoMo được kiểm tra khi mở từng món.
+
 Mở trực tiếp sản phẩm từ SaleAI bằng
 `/demo-store/?offer_id=gio-oxford-xanhnhat` hoặc
 `/demo-store/?product_id=gio-oxford` trên cùng backend.
