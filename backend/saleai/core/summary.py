@@ -2,24 +2,33 @@
 
 import re
 import unicodedata
-from datetime import date, timedelta
 
-from saleai.ai.judge import check, numbers_in
+from saleai.ai.judge import MONEY_EXPRESSION, check, numbers_in
 from saleai.schemas.shop import RankedOffer
+
+_SHIPPING_TOTAL = r"(?:cả ship|(?:đã )?(?:bao )?gồm (?:ship|phí (?:giao hàng|vận chuyển)))"
+_TOTAL_CLAIMS = (
+    re.compile(rf"(?:mua sắm với )?tổng(?: tiền| chi phí)?(?: là)? {MONEY_EXPRESSION.pattern}(?: {_SHIPPING_TOTAL})?"),
+    re.compile(rf"(?:giá )?{MONEY_EXPRESSION.pattern} {_SHIPPING_TOTAL}"),
+)
+_CLAUSE_BREAK = re.compile(r"(?:[,;](?!\d)|\.(?=\s|$))\s*")
 
 
 def facts(result: RankedOffer) -> tuple[dict, set[int], set[str]]:
     size_pass = any(c.name == "size" and c.status == "pass" for c in result.checks)
     size = result.recommended_size if size_pass else None
+    lower, upper = result.offer.eta_from, result.offer.eta_to
+    if lower is None or upper is None or lower > upper:
+        lower = upper = None
     data = {
         "total_vnd": result.total_vnd,
         "recommended_size": size,
-        "eta_from": result.offer.eta_from.isoformat() if result.offer.eta_from else None,
-        "eta_to": result.offer.eta_to.isoformat() if result.offer.eta_to else None,
+        "eta_from": lower.isoformat() if lower else None,
+        "eta_to": upper.isoformat() if upper else None,
         "checks": {c.name: c.status for c in result.checks},
     }
     numbers = {result.total_vnd} if result.total_vnd is not None else set()
-    for day in [result.offer.eta_from, result.offer.eta_to]:
+    for day in (lower, upper):
         if day:
             numbers.update([day.year, day.month, day.day])
     if size:
@@ -37,30 +46,23 @@ def acceptable(text: str, result: RankedOffer, numbers: set[int], sizes: set[str
     amounts = {result.total_vnd} if result.total_vnd is not None else set()
     if check(text, numbers, sizes, allowed_amounts=amounts):
         return False
+    plain = " ".join(text.casefold().split())
+    claims = [clause for part in _CLAUSE_BREAK.split(plain) if (clause := part.strip())]
+    return bool(claims) and all(_grounded_clause(clause, result, sizes) for clause in claims)
+
+
+def _grounded_clause(clause: str, result: RankedOffer, sizes: set[str]) -> bool:
+    if result.total_vnd is not None and any(pattern.fullmatch(clause) for pattern in _TOTAL_CLAIMS):
+        return True
+    for size in sizes:
+        label = re.escape(size.casefold())
+        if re.fullmatch(rf"(?:chọn |gợi ý )?(?:size|cỡ|kích thước khuyến nghị) {label}(?: theo bảng shop)?", clause):
+            return True
     lower, upper = result.offer.eta_from, result.offer.eta_to
-    # Prompt chỉ cho ISO; dạng ngày khác phải fallback thay vì ghép các số rời.
-    without_iso = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", "", text.casefold())
-    if re.search(r"(?<!\d)\d{1,2}[/.-]\d{1,2}(?!\d)|\btháng\s+\d", without_iso):
+    if lower is None or upper is None or lower > upper:
         return False
-    for raw in re.findall(r"\b\d{4}-\d{2}-\d{2}\b", text):
-        try:
-            mentioned_date = date.fromisoformat(raw)
-        except ValueError:
-            return False
-        if lower is None or upper is None or not lower <= mentioned_date <= upper:
-            return False
-    for raw in re.findall(r"ngày\s+(\d{1,2})(?!\d)", text.casefold()):
-        if lower is None or upper is None:
-            return False
-        days = {(lower + timedelta(days=i)).day for i in range(min((upper - lower).days + 1, 62))}
-        if int(raw) not in days:
-            return False
-    weekdays = {"hai": 0, "ba": 1, "tư": 2, "năm": 3, "sáu": 4, "bảy": 5, "chủ nhật": 6}
-    actual = set()
-    if result.offer.eta_from and result.offer.eta_to:
-        span = (result.offer.eta_to - result.offer.eta_from).days
-        actual = {(result.offer.eta_from + timedelta(days=i)).weekday() for i in range(min(span + 1, 7))}
-    for mention in re.findall(r"thứ\s+(hai|ba|tư|năm|sáu|bảy)|\b(chủ nhật)\b", text.casefold()):
-        if weekdays[mention[0] or mention[1]] not in actual:
-            return False
-    return True
+    date_range = str(lower) if lower == upper else f"từ {lower} đến {upper}"
+    return clause in {
+        f"dự kiến giao {date_range}", f"dự kiến giao hàng {date_range}",
+        f"eta {date_range}", f"ngày giao dự kiến {date_range}",
+    }

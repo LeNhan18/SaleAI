@@ -23,9 +23,11 @@ def generate(result: RankedOffer, config: Settings) -> str:
     try:
         output = SummaryOutput.model_validate(
             llm_client.chat_json(
-                "v1\nViết một câu tóm tắt mua sắm ngắn bằng tiếng Việt chỉ từ JSON dữ kiện. "
-                "Không bịa số, size hay thứ/ngày. Không cam kết vừa/giao chắc chắn. "
-                "Giữ cảnh báo của các check chưa pass. Tiền ghi đủ VND; ngày ghi ISO. Trả {text}.",
+                "v2\nGhép các mệnh đề từ JSON dữ kiện, cách nhau bằng dấu phẩy. "
+                "Mệnh đề hợp lệ gồm Tổng <total_vnd> VND cả ship, size <recommended_size>, "
+                "dự kiến giao từ <eta_from> đến <eta_to>. Ngày dùng dạng ISO. "
+                "Nếu chỉ một ngày thì viết dự kiến giao <ngày>. "
+                "Bỏ mệnh đề thiếu dữ kiện. Không thêm lời quảng cáo hay cam kết. Trả {text}.",
                 json.dumps(data, ensure_ascii=False),
                 max_tokens=300,
                 timeout=5,

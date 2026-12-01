@@ -27,6 +27,8 @@ def test_mock_never_calls_llm_and_live_judges_with_fallback(monkeypatch):
     assert summary.generate(result, live) == result.summary
     monkeypatch.setattr(summary.llm_client, "chat_json", lambda *a, **k: {"text": "Tổng một triệu đồng."})
     assert summary.generate(result, live) == result.summary
+    monkeypatch.setattr(summary.llm_client, "chat_json", lambda *a, **k: {"text": "Voucher 409.000đ, size L."})
+    assert summary.generate(result, live) == result.summary
     monkeypatch.setattr(summary.llm_client, "chat_json", lambda *a, **k: {"extra": "bad"})
     assert summary.generate(result, live) == result.summary
 

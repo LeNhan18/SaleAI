@@ -9,7 +9,7 @@ from datetime import date
 _FORBIDDEN = ["chắc chắn vừa", "cam kết", "100% vừa", "rẻ nhất thị trường", "giao chắc chắn", "chắc chắn giao"]
 
 # Model chỉ nhận tổng VND, nhãn size và ngày giao dự kiến.
-_MONEY = re.compile(
+MONEY_EXPRESSION = re.compile(
     r"(?<![\w.,+−–-])(?P<amount>[0-9]{1,3}(?:[.,][0-9]{3})+|[0-9]+)\s*"
     r"(?:(?P<thousands>nghìn|ngàn|k)(?:\s+(?:vnđ|vnd|đồng))?|vnđ|vnd|đồng|đ|₫)(?!\w)"
 )
@@ -26,7 +26,7 @@ _WEEKDAY = re.compile(r"\b(?:thứ\s+(?:hai|ba|tư|năm|sáu|bảy)|chủ nhật
 
 def _quantities_grounded(text: str, amounts: set[int], sizes: set[str]) -> bool:
     """Chỉ cho phép chữ số ở vị trí của loại dữ kiện tương ứng."""
-    for match in _MONEY.finditer(text):
+    for match in MONEY_EXPRESSION.finditer(text):
         if re.search(r"(?:\bâm|[−+-])\s*$", text[:match.start()]):
             return False
         if re.match(r"\s+(?:trăm|nghìn|ngàn|triệu|tỷ|tỉ|rưỡi|đô)\b", text[match.end():]):
@@ -35,7 +35,7 @@ def _quantities_grounded(text: str, amounts: set[int], sizes: set[str]) -> bool:
         scale = 1000 if match["thousands"] else 1
         if int(raw) * scale not in amounts:
             return False
-    remaining = _MONEY.sub(" ", text)
+    remaining = MONEY_EXPRESSION.sub(" ", text)
     # Prompt yêu cầu tiền dạng số. Dùng template nếu câu viết cả số và đơn vị bằng chữ.
     if _SPOKEN_QUANTITY.search(_WEEKDAY.sub(" ", remaining)):
         return False
