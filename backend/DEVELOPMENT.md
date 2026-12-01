@@ -1,5 +1,16 @@
 # Chạy backend demo
 
+## Đọc ảnh bảng size qua PaddleOCR từ xa
+
+Cài nhóm phụ thuộc `ocr-remote` của backend. Bật `AI_MODE=live`,
+`OCR_ENABLED=1` và `OCR_PROVIDER=2bsolu` trong tiến trình dùng để thử OCR.
+Gửi một ảnh PNG/JPEG của bảng size tới `POST /shop/ocr/size-chart`
+với trường `image` và `measure_type=garment` (số đo áo) hoặc `body`
+(số đo cơ thể). Chế độ này gửi pixel ảnh đến `test-ai-ocr.2bsolu.com`.
+SaleAI loại metadata trước khi gửi. Kết quả chỉ được dùng khi dịch vụ
+đọc xong một trang và bộ phân tích xác định được cột số đo, đơn vị cm và từng size.
+Mặc định `OCR_PROVIDER=local`.
+
 ## Qwen3.5-9B trên llama.cpp
 
 Khi llama.cpp chỉ lắng nghe ở `127.0.0.1:8000` của máy GPU, mở một cửa sổ PowerShell trên máy chạy SaleAI. Thay `<ssh-host>` bằng tên máy đã cấu hình trong SSH, rồi giữ cửa sổ mở.

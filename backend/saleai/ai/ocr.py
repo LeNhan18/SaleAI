@@ -83,6 +83,12 @@ def recognize(image: Any, config: Settings) -> str:
     if not _lock.acquire(blocking=False):
         raise AIUnavailable("Bộ đọc ảnh đang bận; hãy thử lại hoặc nhập thủ công.")
     try:
+        if config.ocr_provider == "2bsolu":
+            from saleai.ai.ocr_remote import recognize_remote
+
+            return recognize_remote(image)
+        if config.ocr_provider != "local":
+            raise AIUnavailable("Cấu hình dịch vụ đọc ảnh chưa hợp lệ.")
         pipeline = _pipeline(config)
         tables = []
         for result in pipeline.predict(input=_array(image)):

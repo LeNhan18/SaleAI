@@ -37,6 +37,7 @@ class Settings:
     cors_origins: str = os.getenv("CORS_ORIGINS", "")
     rate_limit_per_minute: int = int(os.getenv("RATE_LIMIT_PER_MINUTE", "30"))
     ocr_enabled: bool = os.getenv("OCR_ENABLED", "0") == "1"
+    ocr_provider: str = os.getenv("OCR_PROVIDER", "local")
     ocr_layout_model_dir: str = os.getenv("OCR_LAYOUT_MODEL_DIR", "")
     ocr_vl_model_dir: str = os.getenv("OCR_VL_MODEL_DIR", "")
     today: date | None = field(default_factory=_today_override)

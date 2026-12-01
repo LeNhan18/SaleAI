@@ -114,6 +114,8 @@ def _rows(text: str) -> list[list[str]]:
             continue
         cells = re.split(r"\s*\|\s*|\t|;|\s{2,}", line)
         if len(cells) == 1:
+            # PaddleOCR có thể trả một dấu cách giữa mọi cột và giữa tên cột và (cm).
+            line = re.sub(r"(?<=\w)\s+\(cm\)", "(cm)", line, flags=re.IGNORECASE)
             cells = line.split()
         rows.append(cells)
     return rows
