@@ -85,6 +85,11 @@ html {
   100% { opacity: 1; transform: translateY(0px); }
 }
 
+@keyframes voice-pill-in {
+  0% { opacity: 0; transform: scale(0.94); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
 .orb-breathe {
   animation: orb-breathe 4s ease-in-out infinite;
 }
@@ -134,6 +139,9 @@ html {
 .card-pop {
   animation: card-pop 0.28s ease-out both;
 }
+.voice-pill-in {
+  animation: voice-pill-in 0.22s ease-out both;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .chip-flash,
@@ -151,7 +159,8 @@ html {
   .mascot-tilt,
   .mascot-blink,
   .mascot-sparkle,
-  .card-pop {
+  .card-pop,
+  .voice-pill-in {
     animation: none;
   }
 }
