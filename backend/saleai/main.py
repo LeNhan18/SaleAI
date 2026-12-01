@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from saleai.adapters.mock_catalog import MockMarketplaceAdapter
 from saleai.adapters.woocommerce import WooCommerceCatalog
 from saleai.config import Settings, settings
-from saleai.routers import demo, marketplaces, ocr, profile, shop, voice
+from saleai.routers import demo, marketplaces, ocr, profile, shop, storefront, voice
 from saleai.services import profiles
 from saleai.services.shop import ShopService
 
@@ -42,6 +42,7 @@ def create_app(config: Settings = settings) -> FastAPI:
     application.include_router(voice.router)
     application.include_router(ocr.router)
     application.include_router(marketplaces.router)
+    application.include_router(storefront.router)
 
     @application.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:

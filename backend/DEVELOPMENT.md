@@ -1,5 +1,46 @@
 # Chạy backend demo
 
+## Chợ Mây — trang thương mại điện tử mô phỏng
+
+Trong `E:\SaleAI-backend-codex\backend`, chạy bằng PowerShell:
+
+```powershell
+$env:AI_MODE = 'mock'
+$env:SALEAI_CATALOG = 'mock'
+$env:DEMO_MODE = '1'
+$env:SALEAI_TODAY = '2026-12-04'
+.\.venv\Scripts\python.exe -m uvicorn saleai.main:app --host 127.0.0.1 --port 8010 --no-access-log
+```
+
+Mở http://127.0.0.1:8010/demo-store/ để tìm sản phẩm, chọn màu/size,
+kiểm tra đơn rồi xác nhận đơn mô phỏng. Không cần khóa API hay tài khoản sàn.
+Catalog và drift dùng chung adapter với SaleAI trong cùng tiến trình.
+Size do người dùng chọn, độ vừa vẫn chưa xác minh khi chưa có số đo.
+Không lưu đơn, không thu tiền, không trừ tồn kho hoặc giữ hàng.
+Phiếu mua chỉ có một sản phẩm, một biến thể mỗi lượt.
+
+Mở trực tiếp sản phẩm từ SaleAI bằng
+`/demo-store/?offer_id=gio-oxford-xanhnhat` hoặc
+`/demo-store/?product_id=gio-oxford` trên cùng backend.
+Các URL `example.com` trong catalog giữ theo hợp đồng hiện hành; chưa tự đổi
+nút mở link của frontend. Đề xuất nối nút demo đã ghi trong file câu hỏi Codex.
+
+Để thử kiểm tra lại: xem phiếu Oxford xanh nhạt size L, gọi
+`POST /shop/demo/drift` với
+`{"offer_id":"gio-oxford-xanhnhat","price_vnd":419000}` qua Swagger rồi
+xác nhận phiếu cũ. Hệ thống yêu cầu kiểm tra lại giá. Với
+`{"offer_id":"gio-oxford-xanhnhat","stock_by_size":{"L":0}}`, xác nhận bị chặn.
+Reset bằng `{"reset":true}`. Drift chỉ nằm trong RAM.
+
+Trang và các API `/demo-store/api/catalog`, `/quote`, `/confirm` chỉ bật khi
+`DEMO_MODE=1`, `AI_MODE=mock`, `SALEAI_CATALOG=mock`; cấu hình khác trả 404.
+Đây là API nội bộ của cửa hàng demo, chưa thay đổi hợp đồng API SaleAI.
+
+Xác minh ngày 01/12/2026: 182 test backend đạt, ruff và kiểm tra cú pháp JS
+sạch; correctness-reviewer PASS. HTTP local trả 200 và catalog có 54 biến thể.
+Kiểm giao diện bằng Chrome tự động bị policy chặn, chưa xác minh hiển thị
+desktop/mobile bằng trình duyệt.
+
 ## Chuẩn bị mua trên Shopee và TikTok Shop
 
 Chạy backend ở `AI_MODE=mock`, mở [Swagger UI](http://127.0.0.1:8000/docs)
