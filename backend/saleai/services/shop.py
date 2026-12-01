@@ -30,6 +30,10 @@ from saleai.schemas.shop import (
 from saleai.services import profiles, semantic, summary
 
 ORDER_NOTE = "Thanh toán MoMo trong bản demo là mô phỏng, không trừ tiền."
+NOTE_LIVE = "Shop chưa công bố phí ship qua API; bạn xác nhận phí ship và thanh toán trên trang shop."
+NOTE_FAILED = "Mẫu này không còn đạt điều kiện của bạn nên chưa thể chuẩn bị thanh toán."
+NOTE_UNAVAILABLE = "Chưa kiểm tra lại được dữ kiện của shop nên chưa chuẩn bị thanh toán."
+NOTE_NO_TOTAL = "Chưa xác minh phí ship nên chưa chuẩn bị thanh toán."
 
 
 class ShopService:
@@ -145,6 +149,16 @@ class ShopService:
             checked.status in {"unchanged", "changed"} and result.total_vnd is not None
             and offer.source != "woocommerce" and not any(check.status == "fail" for check in result.checks)
         )
+        if checked.status == "no_longer_fits" or any(check.status == "fail" for check in result.checks):
+            note = NOTE_FAILED
+        elif checked.status == "unavailable":
+            note = NOTE_UNAVAILABLE
+        elif offer.source == "woocommerce":
+            note = NOTE_LIVE
+        elif result.total_vnd is None:
+            note = NOTE_NO_TOTAL
+        else:
+            note = ORDER_NOTE
         order = PreparedOrder(
             offer_id=offer.offer_id, title=offer.title, shop_name=offer.shop_name, color_label=offer.color_label,
             size=request.size or result.recommended_size or offer.variant_size,
@@ -154,4 +168,4 @@ class ShopService:
             open_url=offer.url,
         )
         return OrderPrepareResponse(recheck_status=checked.status, order=order, checks=result.checks,
-                                    can_pay=can_pay, note=ORDER_NOTE)
+                                    can_pay=can_pay, note=note)

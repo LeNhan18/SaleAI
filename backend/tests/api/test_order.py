@@ -1,5 +1,6 @@
 import pytest
 
+from saleai.services import shop as shop_service
 from saleai.services.shop import ORDER_NOTE
 from tests.api.test_live_catalog import live_client, storefront  # noqa: F401
 from tests.api.test_shop import setup_search
@@ -40,6 +41,7 @@ def test_prepare_unchanged_then_price_drift_then_sold_out(client):
     assert client.post("/shop/demo/drift", json={"offer_id": OFFER, "stock_by_size": {"L": 0}}).is_success
     body = prepare(client, request).json()
     assert body["recheck_status"] == "no_longer_fits" and body["can_pay"] is False
+    assert body["note"] == shop_service.NOTE_FAILED
     assert any(check["status"] == "fail" for check in body["checks"])
     assert client.post("/shop/demo/drift", json={"reset": True}).is_success
 
@@ -63,6 +65,7 @@ def test_prepare_unavailable_adapter_cannot_pay(client, monkeypatch):
     monkeypatch.setattr(shop.adapter, "get_offer", broken)
     body = prepare(client, request).json()
     assert body["recheck_status"] == "unavailable" and body["can_pay"] is False
+    assert body["note"] == shop_service.NOTE_UNAVAILABLE
     assert all(check["status"] != "pass" or check["name"] in {"color", "category"} for check in body["checks"])
     # Chưa từng search → không có dữ liệu lần trước để dựng phiếu.
     other = {**request, "anon_id": "8f6c1b52-3c1e-4e0a-9d3e-999999999999"}
@@ -77,6 +80,7 @@ def test_woocommerce_offer_never_can_pay(live_client):  # noqa: F811
     assert client.post("/shop/search", json=data).is_success
     body = client.post("/shop/order/prepare", json={**data, "offer_id": "polido-10-11", "size": "L"}).json()
     assert body["can_pay"] is False and body["simulated"] is True
+    assert body["note"] == "Shop chưa công bố phí ship qua API; bạn xác nhận phí ship và thanh toán trên trang shop."
     assert body["order"]["shipping_fee_vnd"] is None and body["order"]["total_vnd"] is None
     assert body["order"]["open_url"].startswith("https://polido.vn/")
 
@@ -92,3 +96,12 @@ def test_suspicious_offer_keeps_trust_warning_on_recheck_and_cannot_be_hidden(cl
     assert body["result"]["total_vnd"] == 59000 + 25000 and not body["result"]["all_pass"]
     for item in sus:
         assert [c["reason"] for c in item["checks"] if c["name"] == "trust"] == ["price_anomaly"]
+
+
+def test_note_when_mock_shipping_is_unknown(client):
+    body = client.post("/shop/order/prepare", json={
+        "intent": {"category": "ao_thun", "color": "den", "budget_max_vnd": 500000},
+        "anon_id": "8f6c1b52-3c1e-4e0a-9d3e-aaaaaaaaaaaa", "offer_id": "mau-demo-01-den", "size": "L",
+    }).json()
+    assert body["order"]["total_vnd"] is None and body["can_pay"] is False
+    assert body["note"] == "Chưa xác minh phí ship nên chưa chuẩn bị thanh toán."
