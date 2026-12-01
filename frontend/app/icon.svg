@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="saleai-bg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E83E8C" />
+      <stop offset="55%" stop-color="#D82D8B" />
+      <stop offset="100%" stop-color="#A50064" />
+    </linearGradient>
+    <linearGradient id="saleai-face" x1="32" y1="26" x2="32" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#FFE0EF" />
+    </linearGradient>
+  </defs>
+
+  <!-- Nền bo tròn tông hồng MoMo -->
+  <rect width="64" height="64" rx="14" fill="url(#saleai-bg)" />
+
+  <!-- Quai túi mua sắm -->
+  <path
+    d="M24 23C24 16.5 27.6 13 32 13C36.4 13 40 16.5 40 23"
+    stroke="#FFF0F7"
+    stroke-width="3.8"
+    stroke-linecap="round"
+  />
+
+  <!-- Hai tai nhỏ đặc trưng linh vật SaleAI -->
+  <circle cx="17.5" cy="26" r="4.8" fill="#FF94C7" />
+  <circle cx="46.5" cy="26" r="4.8" fill="#FF94C7" />
+  <circle cx="17.5" cy="26" r="2.3" fill="#FFF0F7" />
+  <circle cx="46.5" cy="26" r="2.3" fill="#FFF0F7" />
+
+  <!-- Thân túi và khuôn mặt linh vật -->
+  <rect x="13" y="21" width="38" height="32" rx="14" fill="#FFF0F7" />
+  <rect x="17" y="26" width="30" height="23" rx="11" fill="url(#saleai-face)" />
+
+  <!-- Mắt và má hồng -->
+  <circle cx="25.5" cy="36" r="2.7" fill="#4A002D" />
+  <circle cx="38.5" cy="36" r="2.7" fill="#4A002D" />
+  <circle cx="24.6" cy="35" r="0.95" fill="#FFFFFF" />
+  <circle cx="37.6" cy="35" r="0.95" fill="#FFFFFF" />
+  <ellipse cx="22.5" cy="40.8" rx="3" ry="1.7" fill="#FF94C7" opacity="0.8" />
+  <ellipse cx="41.5" cy="40.8" rx="3" ry="1.7" fill="#FF94C7" opacity="0.8" />
+
+  <!-- Nụ cười thân thiện -->
+  <path
+    d="M28.2 41.2C29.7 43.8 34.3 43.8 35.8 41.2"
+    stroke="#A50064"
+    stroke-width="2.4"
+    stroke-linecap="round"
+  />
+
+  <!-- Ngôi sao nhỏ điểm nhấn -->
+  <path
+    d="M52 11L53.3 14.2L56.5 15.5L53.3 16.8L52 20L50.7 16.8L47.5 15.5L50.7 14.2L52 11Z"
+    fill="#FFE0EF"
+  />
+</svg>
