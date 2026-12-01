@@ -45,6 +45,22 @@ def test_category_medians_need_three_offers_and_ignore_khac():
     assert trust.category_medians(others) == {}
 
 
+def test_price_anomaly_preserves_the_fractional_median_used_at_the_boundary():
+    offers = [make(str(i), price_vnd=p) for i, p in enumerate([100000, 200000, 200001, 300000])]
+    result = trust.check(offers[0], trust.category_medians(offers)["ao_thun"])
+    assert result.reason == "price_anomaly"
+    assert result.numbers["median_price_vnd"] == 200000.5
+    assert "200.000,5đ" in result.message
+
+
+def test_unknown_shipping_prevents_cheapest_in_group_claim():
+    offers = [make("a"), make("b", price_vnd=180000), make("c", shipping_fee_vnd=None)]
+    results, _, _ = rank.run(offers, ShoppingIntent(), None)
+    cheaper = next(result for result in results if result.offer.offer_id == "b")
+    assert "Rẻ nhất trong nhóm" not in cheaper.reasons
+    assert "Rẻ hơn 20.000đ" in cheaper.reasons
+
+
 def test_low_reviews_boundary_and_null_rating():
     assert trust.check(make(review_count=9)).reason == "low_reviews"
     assert trust.check(make(review_count=10)) is None

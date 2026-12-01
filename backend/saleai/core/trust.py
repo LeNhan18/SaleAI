@@ -56,10 +56,14 @@ def check(offer: Offer, category_median: float | None = None) -> CheckResult | N
     """Một check `trust` duy nhất khi có ít nhất một dấu hiệu, ngược lại None (offer bình thường không có check này)."""
     reasons: list[tuple[str, str]] = []
     numbers: dict[str, int | float | str | None] = {}
-    if price_anomaly(offer, category_median):
+    if category_median is not None and price_anomaly(offer, category_median):
+        median_label = format_vnd(int(category_median))
+        if category_median != int(category_median):
+            # Trung vị các giá nguyên có thể lẻ nửa đồng khi số mẫu chẵn.
+            median_label = median_label.removesuffix("đ") + ",5đ"
         reasons.append(("price_anomaly", f"Giá {format_vnd(offer.price_vnd)} thấp hơn một nửa mức thường thấy "
-                                         f"({format_vnd(round(category_median or 0))}) của cùng loại"))
-        numbers.update(price_vnd=offer.price_vnd, median_price_vnd=round(category_median or 0))
+                                         f"({median_label}) của cùng loại"))
+        numbers.update(price_vnd=offer.price_vnd, median_price_vnd=category_median)
     if low_reviews(offer):
         reasons.append(("low_reviews", f"Mới có {offer.review_count} đánh giá, chưa đủ để tin"))
         numbers["review_count"] = offer.review_count

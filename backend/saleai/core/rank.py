@@ -98,7 +98,7 @@ def _partition(offers: list[Offer], intent: ShoppingIntent, profile: Profile | N
         for result in results:
             value = result.total_vnd
             if not result.all_pass and value is not None and top_total is not None and value < top_total:
-                if len(results) >= 3 and value == min(known_totals):
+                if len(results) >= 3 and len(known_totals) == len(results) and value == min(known_totals):
                     result.reasons.insert(0, "Rẻ nhất trong nhóm")
                 else:
                     result.reasons.insert(0, f"Rẻ hơn {total.format_vnd(top_total - value)}")
