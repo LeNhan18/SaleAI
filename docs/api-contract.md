@@ -1,4 +1,6 @@
-# Hợp đồng API SaleAI — v1.1 (30/11/2026)
+# Hợp đồng API SaleAI — v1.2 (01/12/2026)
+
+v1.2: thêm `POST /shop/order/prepare` (chuẩn bị đơn, thanh toán MoMo **mô phỏng**), check `trust` (cảnh báo shop/giá bất thường, chỉ xuất hiện khi có cảnh báo), ghi nhận `POST /shop/marketplaces/prepare` đã có. Không đổi trường nào của v1.1.
 
 v1.1: thêm nguồn thật WooCommerce (POLIDO/MYO/ELLY, `SALEAI_CATALOG=live`), danh mục `tui_xach`, `Offer.color` nullable + `color_unknown`, `Offer.variant_size`/`in_stock`, `SearchResponse.unavailable_shops`, `momo_voucher_vnd`, luật budget/stock cho nguồn thật. Mọi trường mới backend luôn trả về (có mặc định).
 
@@ -110,9 +112,10 @@ Mọi trường trong `measurements` có thể `null`.
 ```json
 { "name": "budget", "status": "fail", "reason": "over_budget", "message": "459.000đ + ship 55.000đ = 514.000đ, vượt 500.000đ", "numbers": { "total_vnd": 514000, "budget_max_vnd": 500000 } }
 ```
-- `name`: `"budget" | "size" | "stock" | "delivery" | "color" | "category"`.
+- `name`: `"budget" | "size" | "stock" | "delivery" | "color" | "category" | "trust"`.
+- `trust` (v1.2, chủ đề Chống lừa đảo): **chỉ thêm vào `checks` khi có cảnh báo**, luôn `status: "unverified"` (không bao giờ `fail`, không loại mẫu). Offer bình thường không có check `trust` → `checks` của ca demo giữ nguyên. Một offer có nhiều dấu hiệu → một check `trust` duy nhất, `reason` là dấu hiệu đầu tiên theo thứ tự dưới, `message` liệt kê tất cả.
 - `status`: `"pass" | "fail" | "unverified"`.
-- `reason` (mã cố định): `ok`, `over_budget`, `no_budget`, `no_size_chart`, `no_measurements`, `size_not_found`, `out_of_stock`, `stock_unknown`, `late`, `may_be_late`, `eta_unknown`, `no_deadline`, `color_mismatch`, `color_unknown`, `category_mismatch`.
+- `reason` (mã cố định): `ok`, `over_budget`, `no_budget`, `no_size_chart`, `no_measurements`, `size_not_found`, `out_of_stock`, `stock_unknown`, `late`, `may_be_late`, `eta_unknown`, `no_deadline`, `color_mismatch`, `color_unknown`, `category_mismatch`, và cho `trust`: `price_anomaly`, `low_reviews`, `url_mismatch`.
 - `message`: câu tiếng Việt do **template code** sinh (không phải LLM).
 
 ### RankedOffer
@@ -206,6 +209,34 @@ Response:
 - `status`: `"unchanged"` | `"changed"` (còn đạt) | `"no_longer_fits"` (thay đổi làm một check fail) | `"unavailable"` (adapter lỗi/quá thời gian → `result` là dữ liệu lần trước, các check liên quan `unverified`).
 - Thời gian chờ adapter tối đa 3 giây.
 
+### `POST /shop/order/prepare` (v1.2) — chuẩn bị đơn, **không có thanh toán thật**
+Request: `{ "intent": ShoppingIntent, "anon_id": "…", "temp_profile": null, "offer_id": "gio-oxford-xanhnhat", "size": "L" }`
+Backend chạy lại đúng luồng recheck rồi trả phiếu đơn; mọi con số từ `core/`, không từ LLM.
+```json
+{
+  "simulated": true,
+  "recheck_status": "unchanged",
+  "order": {
+    "offer_id": "gio-oxford-xanhnhat", "title": "Sơ mi Oxford tay dài", "shop_name": "Nhà May Gió (HƯ CẤU)",
+    "color_label": "Xanh nhạt", "size": "L",
+    "price_vnd": 399000, "shipping_fee_vnd": 30000, "verified_discount_vnd": 0, "momo_voucher_vnd": 20000,
+    "total_vnd": 409000, "eta_from": "2026-12-05", "eta_to": "2026-12-06", "return_days": 7,
+    "open_url": "https://example.com/saleai-demo/gio-oxford"
+  },
+  "checks": [ { "…": "CheckResult" } ],
+  "can_pay": true,
+  "note": "Thanh toán MoMo trong bản demo là mô phỏng, không trừ tiền."
+}
+```
+- `recheck_status`: như `/recheck`. `checks`: kết quả kiểm tra lại.
+- `can_pay` = `true` chỉ khi `recheck_status` ≠ `no_longer_fits`/`unavailable`, `total_vnd` khác `null` và không check nào `fail`. Nguồn `woocommerce` luôn `false` (chưa có phí ship) → frontend chỉ cho "Mở trang shop".
+- Không nhận và không trả thông tin thẻ/tài khoản/ví. Không có endpoint thanh toán.
+- Offer không tồn tại → 404; adapter lỗi → `recheck_status: "unavailable"`, `can_pay: false`.
+
+### `POST /shop/marketplaces/prepare` (đã có, ghi nhận ở v1.2)
+Người dùng dán link Shopee/TikTok Shop và tự nhập giá/phí ship; backend chuẩn hoá link theo danh sách host cho phép, tính tổng và trạng thái ngân sách. **Không gọi ra sàn**, tiền không được xác minh từ sàn.
+Request: `{ "category", "color", "budget_max_vnd", "candidates": [ { "url", "price_vnd", "shipping_fee_vnd" } ≤5 ] }` → Response: `{ "search_term", "destinations": [ { "marketplace": "shopee"|"tiktok_shop", "url" } ], "candidates": [ { "marketplace", "open_url", "link_kind": "product_page"|"shared_link", "price_vnd", "shipping_fee_vnd", "total_vnd", "budget_status": "pass"|"fail"|"unverified" } ], "recommended_index": int|null }`. Schema chuẩn: `backend/saleai/schemas/marketplaces.py`.
+
 ### `GET /shop/profile?anon_id=…` → `Profile` hoặc 404
 ### `PUT /shop/profile` body `Profile` → `Profile`
 ### `DELETE /shop/profile?anon_id=…` → `{"deleted": true}`
@@ -214,6 +245,7 @@ Response:
 `{ "offer_id": "gio-oxford-xanhnhat", "price_vnd": 419000, "stock_by_size": { "L": 0 } }` → `{"ok": true}`. `{"reset": true}` khôi phục catalog gốc.
 
 ## 3. Quy tắc tính (backend/saleai/core)
+- Trust (v1.2), xét theo thứ tự, chỉ thêm check khi có ít nhất một dấu hiệu: `price_anomaly` khi `price_vnd` < 50% trung vị `price_vnd` của các offer cùng `category` trong **cùng lượt tìm** (cần ≥ 3 offer cùng danh mục, không đủ thì bỏ qua luật này); `low_reviews` khi `rating` khác null và `review_count` < 10; `url_mismatch` khi host của `url` không thuộc domain của shop (mock: `example.com`; woocommerce: host shop hoặc `www.` của nó). Không ảnh hưởng `total_vnd`, không loại mẫu.
 - `total_vnd = price_vnd + shipping_fee_vnd − verified_discount_vnd − momo_voucher_vnd` (không âm). Intent không có trần → `unverified/no_budget`. `shipping_fee_vnd` null → `budget` `unverified` (reason hiện là `ok`, message "Chưa xác minh phí giao hàng và tổng tiền"), **trừ** nguồn `woocommerce` có `price_vnd` > trần → `fail/over_budget` ("Riêng giá sản phẩm đã vượt ngân sách, chưa tính phí giao hàng") — đúng vì nguồn thật không có giảm giá/voucher nên tổng chắc chắn ≥ giá.
 - Size: `need_chest = chest_cm + ease[fit]` với `ease = {om: 4, regular: 8, rong: 14}` khi `measure_type=garment`; `body` thì so trực tiếp `chest_cm`. Chọn size nhỏ nhất có `row.chest_cm ≥ need_chest`; nếu bảng có `shoulder_cm` và hồ sơ có `shoulder_cm` thì loại size có `row.shoulder_cm < shoulder_cm − 1`. Không bảng size → `unverified/no_size_chart`; không số đo → `unverified/no_measurements`; không size nào đủ → `fail/size_not_found`.
 - Stock: theo `recommended_size` của đúng offer (màu đã cố định). `0` → `fail/out_of_stock`; khoá không có hoặc `stock_by_size` null → `unverified/stock_unknown`. Nguồn `woocommerce`: khi `stock_by_size` null nhưng `in_stock` có giá trị và size cần kiểm là `null` hoặc trùng `variant_size` → `in_stock` true = `pass`, false = `fail/out_of_stock`; còn lại `unverified/stock_unknown` (trạng thái chung của sản phẩm nhiều lựa chọn không chứng minh còn một size cụ thể).
