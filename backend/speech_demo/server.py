@@ -20,6 +20,7 @@ from faster_whisper import WhisperModel
 
 RATE = 16000
 MAX_SAMPLES = 30 * RATE
+UPLOAD_TIMEOUT = 10.0
 ASSETS = Path(__file__).parent
 Emit = Callable[..., None]
 BUSY = "Đang xử lý lượt khác. Hãy thử lại khi đã xong."
@@ -217,6 +218,28 @@ class Handler(BaseHTTPRequestHandler):
         path = self.server.samples / name if self.server.samples else None
         return path if path and path.is_file() and path.stat().st_size <= MAX_SAMPLES * 2 + 1024 else None
 
+    def read_body(self, length: int) -> bytes:
+        deadline = perf_counter() + UPLOAD_TIMEOUT
+        original_timeout = self.connection.gettimeout()
+        data = bytearray()
+        try:
+            while len(data) < length:
+                remaining = deadline - perf_counter()
+                if remaining <= 0:
+                    raise TimeoutError
+                self.connection.settimeout(remaining)
+                chunk = self.rfile.read1(min(length - len(data), 65536))
+                if not chunk:
+                    raise EOFError
+                data.extend(chunk)
+            return bytes(data)
+        finally:
+            self.connection.settimeout(original_timeout)
+
+    def upload_timeout(self) -> None:
+        self.close_connection = True
+        self.error(408, "Tải âm thanh quá lâu; hãy thử lại.")
+
     def do_POST(self) -> None:
         if not self.allowed():
             return
@@ -246,7 +269,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.error(409, BUSY)
                 return
             try:
-                audio = read_wav(self.rfile.read(length))
+                audio = read_wav(self.read_body(length))
+            except TimeoutError:
+                self.upload_timeout()
+                return
             except (EOFError, OSError, ValueError, wave.Error):
                 self.error(422, "Cần WAV PCM 16-bit, mono, 16 kHz và dài tối đa 30 giây.")
                 return
@@ -288,8 +314,12 @@ class Handler(BaseHTTPRequestHandler):
         if (chunk and not (0 < length <= RATE * 2 and length % 2 == 0)) or (not chunk and length != 0):
             self.error(422, "Gói âm thanh không hợp lệ.")
             return
-        pcm = self.rfile.read(length)
-        if len(pcm) != length:
+        try:
+            pcm = self.read_body(length)
+        except TimeoutError:
+            self.upload_timeout()
+            return
+        except (EOFError, OSError):
             self.error(422, "Gói âm thanh bị thiếu.")
             return
         models = self.server.models

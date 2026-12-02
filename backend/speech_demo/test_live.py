@@ -3,11 +3,12 @@
 import json
 import unittest
 from http.client import HTTPConnection
-from threading import Lock, Thread
-from unittest.mock import Mock
+from threading import Event, Lock, Thread
+from unittest.mock import Mock, patch
 
 import numpy as np
 
+from speech_demo import server as speech_server
 from speech_demo.server import MAX_SAMPLES, RATE, DemoServer
 
 
@@ -93,3 +94,71 @@ class LiveTest(unittest.TestCase):
             self.assertEqual(self.post("/live/chunk", body=bytes(2 * RATE), token=token, offset=offset)[0], 200)
         self.assertEqual(self.post("/live/chunk", token=token, offset=MAX_SAMPLES, body=b"\0\0")[0], 413)
         self.assertIsNone(self.server.live)
+
+    def test_stalled_upload_expires_and_releases_model_lock(self):
+        with patch.object(speech_server, "UPLOAD_TIMEOUT", 0.05):
+            conn = HTTPConnection("127.0.0.1", self.server.server_port, timeout=1)
+            try:
+                conn.putrequest("POST", "/compare/fast")
+                conn.putheader("Content-Type", "audio/wav")
+                conn.putheader("Content-Length", "100")
+                conn.endheaders(b"x")
+                response = conn.getresponse()
+                self.assertEqual(response.status, 408)
+                response.read()
+            finally:
+                conn.close()
+        self.assertTrue(self.models.lock.acquire(timeout=1))
+        self.models.lock.release()
+        self.assertEqual(self.post("/live/cancel", token=self.start())[0], 200)
+
+    def test_deadline_expires_even_when_upload_keeps_sending_bytes(self):
+        stop = Event()
+        with patch.object(speech_server, "UPLOAD_TIMEOUT", 0.1):
+            conn = HTTPConnection("127.0.0.1", self.server.server_port, timeout=1)
+            conn.putrequest("POST", "/compare/fast")
+            conn.putheader("Content-Type", "audio/wav")
+            conn.putheader("Content-Length", "1000")
+            conn.endheaders(b"x")
+            wire = conn.sock
+
+            def drip():
+                while not stop.wait(0.01):
+                    try:
+                        wire.sendall(b"x")
+                    except OSError:
+                        return
+
+            sender = Thread(target=drip)
+            sender.start()
+            try:
+                response = conn.getresponse()
+                self.assertEqual(response.status, 408)
+                response.read()
+            finally:
+                stop.set()
+                sender.join(timeout=1)
+                conn.close()
+        self.models.zipformer.assert_not_called()
+        self.models.faster_whisper.assert_not_called()
+        self.assertTrue(self.models.lock.acquire(timeout=1))
+        self.models.lock.release()
+
+    def test_live_upload_timeout_does_not_cancel_another_session(self):
+        token = self.start()
+        with patch.object(speech_server, "UPLOAD_TIMEOUT", 0.05):
+            conn = HTTPConnection("127.0.0.1", self.server.server_port, timeout=1)
+            try:
+                conn.putrequest("POST", "/live/chunk")
+                conn.putheader("Content-Type", "application/octet-stream")
+                conn.putheader("Content-Length", "2")
+                conn.putheader("X-Speech-Session", "another")
+                conn.endheaders(b"x")
+                response = conn.getresponse()
+                self.assertEqual(response.status, 408)
+                response.read()
+            finally:
+                conn.close()
+        self.assertEqual(self.server.live.token, token)
+        self.stream.accept.assert_not_called()
+        self.assertEqual(self.post("/live/cancel", token=token)[0], 200)

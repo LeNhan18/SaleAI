@@ -7,6 +7,11 @@ kết quả cuối của Zipformer và chạy Whisper trên cùng đoạn, tối
 Tệp và câu mẫu hỗ trợ phát lại theo thời gian thực để so độ trễ. Âm thanh
 và bản chép chỉ nằm trong bộ nhớ. Server lắng nghe trên loopback.
 
+Body âm thanh có thời hạn tải lên 10 giây, kể cả khi dữ liệu tiếp tục đến
+nhỏ giọt. Quá hạn trả HTTP 408 và giải phóng khóa xử lý. Bản ghi hợp lệ
+có thể dài tối đa 30 giây. Phiên micro khác giữ nguyên nếu một lượt tải
+thiếu token hoặc sai token bị timeout trước khi xác minh phiên.
+
 Chuẩn bị Python 3.12 trong venv riêng. Hai runtime dưới đây cần để chạy trọng số
 ONNX và CTranslate2. PyAV 16.1.0 khớp với bản faster-whisper đã thử:
 
