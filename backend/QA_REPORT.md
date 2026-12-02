@@ -159,3 +159,22 @@ container nối Qwen thật qua host.docker.internal đều hoàn thành demo 8 
 Container cùng volume tạm đã được dọn sau phép kiểm. Image cơ sở này chỉ
 cài phụ thuộc backend text; speech/OCR local và trọng số cần cấu hình riêng.
 Docker Desktop được mở để kiểm local, rồi dừng khi không còn container chạy.
+
+## Địa chỉ local trong phiên kiểm thử
+
+| Dịch vụ | Địa chỉ | Kết quả gần nhất |
+|---|---|---|
+| Chợ Mây với catalog hư cấu | http://127.0.0.1:8010/demo-store/ | HTTP 200 |
+| Speech Lab, Zipformer và Whisper CPU | http://127.0.0.1:8012/ | Hai model trả kết quả trên cùng mẫu tổng hợp |
+| API Qwen thật và OCR từ xa, catalog mock | http://127.0.0.1:8015/docs | Demo HTTP 8 bước đạt |
+| Frontend bản build dùng mock | http://127.0.0.1:3011/ | HTTP 200 |
+
+Hai tiến trình API thử cũ ở cổng 8013 và 8014 đã được dừng. Tệp hồ sơ của
+chúng giữ trên đĩa. API chính đang dùng cổng 8015. Speech Lab đã chạy lại
+ba test HTTP riêng và kiểm cú pháp cả ba script JavaScript. Lượt gọi thực
+đã xác nhận mở micro, hủy và mở lại phiên, cùng kiểm tra origin từ chối
+nguồn khác. Âm thanh tổng hợp được đọc từ mẫu đã chuẩn bị; lượt kiểm không
+tạo file âm thanh hoặc log bản chép mới.
+
+Các URL này thuộc tiến trình local đã mở trong phiên, có thể cần khởi động
+lại theo DEVELOPMENT.md và speech_demo/README.md sau khi tắt máy.
