@@ -53,9 +53,17 @@ async function api(path, body) {
   return data;
 }
 
+function searchWords(text) {
+  return text.toLocaleLowerCase("vi").normalize("NFD").replace(/\p{M}/gu, "")
+    .replace(/đ/g, "d").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
 function render() {
-  const text = $("#search").value.trim().toLocaleLowerCase("vi");
-  const rows = products.filter(p => (!category || p.category === category) && `${p.title} ${p.shop_name} ${p.color_label}`.toLocaleLowerCase("vi").includes(text));
+  const words = searchWords($("#search").value).split(" ").filter(Boolean);
+  const rows = products.filter(product => {
+    const text = searchWords([product.title, product.shop_name, product.color_label, product.material || ""].join(" "));
+    return (!category || product.category === category) && words.every(word => text.includes(word));
+  });
   const grid = $("#products"); grid.replaceChildren();
   $("#load-status").textContent = rows.length ? "Giá niêm yết bên dưới. Phí ship và ưu đãi hiển thị khi kiểm tra đơn." : "Chưa có sản phẩm phù hợp. Thử từ khóa hoặc danh mục khác.";
   for (const product of rows) {

@@ -101,6 +101,8 @@ Size do người dùng chọn, độ vừa vẫn chưa xác minh khi chưa có s
 Không lưu đơn, không thu tiền, không trừ tồn kho hoặc giữ hàng.
 Phiếu mua chỉ có một sản phẩm, một biến thể mỗi lượt.
 
+- Tìm theo tên, màu, chất liệu hoặc cửa hàng, có dấu hoặc không dấu.
+  Nhiều từ tìm có thể nằm ở các vị trí khác nhau, ví dụ `xanh so mi`.
 - Chọn 2–3 biến thể để so sánh cùng size theo tổng cả ship, thời hạn đổi trả
   hoặc ngày giao. Khi ưu tiên giao sớm, hệ thống dùng ngày muộn nhất trong
   khoảng giao của từng món. Kết quả hiển thị tồn kho, dữ kiện thiếu và cảnh báo.
