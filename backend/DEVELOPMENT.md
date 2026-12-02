@@ -202,6 +202,11 @@ Chỉ tạo venv khi chưa có. Không đọc/tạo `.env`. SQLite tự tạo kh
 snapshot recheck trong RAM. Snapshot có TTL 5 phút, giới hạn 512 bản ghi; khi
 không có snapshot trước đó, recheck vẫn kiểm dữ kiện hiện tại nhưng không có
 baseline để liệt kê thay đổi. Không có `anon_id` thì không ghi snapshot dùng chung.
+Mỗi kết nối SQLite bật `secure_delete=ON` để ghi đè nội dung bản ghi bị xóa
+hoặc thay thế trong tệp dữ liệu đang dùng. Phản hồi hồ sơ thành công có
+`Cache-Control: no-store`. Phạm vi kiểm thử là cơ sở dữ liệu SQLite mặc định
+với journal DELETE. Bản sao lưu, lịch sử snapshot ổ đĩa và WAL cấu hình ngoài
+ứng dụng cần có chính sách xóa riêng.
 
 ## Xác minh
 

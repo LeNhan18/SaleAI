@@ -7,7 +7,7 @@ from pathlib import Path
 
 from fastapi import HTTPException
 from pydantic import ValidationError
-from sqlalchemy import Engine
+from sqlalchemy import Engine, event
 from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Field, Session, SQLModel, create_engine
 
@@ -25,6 +25,15 @@ def initialize(path: Path) -> Engine:
     engine = create_engine(
         "sqlite:///" + path.as_posix(), hide_parameters=True, connect_args={"check_same_thread": False}
     )
+
+    @event.listens_for(engine, "connect")
+    def protect_deleted_payload(connection, _record) -> None:
+        cursor = connection.cursor()
+        try:
+            cursor.execute("PRAGMA secure_delete=ON")
+        finally:
+            cursor.close()
+
     SQLModel.metadata.create_all(engine)
     return engine
 

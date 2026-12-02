@@ -1,10 +1,15 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
 from saleai.schemas.shop import UUID_PATTERN, Profile
 from saleai.services import profiles
 from saleai.services.ratelimit import rate_limit
 
-router = APIRouter(prefix="/shop/profile", dependencies=[Depends(rate_limit)])
+
+def prevent_profile_cache(response: Response) -> None:
+    response.headers["Cache-Control"] = "no-store"
+
+
+router = APIRouter(prefix="/shop/profile", dependencies=[Depends(rate_limit), Depends(prevent_profile_cache)])
 
 
 @router.get("", response_model=Profile)
