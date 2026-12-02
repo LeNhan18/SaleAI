@@ -23,6 +23,11 @@ function element(tag, className, text) {
   return node;
 }
 
+function checkLine(check) {
+  const labels = {pass:"Đạt", fail:"Không đạt", unverified:"Chưa xác minh"};
+  return element("div", "check " + check.status, labels[check.status] + " · " + check.message);
+}
+
 function illustration(product) {
   const colors = {trang:"#fffdf7",xanh_nhat:"#98c7dc",xanh_navy:"#334c73",den:"#3e454c",xam:"#a5afb6",be:"#d2ba97",hong:"#deaeb8"};
   const fill = colors[product.color] || "#afc6b0";
@@ -173,6 +178,90 @@ async function compareProducts(event) {
   }
 }
 
+function readFitProfile(form) {
+  if (!form.checkValidity()) {
+    form.closest("details").open = true;
+    form.reportValidity();
+    throw new Error("Kiểm tra lại các số đo để thử size.");
+  }
+  return {
+    chest_cm: form.elements.chest_cm.valueAsNumber,
+    shoulder_cm: form.elements.shoulder_cm.value === "" ? null : form.elements.shoulder_cm.valueAsNumber,
+    fit: form.elements.fit.value,
+  };
+}
+
+function fitPanel(product, sizeSelect, invalidateQuote) {
+  const panel = element("details", "fit-panel");
+  const form = element("form");
+  form.id = "fit-form";
+  form.autocomplete = "off";
+  const fields = element("div", "fit-fields");
+  const choices = element("select");
+  choices.name = "fit";
+  for (const [value, label] of [["regular", "Vừa"], ["om", "Ôm"], ["rong", "Rộng"]]) {
+    choices.add(new Option(label, value));
+  }
+  for (const [name, label] of [["chest_cm", "Vòng ngực (cm)"], ["shoulder_cm", "Rộng vai (cm, tùy chọn)"]]) {
+    const field = element("label", "field", label);
+    const input = element("input");
+    input.name = name;
+    input.type = "number";
+    input.inputMode = "decimal";
+    input.step = "any";
+    input.min = "0";
+    input.required = name === "chest_cm";
+    field.append(input);
+    fields.append(field);
+  }
+  const fitLabel = element("label", "field", "Form áo");
+  fitLabel.append(choices);
+  fields.append(fitLabel);
+  const check = element("button", "fit-action", "Đối chiếu bảng size");
+  check.type = "submit";
+  const report = element("div");
+  report.setAttribute("role", "status");
+  form.append(fields, check);
+  panel.append(element("summary", "", "Thử size áo theo số đo"), form, report);
+  let revision = 0;
+  function invalidateFit() {
+    revision++;
+    report.replaceChildren();
+    check.disabled = false;
+    invalidateQuote();
+  }
+  form.addEventListener("input", invalidateFit);
+  form.addEventListener("change", invalidateFit);
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const token = ++revision;
+    const isCurrent = () => revision === token && dialog.open && panel.isConnected;
+    check.disabled = true;
+    report.textContent = "Đang đối chiếu bảng size…";
+    try {
+      const result = await api("fit", {offer_id: product.offer_id, fit_profile: readFitProfile(form)});
+      if (!isCurrent()) return;
+      report.replaceChildren(checkLine(result.fit_check));
+      if (result.stock) report.append(checkLine(result.stock));
+      if (result.recommended_size && result.fit_check.status === "pass" && result.stock?.status === "pass") {
+        const apply = element("button", "fit-action", "Chọn size " + result.recommended_size);
+        apply.type = "button";
+        apply.addEventListener("click", () => {
+          sizeSelect.value = result.recommended_size;
+          sizeSelect.dispatchEvent(new Event("change"));
+          sizeSelect.focus();
+        });
+        report.append(apply);
+      }
+    } catch (error) {
+      if (isCurrent()) report.textContent = error.message;
+    } finally {
+      if (isCurrent()) check.disabled = false;
+    }
+  });
+  return panel;
+}
+
 function openProduct(product) {
   version++; selected = product; currentQuote = null;
   const content = $("#detail-content"); content.replaceChildren();
@@ -193,10 +282,12 @@ function openProduct(product) {
   const placeholder = element("option", "", "Chọn size của bạn"); placeholder.value = ""; sizeSelect.append(placeholder);
   for (const size of product.sizes) {const option = element("option", "", size); option.value = size; sizeSelect.append(option);}
   sizeLabel.append(sizeSelect); info.append(sizeLabel);
+  const supportsFit = ["ao_so_mi", "ao_thun"].includes(product.category);
+  if (supportsFit) info.append(fitPanel(product, sizeSelect, invalidate));
   const budgetLabel = element("label", "field", "Ngân sách cả ship (VND, tùy chọn)");
   const budgetInput = element("input"); budgetInput.id = "budget"; budgetInput.type = "number"; budgetInput.min = "0"; budgetInput.step = "1"; budgetInput.placeholder = "Ví dụ: 500000";
   budgetLabel.append(budgetInput); info.append(budgetLabel);
-  info.append(element("p", "muted", "Size do bạn chọn. Cửa hàng chưa có số đo để xác nhận độ vừa."));
+  if (!supportsFit) info.append(element("p", "muted", "Size do bạn chọn. Cửa hàng chưa có số đo để xác nhận độ vừa."));
   const inspect = element("button", "primary full", "Kiểm tra đơn"); inspect.type = "button"; inspect.addEventListener("click", inspectOrder); info.append(inspect);
   const message = element("p", "error"); message.id = "order-error"; message.setAttribute("role", "alert"); info.append(message);
   layout.append(visual, info); content.append(layout);
@@ -211,7 +302,12 @@ function requestBody() {
   if (!size) throw new Error("Hãy chọn size trước khi kiểm tra đơn.");
   const budget = raw === "" ? null : Number(raw);
   if (budget !== null && (!Number.isSafeInteger(budget) || budget < 0)) throw new Error("Ngân sách cần là số nguyên VND không âm.");
-  return {offer_id:selected.offer_id, size, budget_max_vnd:budget};
+  const body = {offer_id:selected.offer_id, size, budget_max_vnd:budget};
+  const fitForm = $("#fit-form");
+  if (fitForm && [fitForm.elements.chest_cm, fitForm.elements.shoulder_cm].some(input => input.value !== "" || input.validity.badInput)) {
+    body.fit_profile = readFitProfile(fitForm);
+  }
+  return body;
 }
 
 async function inspectOrder(event) {
@@ -229,11 +325,10 @@ function renderQuote(result) {
   for (const [label, key] of priceFields) {
     const row = element("div", key === "total_vnd" ? "money-row total" : "money-row"); row.append(element("span", "", label), element("span", "", money(result[key]))); box.append(row);
   }
-  const statuses = {pass:"Đạt",fail:"Không đạt",unverified:"Chưa xác minh"};
-  for (const check of result.checks) box.append(element("div", "check " + check.status, `${statuses[check.status]} · ${check.message}`));
+  for (const check of result.checks) box.append(checkLine(check));
   box.append(element("p", "notice", result.notice));
   if (result.can_confirm) {const button = element("button", "primary full", "Xác nhận đơn mô phỏng"); button.addEventListener("click", confirmOrder); box.append(button);}
-  else box.append(element("p", "error", "Chưa thể xác nhận. Chọn biến thể còn hàng, có phí ship và nằm trong ngân sách."));
+  else box.append(element("p", "error", "Chưa thể xác nhận. Xem các điều kiện trên phiếu."));
 }
 
 async function confirmOrder(event) {
@@ -261,7 +356,13 @@ comparison.addEventListener("close", () => {
   // Sự kiện close được xếp hàng. Hộp thoại có thể đã mở lại cho lượt mới.
   if (!comparison.open) clearComparison();
 });
-dialog.addEventListener("close", () => {version++; currentQuote = null;});
+dialog.addEventListener("close", () => {
+  if (dialog.open) return;
+  version++;
+  currentQuote = null;
+  selected = null;
+  $("#detail-content").replaceChildren();
+});
 $("#search").addEventListener("input", render);
 for (const button of document.querySelectorAll("[data-category]")) button.addEventListener("click", () => {
   category = button.dataset.category;

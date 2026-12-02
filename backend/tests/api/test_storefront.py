@@ -8,6 +8,7 @@ from saleai.main import create_app
 
 BODY = {"offer_id": "gio-oxford-xanhnhat", "size": "L", "budget_max_vnd": 500000}
 COMPARE = {"offer_ids": [BODY["offer_id"], "pho-congso-trang"], "size": "L", "priority": "total"}
+FIT_PROFILE = {"chest_cm": 92, "shoulder_cm": 44, "fit": "regular"}
 
 
 def test_compare_uses_fresh_catalog_with_shipping_and_discounts(client):
@@ -70,6 +71,47 @@ def test_confirmation_rechecks_price_and_stock(client):
     assert client.post("/demo-store/api/confirm", json={**BODY, "expected_total_vnd": 429000}).status_code == 409
 
 
+def test_fit_preview_uses_each_shops_chart_and_color_stock(client):
+    response = client.post("/demo-store/api/fit", json={"offer_id": BODY["offer_id"], "fit_profile": FIT_PROFILE})
+    assert response.status_code == 200 and response.headers["Cache-Control"] == "no-store"
+    result = response.json()
+    assert result["recommended_size"] == "L"
+    assert result["fit_check"]["numbers"] == {"size": "L", "need_chest_cm": 100, "row_chest_cm": 102}
+    assert result["stock"]["numbers"]["stock"] == 3
+    slim = client.post("/demo-store/api/fit", json={"offer_id": "moc-slim-trang", "fit_profile": FIT_PROFILE})
+    assert slim.status_code == 200
+    assert slim.json()["recommended_size"] == "XL"
+    assert slim.json()["stock"]["status"] == "fail"
+
+
+def test_fit_quote_and_confirm_verify_selected_size_again(client, monkeypatch):
+    fitted = {**BODY, "fit_profile": FIT_PROFILE}
+    quote = client.post("/demo-store/api/quote", json=fitted).json()
+    assert quote["can_confirm"] is True and quote["total_vnd"] == 409000
+    small = {**fitted, "size": "M"}
+    quote_small = client.post("/demo-store/api/quote", json=small).json()
+    assert next(check for check in quote_small["checks"] if check["name"] == "size")["status"] == "fail"
+    assert quote_small["can_confirm"] is False
+    assert client.post("/demo-store/api/confirm", json={**small, "expected_total_vnd": 409000}).status_code == 409
+    confirm = {**fitted, "expected_total_vnd": 409000}
+    assert client.post("/demo-store/api/confirm", json=confirm).status_code == 200
+    adapter = client.app.state.shop.adapter
+    original = adapter.get_offer(BODY["offer_id"], settings.today)
+    monkeypatch.setattr(adapter, "list_offers", lambda day: [original.model_copy(update={"size_chart": None})])
+    assert client.post("/demo-store/api/confirm", json=confirm).status_code == 409
+
+
+def test_fit_ignores_unsupported_categories_and_rejects_invalid_measurements(client):
+    products = client.get("/demo-store/api/catalog").json()["products"]
+    trousers = next(product for product in products if product["category"] == "quan_tay" and product["sizes"])
+    fit = {"offer_id": trousers["offer_id"], "fit_profile": FIT_PROFILE}
+    assert client.post("/demo-store/api/fit", json=fit).status_code == 422
+    assert client.post("/demo-store/api/quote", json={**fit, "size": trousers["sizes"][0]}).status_code == 422
+    for invalid in [True, "92", 0, 250]:
+        body = {"offer_id": BODY["offer_id"], "fit_profile": {**FIT_PROFILE, "chest_cm": invalid}}
+        assert client.post("/demo-store/api/fit", json=body).status_code == 422
+
+
 @pytest.mark.parametrize("updates", [{"shipping_fee_vnd": None}, {"stock_by_size": None}])
 def test_api_blocks_confirmation_when_data_is_missing(client, monkeypatch, updates):
     adapter = client.app.state.shop.adapter
@@ -106,4 +148,6 @@ def test_store_disabled_outside_explicit_mock_demo(tmp_path, config):
             assert client.get(path).status_code == 404
         assert client.post("/demo-store/api/quote", json=BODY).status_code == 404
         assert client.post("/demo-store/api/compare", json=COMPARE).status_code == 404
+        assert client.post("/demo-store/api/fit", json={"offer_id": BODY["offer_id"], "fit_profile": FIT_PROFILE}
+                           ).status_code == 404
         assert client.post("/demo-store/api/confirm", json={**BODY, "expected_total_vnd": 409000}).status_code == 404

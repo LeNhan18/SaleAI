@@ -2,10 +2,11 @@
 
 from typing import Literal
 
-from saleai.core import rank, stock, total, trust
-from saleai.schemas.shop import Offer, ShoppingIntent
+from saleai.core import rank, size, stock, total, trust
+from saleai.schemas.shop import CheckResult, Fit, Measurements, Offer, ShoppingIntent
 
 ComparePriority = Literal["total", "returns", "delivery"]
+FIT_CATEGORIES = {"ao_so_mi", "ao_thun"}
 COMPARE_CRITERIA = {
     "total": "tổng cả ship thấp nhất",
     "returns": "thời hạn đổi trả dài nhất",
@@ -40,22 +41,59 @@ def _price_fields(offer: Offer) -> dict[str, int | None]:
     }
 
 
+def _require_shoulder(
+    offer: Offer, chosen: str, measurements: Measurements, check: CheckResult,
+) -> CheckResult:
+    if measurements.shoulder_cm is not None and check.status == "pass" and offer.size_chart is not None:
+        if any(row.size == chosen and row.shoulder_cm is None for row in offer.size_chart.rows):
+            return CheckResult(
+                name="size", status="unverified", reason="no_size_chart",
+                message="Bảng size chưa có số đo vai của size này.",
+            )
+    return check
+
+
 def quote(
     offer: Offer, selected_size: str, budget: int | None, category_median: trust.MedianPrice | None = None,
+    *, measurements: Measurements | None = None, fit: Fit | None = None,
 ) -> dict:
     result = rank.evaluate(offer, ShoppingIntent(budget_max_vnd=budget), None, selected_size, category_median)
-    inventory = next(check for check in result.checks if check.name == "stock")
+    checks = result.checks
+    fit_check = next(check for check in checks if check.name == "size")
+    if measurements is not None and fit_check.status != "fail":
+        _, _, _, fit_check = size.verify_selected(offer.size_chart, measurements, fit, selected_size)
+        fit_check = _require_shoulder(offer, selected_size, measurements, fit_check)
+        checks = [fit_check if check.name == "size" else check for check in checks]
+    fit_verified = measurements is None or fit_check.status == "pass"
+    inventory = next(check for check in checks if check.name == "stock")
     ready = result.total_vnd is not None and inventory.status == "pass" and not any(
-        check.status == "fail" for check in result.checks
-    )
+        check.status == "fail" for check in checks
+    ) and fit_verified
+    notice = "Đơn mô phỏng, không thanh toán, không giữ hàng."
+    if measurements is None:
+        notice += " Chưa xác nhận độ vừa khi chưa có số đo."
     return {
         "simulated": True,
         "offer_id": offer.offer_id,
         "selected_size": selected_size,
         **_price_fields(offer),
-        "checks": [check.model_dump(mode="json") for check in result.checks],
+        "checks": [check.model_dump(mode="json") for check in checks],
         "can_confirm": ready,
-        "notice": "Đơn mô phỏng, không thanh toán, không giữ hàng. Chưa xác nhận độ vừa khi chưa có số đo.",
+        "notice": notice,
+    }
+
+
+def fit_preview(offer: Offer, measurements: Measurements, fit: Fit) -> dict:
+    recommended, _, _, fit_check = size.recommend(offer.size_chart, measurements, fit)
+    if recommended is not None:
+        fit_check = _require_shoulder(offer, recommended, measurements, fit_check)
+        if fit_check.status != "pass":
+            recommended = None
+    inventory = stock.check(offer, recommended) if recommended is not None else None
+    return {
+        "recommended_size": recommended,
+        "fit_check": fit_check.model_dump(mode="json"),
+        "stock": inventory.model_dump(mode="json") if inventory is not None else None,
     }
 
 

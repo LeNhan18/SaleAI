@@ -97,6 +97,11 @@ Phiếu mua chỉ có một sản phẩm, một biến thể mỗi lượt.
 - Chọn 2–3 biến thể để so sánh cùng size theo tổng cả ship, thời hạn đổi trả
   hoặc ngày giao. Khi ưu tiên giao sớm, hệ thống dùng ngày muộn nhất trong
   khoảng giao của từng món. Kết quả hiển thị tồn kho, dữ kiện thiếu và cảnh báo.
+- Mở **Thử size áo theo số đo** với sơ mi hoặc áo thun. Nhập vòng ngực, rộng
+  vai nếu có và form áo. Chợ Mây đối chiếu bảng riêng của shop rồi kiểm tồn
+  kho đúng màu. Thử vòng ngực 92 cm, vai 44 cm, form vừa với Oxford xanh nhạt
+  và Slim trắng để thấy size L và XL. Phiếu mua kiểm lại size đã chọn nếu
+  có số đo. Số đo chỉ dùng trong hộp chi tiết đang mở.
 - Mở [Phối đồ](http://127.0.0.1:8010/demo-store/outfit) để chọn size áo,
   size quần và ngân sách chung. Tổng gồm hai phí giao riêng và giảm giá đã xác
   minh. Voucher MoMo được kiểm tra khi mở từng món.
@@ -117,7 +122,7 @@ xác nhận phiếu cũ. Hệ thống yêu cầu kiểm tra lại giá. Với
 `{"offer_id":"gio-oxford-xanhnhat","stock_by_size":{"L":0}}`, xác nhận bị chặn.
 Reset bằng `{"reset":true}`. Drift chỉ nằm trong RAM.
 
-Trang và các API `/demo-store/api/catalog`, `/quote`, `/confirm` chỉ bật khi
+Trang và các API `/demo-store/api/catalog`, `/fit`, `/quote`, `/confirm` chỉ bật khi
 `DEMO_MODE=1`, `AI_MODE=mock`, `SALEAI_CATALOG=mock`; cấu hình khác trả 404.
 Đây là API nội bộ của cửa hàng demo, chưa thay đổi hợp đồng API SaleAI.
 

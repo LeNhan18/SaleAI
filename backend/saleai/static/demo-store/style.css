@@ -25,3 +25,9 @@
 .compare-table thead th { background: #edf3f1; }
 .compare-table th:first-child { min-width: 86px; }
 .compare-table .preferred { display: inline-block; background: #d4e9de; color: #1a503c; font-weight: 700; margin-top: 6px; padding: 2px 7px; border-radius: 4px; }
+.fit-panel { padding: 12px 14px; border: 1px solid #cfdddb; border-radius: 8px; }
+.fit-panel summary { color: var(--navy); font-weight: 650; cursor: pointer; }
+.fit-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 10px; }
+.fit-fields .field { margin: 12px 0; }
+.fit-action { padding: 9px 14px; border: 1px solid #52736c; border-radius: 7px; color: var(--navy); background: #edf3f1; font-weight: 650; }
+.fit-action:disabled { opacity: .6; cursor: wait; }

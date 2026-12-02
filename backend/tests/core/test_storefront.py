@@ -4,6 +4,7 @@ import pytest
 
 from saleai.adapters.mock_catalog import MockMarketplaceAdapter
 from saleai.core import storefront
+from saleai.schemas.shop import Measurements
 
 
 @pytest.fixture
@@ -20,6 +21,41 @@ def test_quote_total_budget_and_unknown_fit(offer):
     assert checks["size"]["status"] == "unverified"
     assert checks["stock"]["numbers"]["stock"] == 3
     assert storefront.quote(offer, "L", 408999)["can_confirm"] is False
+
+
+def test_fit_preview_checks_the_shops_chart_then_exact_color_stock(offer):
+    body = Measurements(chest_cm=92, shoulder_cm=44)
+    result = storefront.fit_preview(offer, body, "regular")
+    assert result["recommended_size"] == "L"
+    assert result["fit_check"]["numbers"] == {"size": "L", "need_chest_cm": 100, "row_chest_cm": 102}
+    assert result["stock"]["numbers"]["stock"] == 3
+    slim = MockMarketplaceAdapter().get_offer("moc-slim-trang", date(2026, 12, 4))
+    sold_out = storefront.fit_preview(slim, body, "regular")
+    assert sold_out["recommended_size"] == "XL" and sold_out["stock"]["status"] == "fail"
+
+
+def test_quote_checks_selected_size_and_keeps_an_unknown_fit_unverified(offer):
+    body = Measurements(chest_cm=92, shoulder_cm=44)
+    assert storefront.quote(offer, "L", None, measurements=body, fit="regular")["can_confirm"] is True
+    too_small = storefront.quote(offer, "M", None, measurements=body, fit="regular")
+    assert not too_small["can_confirm"] and too_small["checks"][1]["status"] == "fail"
+    unknown = offer.model_copy(update={"size_chart": None})
+    quote = storefront.quote(unknown, "L", None, measurements=body, fit="regular")
+    assert not quote["can_confirm"] and quote["checks"][1]["status"] == "unverified"
+
+
+def test_optional_shoulder_stays_unverified_when_the_shops_chart_is_missing_it(offer):
+    chart = offer.size_chart.model_copy(
+        update={"rows": [row.model_copy(update={"shoulder_cm": None}) for row in offer.size_chart.rows]},
+    )
+    incomplete = offer.model_copy(update={"size_chart": chart})
+    body = Measurements(chest_cm=92, shoulder_cm=44)
+    preview = storefront.fit_preview(incomplete, body, "regular")
+    assert preview["fit_check"]["status"] == "unverified" and preview["recommended_size"] is None
+    quote = storefront.quote(incomplete, "L", None, measurements=body, fit="regular")
+    assert not quote["can_confirm"] and quote["checks"][1]["status"] == "unverified"
+    chest_only = storefront.fit_preview(incomplete, Measurements(chest_cm=92), "regular")
+    assert chest_only["recommended_size"] == "L"
 
 
 @pytest.mark.parametrize("updates", [
