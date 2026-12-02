@@ -4,7 +4,7 @@ from io import BytesIO
 from types import SimpleNamespace
 
 import pytest
-from PIL import Image
+from PIL import Image, PngImagePlugin
 
 from saleai.ai import ocr
 from saleai.ai.errors import AIUnavailable, ImageInputError
@@ -32,6 +32,35 @@ def test_decode_png_jpeg_signature_and_dimensions():
     ]:
         with pytest.raises(ImageInputError):
             ocr.decode_image(data, mime)
+
+
+@pytest.mark.parametrize("values", [
+    ["x" * (ocr.MAX_PNG_TEXT_CHUNK + 1)],
+    ["x" * 50_000] * 3,
+])
+def test_png_compressed_text_limits_apply_before_pixel_decode(values):
+    metadata = PngImagePlugin.PngInfo()
+    for index, value in enumerate(values):
+        metadata.add_text(f"synthetic-{index}", value, zip=True)
+    encoded = BytesIO()
+    with Image.new("RGB", (8, 8), "white") as image:
+        image.save(encoded, format="PNG", pnginfo=metadata)
+    assert len(encoded.getvalue()) < 4096
+    with pytest.raises(ImageInputError):
+        ocr.decode_image(encoded.getvalue(), "image/png")
+
+
+@pytest.mark.parametrize("mode", ["RGB", "RGBA"])
+def test_decode_drops_small_png_metadata_and_preserves_visible_pixels(mode):
+    metadata = PngImagePlugin.PngInfo()
+    metadata.add_text("comment", "synthetic-small-metadata", zip=True)
+    encoded = BytesIO()
+    color = (5, 10, 15) if mode == "RGB" else (5, 10, 15, 0)
+    with Image.new(mode, (8, 8), color) as image:
+        image.save(encoded, format="PNG", pnginfo=metadata)
+    with ocr.decode_image(encoded.getvalue(), "image/png") as decoded:
+        assert decoded.mode == "RGB" and decoded.info == {}
+        assert decoded.getpixel((0, 0)) == ((5, 10, 15) if mode == "RGB" else (255, 255, 255))
 
 
 def test_local_model_lazy_and_ndarray_only(monkeypatch, tmp_path):

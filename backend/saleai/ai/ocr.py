@@ -13,6 +13,19 @@ from saleai.config import Settings
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_PIXELS = 4_000_000
+MAX_PNG_TEXT_CHUNK = 64 * 1024
+MAX_PNG_TEXT_MEMORY = 128 * 1024
+
+# Pillow giải nén metadata trước khi kiểm tra pixel. Đặt giới hạn một lần,
+# không thay đổi cấu hình dùng chung trong lúc các request đang chạy.
+try:
+    from PIL import PngImagePlugin
+except ImportError:
+    pass  # Pillow vẫn là phụ thuộc tùy chọn; decode_image trả lỗi an toàn nếu thiếu.
+else:
+    PngImagePlugin.MAX_TEXT_CHUNK = min(PngImagePlugin.MAX_TEXT_CHUNK, MAX_PNG_TEXT_CHUNK)
+    PngImagePlugin.MAX_TEXT_MEMORY = min(PngImagePlugin.MAX_TEXT_MEMORY, MAX_PNG_TEXT_MEMORY)
+
 _lock = Lock()
 _model: Any = None
 _model_key: tuple[str, str] | None = None
@@ -45,8 +58,11 @@ def decode_image(data: bytes, content_type: str) -> Any:
                     with image.convert("RGBA") as visible, visible.getchannel("A") as alpha:
                         rgb = Image.new("RGB", image.size, "white")
                         rgb.paste(visible, mask=alpha)
+                        rgb.info.clear()
                         return rgb
-                return image.convert("RGB")
+                rgb = image.convert("RGB")
+                rgb.info.clear()
+                return rgb
     except ImageInputError:
         raise
     except Exception:
