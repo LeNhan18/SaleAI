@@ -270,6 +270,9 @@ Một venv Python 3.12 mới cài `.[dev]` từ bản source sạch thành công
 toàn bộ 504 test đạt. Mẫu source chỉ gồm file cần thiết đã chọn, không đọc
 hoặc sao chép env, audio hay DB từ workspace. Có một cảnh báo deprecation
 Starlette/httpx trong test, không làm fail suite.
+Phiên bản Python, 30 package đã cài cùng hash pyproject/wheel được ghi ở
+`eval/results/runtime-20261202-clean.json`; đây là snapshot của lượt đo,
+chưa phải lockfile hoặc bảo đảm resolver tương lai cho cùng phiên bản.
 
 Review contract v1.2 và lời gọi frontend hiện tại ở workspace chính không
 tìm bất tương thích P0 mới. Fixture frontend hợp lệ với schema backend;
