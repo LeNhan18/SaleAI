@@ -336,7 +336,11 @@ async function confirmOrder(event) {
   const token = ++version, button = event.currentTarget; button.disabled = true;
   $("#order-error").textContent = "";
   try {
-    const result = await api("confirm", {...snapshot.body,expected_total_vnd:snapshot.result.total_vnd});
+    const result = await api("confirm", {
+      ...snapshot.body,
+      expected_total_vnd: snapshot.result.total_vnd,
+      expected_price_fingerprint: snapshot.result.price_fingerprint,
+    });
     if (token !== version || !dialog.open) return;
     currentQuote = null;
     const success = element("div", "success"); success.setAttribute("role", "status");

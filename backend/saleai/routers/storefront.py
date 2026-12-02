@@ -51,6 +51,7 @@ class QuoteRequest(OfferRequest):
 
 class ConfirmRequest(QuoteRequest):
     expected_total_vnd: int = Field(ge=0)
+    expected_price_fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 class CompareRequest(BaseModel):
@@ -102,7 +103,7 @@ def page() -> FileResponse:
 
 @router.get("/app.js", include_in_schema=False)
 def script() -> FileResponse:
-    return FileResponse(ASSETS / "app.js", media_type="text/javascript")
+    return FileResponse(ASSETS / "app.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
 
 @router.get("/style.css", include_in_schema=False)
@@ -146,6 +147,8 @@ def confirm(body: ConfirmRequest, request: Request) -> dict:
     result = make_quote(body, request)
     if result["total_vnd"] != body.expected_total_vnd:
         raise HTTPException(409, "Giá đã thay đổi. Hãy kiểm tra đơn lại.")
+    if body.expected_price_fingerprint != result["price_fingerprint"]:
+        raise HTTPException(409, "Chi tiết giá hoặc ưu đãi đã thay đổi. Hãy kiểm tra đơn lại.")
     if not result["can_confirm"]:
         raise HTTPException(409, "Chưa đủ điều kiện xác nhận. Hãy kiểm tra phiếu mua.")
     return {"order_id": "DEMO-" + uuid4().hex[:10].upper(), "quote": result, "simulated": True}

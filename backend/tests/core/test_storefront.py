@@ -23,6 +23,17 @@ def test_quote_total_budget_and_unknown_fit(offer):
     assert storefront.quote(offer, "L", 408999)["can_confirm"] is False
 
 
+def test_price_fingerprint_tracks_selected_size_and_applied_price_terms(offer):
+    quote = storefront.quote(offer, "L", None)
+    fit = storefront.quote(offer, "L", None, measurements=Measurements(chest_cm=92), fit="regular")
+    assert quote["price_fingerprint"] == fit["price_fingerprint"]
+    assert quote["price_fingerprint"] != storefront.quote(offer, "M", None)["price_fingerprint"]
+    changed = offer.model_copy(update={"momo_voucher_vnd": 10000, "verified_discount_vnd": 10000})
+    fresh = storefront.quote(changed, "L", None)
+    assert quote["total_vnd"] == fresh["total_vnd"]
+    assert quote["price_fingerprint"] != fresh["price_fingerprint"]
+
+
 def test_fit_preview_checks_the_shops_chart_then_exact_color_stock(offer):
     body = Measurements(chest_cm=92, shoulder_cm=44)
     result = storefront.fit_preview(offer, body, "regular")

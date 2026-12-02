@@ -11,6 +11,11 @@ COMPARE = {"offer_ids": [BODY["offer_id"], "pho-congso-trang"], "size": "L", "pr
 FIT_PROFILE = {"chest_cm": 92, "shoulder_cm": 44, "fit": "regular"}
 
 
+def confirm_body(body, quote):
+    return {**body, "expected_total_vnd": quote["total_vnd"],
+            "expected_price_fingerprint": quote["price_fingerprint"]}
+
+
 def test_compare_uses_fresh_catalog_with_shipping_and_discounts(client):
     response = client.post("/demo-store/api/compare", json=COMPARE)
     assert response.status_code == 200
@@ -54,7 +59,7 @@ def test_page_catalog_and_confirmation_share_saleai_catalog(client):
     quote = client.post("/demo-store/api/quote", json=BODY).json()
     assert quote["total_vnd"] == 409000
     before = client.app.state.shop.adapter.get_offer(BODY["offer_id"], settings.today)
-    result = client.post("/demo-store/api/confirm", json={**BODY, "expected_total_vnd": 409000})
+    result = client.post("/demo-store/api/confirm", json=confirm_body(BODY, quote))
     assert result.status_code == 200
     assert result.json()["simulated"] is True
     assert result.json()["order_id"].startswith("DEMO-")
@@ -63,12 +68,30 @@ def test_page_catalog_and_confirmation_share_saleai_catalog(client):
 
 
 def test_confirmation_rechecks_price_and_stock(client):
+    old = client.post("/demo-store/api/quote", json=BODY).json()
     client.post("/shop/demo/drift", json={"offer_id": BODY["offer_id"], "price_vnd": 419000})
-    assert client.post("/demo-store/api/confirm", json={**BODY, "expected_total_vnd": 409000}).status_code == 409
+    assert client.post("/demo-store/api/confirm", json=confirm_body(BODY, old)).status_code == 409
     quote = client.post("/demo-store/api/quote", json=BODY).json()
     assert quote["total_vnd"] == 429000
     client.post("/shop/demo/drift", json={"offer_id": BODY["offer_id"], "stock_by_size": {"L": 0}})
-    assert client.post("/demo-store/api/confirm", json={**BODY, "expected_total_vnd": 429000}).status_code == 409
+    assert client.post("/demo-store/api/confirm", json=confirm_body(BODY, quote)).status_code == 409
+
+
+def test_confirmation_rejects_changed_breakdown_with_the_same_total(client, monkeypatch):
+    adapter = client.app.state.shop.adapter
+    offers = adapter.list_offers(settings.today)
+    old = client.post("/demo-store/api/quote", json=BODY).json()
+    new_offers = [
+        offer.model_copy(update={"price_vnd": 409000, "shipping_fee_vnd": 20000})
+        if offer.offer_id == BODY["offer_id"] else offer
+        for offer in offers
+    ]
+    monkeypatch.setattr(adapter, "list_offers", lambda day: new_offers)
+    fresh = client.post("/demo-store/api/quote", json=BODY).json()
+    assert old["total_vnd"] == fresh["total_vnd"] == 409000
+    assert old["price_fingerprint"] != fresh["price_fingerprint"]
+    assert client.post("/demo-store/api/confirm", json=confirm_body(BODY, old)).status_code == 409
+    assert client.post("/demo-store/api/confirm", json=confirm_body(BODY, fresh)).status_code == 200
 
 
 def test_fit_preview_uses_each_shops_chart_and_color_stock(client):
@@ -92,8 +115,8 @@ def test_fit_quote_and_confirm_verify_selected_size_again(client, monkeypatch):
     quote_small = client.post("/demo-store/api/quote", json=small).json()
     assert next(check for check in quote_small["checks"] if check["name"] == "size")["status"] == "fail"
     assert quote_small["can_confirm"] is False
-    assert client.post("/demo-store/api/confirm", json={**small, "expected_total_vnd": 409000}).status_code == 409
-    confirm = {**fitted, "expected_total_vnd": 409000}
+    assert client.post("/demo-store/api/confirm", json=confirm_body(small, quote_small)).status_code == 409
+    confirm = confirm_body(fitted, quote)
     assert client.post("/demo-store/api/confirm", json=confirm).status_code == 200
     adapter = client.app.state.shop.adapter
     original = adapter.get_offer(BODY["offer_id"], settings.today)
@@ -115,20 +138,26 @@ def test_fit_ignores_unsupported_categories_and_rejects_invalid_measurements(cli
 @pytest.mark.parametrize("updates", [{"shipping_fee_vnd": None}, {"stock_by_size": None}])
 def test_api_blocks_confirmation_when_data_is_missing(client, monkeypatch, updates):
     adapter = client.app.state.shop.adapter
+    previous = client.post("/demo-store/api/quote", json=BODY).json()
     original = adapter.get_offer(BODY["offer_id"], settings.today)
     monkeypatch.setattr(adapter, "list_offers", lambda day: [original.model_copy(update=updates)])
     response = client.post("/demo-store/api/quote", json=BODY)
     assert response.status_code == 200
     assert response.json()["can_confirm"] is False
-    assert client.post("/demo-store/api/confirm", json={**BODY, "expected_total_vnd": 409000}).status_code == 409
+    assert client.post("/demo-store/api/confirm", json=confirm_body(BODY, previous)).status_code == 409
 
 
 def test_unknown_product_and_untrusted_confirmation(client):
     assert client.post("/demo-store/api/quote", json={**BODY, "offer_id": "missing"}).status_code == 404
+    quote = client.post("/demo-store/api/quote", json=BODY).json()
+    confirm = confirm_body(BODY, quote)
     for value in [True, "409000", -1]:
-        response = client.post("/demo-store/api/confirm", json={**BODY, "expected_total_vnd": value})
+        response = client.post("/demo-store/api/confirm", json={**confirm, "expected_total_vnd": value})
         assert response.status_code == 422
-    assert client.post("/demo-store/api/confirm", json={**BODY, "expected_total_vnd": 1}).status_code == 409
+    assert client.post("/demo-store/api/confirm", json={**confirm, "expected_total_vnd": 1}).status_code == 409
+    assert client.post("/demo-store/api/confirm", json={**BODY, "expected_total_vnd": 409000}).status_code == 422
+    assert client.post("/demo-store/api/confirm", json={**confirm, "expected_price_fingerprint": "0" * 64}
+                       ).status_code == 409
 
 
 @pytest.mark.parametrize("body", [

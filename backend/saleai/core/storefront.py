@@ -1,5 +1,7 @@
 """Phiếu mua mô phỏng, dùng cùng dữ kiện và checks với SaleAI."""
 
+import hashlib
+import json
 from typing import Literal
 
 from saleai.core import rank, size, stock, total, trust
@@ -7,6 +9,9 @@ from saleai.schemas.shop import CheckResult, Fit, Measurements, Offer, ShoppingI
 
 ComparePriority = Literal["total", "returns", "delivery"]
 FIT_CATEGORIES = {"ao_so_mi", "ao_thun"}
+QUOTE_PRICE_FIELDS = (
+    "price_vnd", "shipping_fee_vnd", "applied_verified_discount_vnd", "applied_momo_voucher_vnd", "total_vnd",
+)
 COMPARE_CRITERIA = {
     "total": "tổng cả ship thấp nhất",
     "returns": "thời hạn đổi trả dài nhất",
@@ -72,11 +77,16 @@ def quote(
     notice = "Đơn mô phỏng, không thanh toán, không giữ hàng."
     if measurements is None:
         notice += " Chưa xác nhận độ vừa khi chưa có số đo."
+    prices = _price_fields(offer)
+    # Chỉ dùng các khoản hiển thị trên phiếu. Số đo và thời điểm đọc catalog không tham gia.
+    terms = (offer.offer_id, selected_size, *(prices[key] for key in QUOTE_PRICE_FIELDS))
+    price_fingerprint = hashlib.sha256(json.dumps(terms, separators=(",", ":")).encode()).hexdigest()
     return {
         "simulated": True,
         "offer_id": offer.offer_id,
         "selected_size": selected_size,
-        **_price_fields(offer),
+        **prices,
+        "price_fingerprint": price_fingerprint,
         "checks": [check.model_dump(mode="json") for check in checks],
         "can_confirm": ready,
         "notice": notice,

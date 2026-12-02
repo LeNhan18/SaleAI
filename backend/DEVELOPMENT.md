@@ -108,6 +108,9 @@ Phiếu mua chỉ có một sản phẩm, một biến thể mỗi lượt.
 
 Phiếu mua và màn so sánh hiển thị phần ưu đãi được áp dụng. Backend trừ
 giảm giá trước, sau đó áp voucher MoMo tối đa bằng phần còn phải trả.
+Khi xác nhận, gửi lại `total_vnd` và `price_fingerprint` từ phiếu dưới tên
+`expected_total_vnd` và `expected_price_fingerprint`. Nếu các khoản giá hiển
+thị trên phiếu đã thay đổi, hệ thống yêu cầu kiểm tra lại kể cả khi tổng giữ nguyên.
 
 Mở trực tiếp sản phẩm từ SaleAI bằng
 `/demo-store/?offer_id=gio-oxford-xanhnhat` hoặc
