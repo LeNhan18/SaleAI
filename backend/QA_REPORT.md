@@ -1,6 +1,6 @@
 # Kiểm chứng SaleAI ngày 02/12/2026
 
-Bản backend được kiểm bằng pytest là `6644bd7` trên `feat/backend-codex`.
+Bản backend được kiểm bằng pytest là `c09bc17` trên `feat/backend-codex`.
 Frontend được kiểm là `775f562` trên `feat/frontend-agy`.
 Các phép đo model dưới đây là những lượt chạy riêng trong phiên làm việc.
 
@@ -8,7 +8,7 @@ Các phép đo model dưới đây là những lượt chạy riêng trong phiê
 
 | Phạm vi | Kết quả |
 |---|---|
-| Backend `AI_MODE=mock`, `python -m pytest -q` | 587 test đạt |
+| Backend `AI_MODE=mock`, `python -m pytest -q` | 593 test đạt |
 | Backend `ruff check .`, `git diff --check` | Đạt |
 | Speech Lab `unittest speech_demo.test_live` | 6 test HTTP đạt |
 | Công cụ so speech `unittest eval.test_speech_eval` | 11 test đạt |
@@ -23,6 +23,7 @@ Các phép đo model dưới đây là những lượt chạy riêng trong phiê
 | Container Linux mock và Qwen thật | Cả hai đạt ca demo HTTP 8 bước, dọn hồ sơ đạt |
 | Cài editable từ source sạch trong venv Python 3.12 mới | Đạt; 504 test mock đạt |
 | Cài nguồn mới chỉ phụ thuộc nền, không extra | Health, intent, search và Chợ Mây đạt; không có Pillow |
+| Audit dependency sau nâng Pillow 13.0.0 | 29 package backend và 29 package speech chưa có advisory đã biết; xem phạm vi bên dưới |
 
 Lệnh chạy lại demo ở `eval/run_demo_smoke.py`. Server cần catalog mock,
 `SALEAI_TODAY=2026-12-04`; mặc định công cụ yêu cầu AI live.
@@ -154,6 +155,33 @@ một điều kiện vừa đổi điều kiện khác được thêm vào eval 
 Thời gian partial trong phép đo gửi sẵn toàn bộ bản ghi không đại diện
 độ trễ micro trực tiếp. Benchmark client không ghi thêm audio hoặc transcript.
 Độ chính xác trên giọng thật, tiếng ồn và vùng miền cần phép đo riêng.
+
+## Audit thư viện và bản vá Pillow
+
+`pip-audit` dùng dữ liệu PyPI kiểm 18 package môi trường nền không có
+cảnh báo, 29 package môi trường speech không có cảnh báo. Môi trường
+backend/dev có 42 advisory cho Pillow 12.3.0. Gói nội bộ SaleAI bị bỏ qua
+vì không có trên PyPI. Đã đối chiếu bản vá 13.0.0 ở
+[advisory chính thức](https://github.com/python-pillow/Pillow/security/advisories/GHSA-v9pv-5gc8-w2m6).
+Các cảnh báo dependency không chứng minh cả 42 lỗi đều khai thác được qua SaleAI.
+
+Các extra dev/OCR remote/Paddle chuyển sang `Pillow>=13,<14`. Venv backend
+đã nâng thực tế lên 13.0.0. Hai lần mở ảnh chỉ chọn parser PNG hoặc JPEG;
+sáu regression test xác nhận TIFF/BMP/GIF giả MIME không gọi parser tương
+ứng. Metadata nén/không nén và đường lùi khi thiếu Pillow vẫn qua review.
+Toàn bộ 593 test đạt, ruff sạch. Audit lại 29 package backend không còn
+advisory đã biết; SaleAI nội bộ vẫn nằm ngoài phạm vi dịch vụ audit.
+
+API đã khởi động lại với Pillow mới. PaddleOCR thật đọc đúng bảng ba
+hàng từ cả PNG và JPEG tạo trong RAM; TIFF giả MIME PNG trả 422. Qwen
+thật đạt tám bước trong 7,79 giây, hồ sơ thử xóa thành công. Không ghi ảnh,
+OCR text hoặc số đo mới ra đĩa/log. Dry-run extra Paddle local giải được
+106 package; chưa cài hoặc chạy model local trong lượt kiểm này.
+
+Kết quả trước/sau không có mô tả khai thác nằm ở
+`eval/results/security-audit-20261202.json`. Công cụ kiểm advisory cấp
+package, chưa kiểm kê riêng các codec native nằm bên trong wheel và chưa
+chứng nhận an toàn toàn hệ thống.
 
 ## Thời hạn và cấu hình kết nối LLM
 
