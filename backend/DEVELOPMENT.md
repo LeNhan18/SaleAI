@@ -217,6 +217,19 @@ với journal DELETE. Bản sao lưu, lịch sử snapshot ổ đĩa và WAL c�
 
 ## Xác minh
 
+Từ thư mục gốc, chạy `backend/.venv/Scripts/python.exe eval/run_demo_smoke.py
+--base-url http://127.0.0.1:8015` để kiểm ca demo qua HTTP với Qwen thật.
+Server cần dùng catalog mock và `SALEAI_TODAY=2026-12-04`. Thêm `--allow-mock`
+khi kiểm server AI mock. Công cụ tạo UUID riêng, lưu hồ sơ hư cấu từ fixture,
+kiểm tìm trắng, đổi xanh, giữ điều kiện cũ, recheck và chuẩn bị đơn mô phỏng.
+So sánh cả giá, size, ETA và checks của kết quả cùng mẫu bị loại với fixture.
+Cuối lượt thử xóa hồ sơ đã tạo tối đa ba lần và xác nhận GET trả 404. Stdout chỉ ghi
+tên bước, trạng thái và thời gian. Exit 0 là đạt, 1 là lỗi trong luồng hoặc
+dọn hồ sơ thất bại, 2 là cấu hình/health chưa hợp lệ. Không gọi drift hoặc
+thay đổi catalog dùng chung.
+Health xác minh chế độ live; mã model cần xác nhận riêng ở endpoint model
+và cấu hình tiến trình đang kiểm.
+
 ```powershell
 python -m pytest -q
 ruff check .
