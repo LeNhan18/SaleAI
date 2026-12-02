@@ -95,6 +95,61 @@ def test_compare_prefers_verified_delivered_price_or_return_days_and_keeps_input
     assert result["verdict"]["status"] == "pass"
     assert result["verdict"]["preferred_offer_ids"] == [offer.offer_id]
     assert storefront.compare(selected, "L", "returns", {})["verdict"]["preferred_offer_ids"] == ["cheap"]
+    assert result["sizing_mode"] == "manual" and result["size"] == "L"
+    assert all(item["selected_size"] == "L" and item["fit_check"] is None for item in result["items"])
+
+
+def test_measurement_comparison_checks_each_shop_size_and_exact_color_stock(offer):
+    slim = MockMarketplaceAdapter().get_offer("moc-slim-trang", date(2026, 12, 4))
+    body = Measurements(chest_cm=92, shoulder_cm=44)
+    result = storefront.compare([offer, slim], None, "total", {}, measurements=body, fit="regular")
+    assert result["size"] is None and result["sizing_mode"] == "measurements"
+    assert [item["selected_size"] for item in result["items"]] == ["L", "XL"]
+    assert all(item["fit_check"]["status"] == "pass" for item in result["items"])
+    assert result["items"][1]["stock"]["status"] == "fail"
+    assert result["verdict"]["preferred_offer_ids"] == [offer.offer_id]
+    stocked = slim.model_copy(update={"stock_by_size": {"L": 0, "XL": 2}, "price_vnd": 350000})
+    result = storefront.compare([offer, stocked], None, "total", {}, measurements=body, fit="regular")
+    assert result["items"][1]["stock"]["numbers"] == {"size": "XL", "stock": 2}
+    assert result["verdict"]["preferred_offer_ids"] == [slim.offer_id]
+
+
+@pytest.mark.parametrize("chart_update", ["missing", "invalid", "missing_shoulder"])
+def test_measurement_comparison_unknown_fit_suppresses_winner(offer, chart_update):
+    if chart_update == "missing":
+        chart = None
+    else:
+        field = {"chest_cm": float("inf")} if chart_update == "invalid" else {"shoulder_cm": None}
+        chart = offer.size_chart.model_copy(update={
+            "rows": [row.model_copy(update=field) for row in offer.size_chart.rows],
+        })
+    unknown = offer.model_copy(update={"offer_id": "unknown", "size_chart": chart})
+    result = storefront.compare(
+        [offer, unknown], None, "total", {}, measurements=Measurements(chest_cm=92, shoulder_cm=44), fit="regular",
+    )
+    assert result["items"][1]["selected_size"] is None
+    assert result["items"][1]["fit_check"]["status"] == "unverified"
+    assert result["items"][1]["stock"]["status"] == "unverified"
+    assert result["verdict"]["status"] == "unverified"
+    assert result["verdict"]["preferred_offer_ids"] == []
+
+
+def test_measurement_comparison_excludes_known_no_fit_and_reports_all_unavailable(offer):
+    small_chart = offer.size_chart.model_copy(update={
+        "rows": [row.model_copy(update={"chest_cm": 90}) for row in offer.size_chart.rows],
+    })
+    no_fit = offer.model_copy(update={"offer_id": "small", "size_chart": small_chart})
+    result = storefront.compare([no_fit, offer], None, "total", {}, measurements=Measurements(chest_cm=92))
+    assert result["items"][0]["fit_check"]["status"] == "fail"
+    assert result["verdict"]["preferred_offer_ids"] == [offer.offer_id]
+    result = storefront.compare([no_fit], None, "returns", {}, measurements=Measurements(chest_cm=92))
+    assert result["verdict"]["status"] == "fail" and result["verdict"]["preferred_offer_ids"] == []
+
+
+@pytest.mark.parametrize("size,body", [(None, None), ("L", Measurements(chest_cm=92))])
+def test_comparison_requires_one_sizing_mode(offer, size, body):
+    with pytest.raises(ValueError):
+        storefront.compare([offer], size, "total", {}, measurements=body)
 
 
 @pytest.mark.parametrize("updates,priority", [

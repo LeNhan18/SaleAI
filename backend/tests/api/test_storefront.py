@@ -29,6 +29,49 @@ def test_compare_uses_fresh_catalog_with_shipping_and_discounts(client):
     assert updated["verdict"]["preferred_offer_ids"] == ["pho-congso-trang"]
 
 
+def test_compare_by_body_measurements_uses_each_shop_and_reloads_stock(client):
+    body = {"offer_ids": [BODY["offer_id"], "moc-slim-trang"], "size": None, "fit_profile": FIT_PROFILE}
+    response = client.post("/demo-store/api/compare", json=body)
+    assert response.status_code == 200 and response.headers["Cache-Control"] == "no-store"
+    result = response.json()
+    assert result["sizing_mode"] == "measurements" and result["size"] is None
+    assert [item["selected_size"] for item in result["items"]] == ["L", "XL"]
+    assert result["items"][1]["stock"]["status"] == "fail"
+    assert result["verdict"]["preferred_offer_ids"] == [BODY["offer_id"]]
+    client.post("/shop/demo/drift", json={
+        "offer_id": "moc-slim-trang", "stock_by_size": {"XL": 3}, "price_vnd": 350000,
+    })
+    updated = client.post("/demo-store/api/compare", json=body).json()
+    assert updated["items"][1]["stock"]["numbers"] == {"size": "XL", "stock": 3}
+    assert updated["verdict"]["preferred_offer_ids"] == ["moc-slim-trang"]
+
+
+def test_measurement_comparison_does_not_guess_missing_chart(client, monkeypatch):
+    adapter = client.app.state.shop.adapter
+    offers = adapter.list_offers(settings.today)
+    monkeypatch.setattr(adapter, "list_offers", lambda day: [
+        offer.model_copy(update={"size_chart": None}) if offer.offer_id == BODY["offer_id"] else offer
+        for offer in offers
+    ])
+    body = {"offer_ids": COMPARE["offer_ids"], "fit_profile": FIT_PROFILE}
+    result = client.post("/demo-store/api/compare", json=body).json()
+    assert result["items"][0]["fit_check"]["status"] == "unverified"
+    assert result["verdict"]["status"] == "unverified" and result["verdict"]["preferred_offer_ids"] == []
+
+
+@pytest.mark.parametrize("sizing", [{}, {"size": None}, {"size": "L", "fit_profile": FIT_PROFILE}])
+def test_compare_requires_exactly_one_sizing_mode(client, sizing):
+    assert client.post("/demo-store/api/compare", json={"offer_ids": COMPARE["offer_ids"], **sizing}
+                       ).status_code == 422
+
+
+def test_measurement_compare_rejects_non_shirt_categories(client):
+    products = client.get("/demo-store/api/catalog").json()["products"]
+    trousers = next(product for product in products if product["category"] == "quan_tay")
+    body = {"offer_ids": [BODY["offer_id"], trousers["offer_id"]], "fit_profile": FIT_PROFILE}
+    assert client.post("/demo-store/api/compare", json=body).status_code == 422
+
+
 def test_compare_trust_uses_entire_catalog_and_stays_visible_at_checkout(client):
     suspicious = "nghi-van-01-den"
     body = {**COMPARE, "offer_ids": [BODY["offer_id"], suspicious]}

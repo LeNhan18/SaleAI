@@ -21,11 +21,18 @@
     <div class="dialog-top"><h2 id="comparison-title">So sánh sản phẩm</h2><button id="compare-close" type="button" class="icon-button" aria-label="Đóng so sánh">×</button></div>
     <div id="compare-list" aria-label="Sản phẩm đã chọn"></div>
     <form id="compare-form">
+      <label class="field">Cách chọn size<select id="compare-mode"><option value="size">Cùng size đã chọn</option><option value="fit">Theo số đo cơ thể (áo)</option></select></label>
       <label class="field">Size cần mua<select id="compare-size" required></select></label>
+      <fieldset id="compare-fit-fields" class="fit-fields" hidden disabled>
+        <legend>Số đo cho lượt so sánh này</legend>
+        <label class="field">Vòng ngực (cm)<input name="chest_cm" type="number" min="0" step="any" required autocomplete="off"></label>
+        <label class="field">Rộng vai (cm, tùy chọn)<input name="shoulder_cm" type="number" min="0" step="any" autocomplete="off"></label>
+        <label class="field">Form áo<select name="fit"><option value="regular">Vừa</option><option value="om">Ôm</option><option value="rong">Rộng</option></select></label>
+      </fieldset>
       <label class="field">Tiêu chí ưu tiên<select id="compare-priority"><option value="total">Tổng cả ship thấp nhất</option><option value="returns">Thời hạn đổi trả dài nhất</option><option value="delivery">Giao sớm theo ngày muộn nhất</option></select></label>
       <button class="primary" id="compare-submit" type="submit">So sánh</button>
     </form>
-    <p class="muted">Độ vừa cần được kiểm tra riêng với số đo của bạn.</p>
+    <p class="muted" id="compare-fit-note">Độ vừa cần được kiểm tra riêng với số đo của bạn.</p>
     <p id="compare-message" role="status"></p>
     <div id="compare-result"></div>
   </dialog>

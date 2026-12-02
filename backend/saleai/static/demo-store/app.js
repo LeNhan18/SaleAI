@@ -113,6 +113,21 @@ function clearComparison() {
   $("#compare-submit").disabled = comparing.size < 2;
 }
 
+function updateComparisonMode() {
+  const useFit = $("#compare-mode").value === "fit";
+  $("#compare-size").required = !useFit;
+  $("#compare-size").disabled = useFit;
+  const fields = $("#compare-fit-fields");
+  fields.hidden = !useFit;
+  fields.disabled = !useFit;
+  $("#compare-fit-note").textContent = useFit
+    ? "Mỗi sản phẩm được đối chiếu bảng size riêng. Số đo được xóa khi đóng so sánh."
+    : "Độ vừa cần được kiểm tra riêng với số đo của bạn.";
+  if (!useFit) {
+    for (const input of fields.querySelectorAll("input")) input.value = "";
+  }
+}
+
 function showCompareSetup() {
   clearComparison();
   const list = $("#compare-list");
@@ -131,12 +146,16 @@ function showCompareSetup() {
   const previous = selector.value;
   selector.replaceChildren(new Option("Chọn size", ""), ...Array.from(sizes, size => new Option(size, size)));
   if (sizes.has(previous)) selector.value = previous;
+  const supportsFit = Array.from(comparing.values()).every(product => ["ao_so_mi", "ao_thun"].includes(product.category));
+  $("#compare-mode option[value=fit]").disabled = !supportsFit;
+  if (!supportsFit) $("#compare-mode").value = "size";
+  updateComparisonMode();
   if (!comparison.open) comparison.showModal();
 }
 
 function renderComparison(result) {
   const table = element("table", "compare-table");
-  table.setAttribute("aria-label", "Đối chiếu các biến thể theo size " + result.size);
+  table.setAttribute("aria-label", result.size ? "Đối chiếu các biến thể theo size " + result.size : "Đối chiếu áo theo số đo cơ thể");
   const header = table.createTHead().insertRow();
   const heading = element("th", "", "Sản phẩm");
   heading.scope = "col";
@@ -157,7 +176,9 @@ function renderComparison(result) {
     for (const item of result.items) line.insertCell().textContent = display(item);
   }
   for (const [label, key] of priceFields) row(label, item => money(item[key]));
-  row("Tồn kho size " + result.size, item => item.stock.message);
+  row("Size đối chiếu", item => item.selected_size ?? result.size ?? "Chưa xác minh");
+  if (!result.size) row("Độ vừa theo bảng shop", item => item.fit_check?.message || "Chưa xác minh");
+  row("Tồn kho", item => item.stock.message);
   row("Dự kiến giao", item => item.eta_from && item.eta_to
     ? calendar.formatRange(new Date(item.eta_from), new Date(item.eta_to)) : "Chưa xác minh");
   row("Đổi trả", item => item.return_days === null ? "Chưa xác minh" : item.return_days + " ngày");
@@ -173,9 +194,12 @@ async function compareProducts(event) {
   $("#compare-message").textContent = "Đang kiểm tra các lựa chọn…";
   button.disabled = true;
   try {
-    const result = await api("compare", {
-      offer_ids: Array.from(comparing.keys()), size: $("#compare-size").value, priority: $("#compare-priority").value,
-    });
+    const body = {
+      offer_ids: Array.from(comparing.keys()), priority: $("#compare-priority").value,
+      size: $("#compare-mode").value === "fit" ? null : $("#compare-size").value,
+    };
+    if ($("#compare-mode").value === "fit") body.fit_profile = readFitProfile($("#compare-form"));
+    const result = await api("compare", body);
     if (token !== comparisonVersion || !comparison.open) return;
     $("#compare-message").textContent = result.verdict.message;
     renderComparison(result);
@@ -188,7 +212,8 @@ async function compareProducts(event) {
 
 function readFitProfile(form) {
   if (!form.checkValidity()) {
-    form.closest("details").open = true;
+    const panel = form.closest("details");
+    if (panel) panel.open = true;
     form.reportValidity();
     throw new Error("Kiểm tra lại các số đo để thử size.");
   }
@@ -394,10 +419,15 @@ $("#close").addEventListener("click", () => dialog.close());
 $("#compare-tray").addEventListener("click", showCompareSetup);
 $("#compare-close").addEventListener("click", () => comparison.close());
 $("#compare-form").addEventListener("submit", compareProducts);
-$("#compare-form").addEventListener("change", clearComparison);
+$("#compare-form").addEventListener("input", clearComparison);
+$("#compare-form").addEventListener("change", () => {updateComparisonMode(); clearComparison();});
 comparison.addEventListener("close", () => {
   // Sự kiện close được xếp hàng. Hộp thoại có thể đã mở lại cho lượt mới.
-  if (!comparison.open) clearComparison();
+  if (!comparison.open) {
+    $("#compare-form").reset();
+    updateComparisonMode();
+    clearComparison();
+  }
 });
 dialog.addEventListener("close", () => {
   if (dialog.open) return;

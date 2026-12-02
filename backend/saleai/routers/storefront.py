@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from saleai.config import today
 from saleai.core import storefront, trust
@@ -57,7 +57,8 @@ class ConfirmRequest(QuoteRequest):
 class CompareRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     offer_ids: list[Annotated[str, Field(min_length=1, max_length=160)]] = Field(min_length=2, max_length=3)
-    size: str = Field(min_length=1, max_length=20)
+    size: str | None = Field(default=None, min_length=1, max_length=20)
+    fit_profile: FitProfile | None = None
     priority: storefront.ComparePriority = "total"
 
     @field_validator("offer_ids")
@@ -66,6 +67,12 @@ class CompareRequest(BaseModel):
         if len(set(value)) != len(value):
             raise ValueError("Chọn các biến thể khác nhau để so sánh.")
         return value
+
+    @model_validator(mode="after")
+    def one_sizing_mode(self) -> "CompareRequest":
+        if (self.size is None) == (self.fit_profile is None):
+            raise ValueError("Chọn size thủ công hoặc số đo, không dùng đồng thời.")
+        return self
 
 
 def find_offer(offers: list[Offer], offer_id: str) -> Offer:
@@ -124,9 +131,16 @@ def compare(body: CompareRequest, request: Request) -> dict:
     if any(offer_id not in by_id for offer_id in body.offer_ids):
         raise HTTPException(404, "Không tìm thấy một sản phẩm đã chọn.")
     selected = [by_id[offer_id] for offer_id in body.offer_ids]
-    if not any(body.size in storefront.sizes(offer) for offer in selected):
+    if body.fit_profile is not None:
+        for offer in selected:
+            require_fit_category(offer)
+    elif not any(body.size in storefront.sizes(offer) for offer in selected):
         raise HTTPException(422, "Hãy chọn size xuất hiện trong các sản phẩm so sánh.")
-    return storefront.compare(selected, body.size, body.priority, trust.category_medians(offers))
+    return storefront.compare(
+        selected, body.size, body.priority, trust.category_medians(offers),
+        measurements=body.fit_profile.measurements() if body.fit_profile is not None else None,
+        fit=body.fit_profile.fit if body.fit_profile is not None else None,
+    )
 
 
 @router.post("/api/quote")

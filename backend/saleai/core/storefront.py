@@ -108,14 +108,25 @@ def fit_preview(offer: Offer, measurements: Measurements, fit: Fit) -> dict:
 
 
 def compare(
-    offers: list[Offer], selected_size: str, priority: ComparePriority, medians: dict[str, trust.MedianPrice],
+    offers: list[Offer], selected_size: str | None, priority: ComparePriority, medians: dict[str, trust.MedianPrice],
+    *, measurements: Measurements | None = None, fit: Fit | None = None,
 ) -> dict:
-    """So sánh cùng size, giữ thứ tự người mua chọn kể cả khi thiếu dữ kiện."""
+    """So size thủ công hoặc size riêng từng shop; thiếu dữ kiện thì không chọn mẫu tốt nhất."""
+    if (selected_size is None) == (measurements is None):
+        raise ValueError("Chọn size thủ công hoặc số đo, không dùng đồng thời.")
+    if measurements is not None and any(offer.category not in FIT_CATEGORIES for offer in offers):
+        raise ValueError("Thử size theo vòng ngực chỉ áp dụng cho sơ mi và áo thun.")
     items = []
     eligible = []
     incomplete = False
     for offer in offers:
-        inventory = stock.check(offer, selected_size)
+        fit_check = None
+        chosen = selected_size
+        if measurements is not None:
+            preview = fit_preview(offer, measurements, fit or "regular")
+            chosen = preview["recommended_size"]
+            fit_check = preview["fit_check"]
+        inventory = stock.check(offer, chosen)
         warning = trust.check(offer, medians.get(offer.category))
         prices = _price_fields(offer)
         amount = prices["total_vnd"]
@@ -127,6 +138,8 @@ def compare(
             "title": offer.title,
             "color_label": offer.color_label,
             "shop_name": offer.shop_name,
+            "selected_size": chosen,
+            "fit_check": fit_check,
             **prices,
             "return_days": offer.return_days,
             "eta_from": eta_from.isoformat() if eta_from else None,
@@ -134,14 +147,15 @@ def compare(
             "stock": inventory.model_dump(mode="json"),
             "trust": warning.model_dump(mode="json") if warning else None,
         })
-        if inventory.status == "fail":
+        if inventory.status == "fail" or fit_check is not None and fit_check["status"] == "fail":
             continue
         values = {
             "total": amount, "returns": offer.return_days,
             "delivery": eta_to.toordinal() if eta_from and eta_to else None,
         }
         value = values[priority]
-        if inventory.status == "unverified" or warning or amount is None or value is None:
+        if (inventory.status == "unverified" or warning or amount is None or value is None
+                or fit_check is not None and fit_check["status"] == "unverified"):
             incomplete = True
         else:
             eligible.append((offer.offer_id, value))
@@ -152,13 +166,19 @@ def compare(
         message = "Chưa đủ dữ kiện để chọn theo tiêu chí này. Xem các mục chưa xác minh bên dưới."
     elif not eligible:
         status = "fail"
-        message = f"Các lựa chọn đều hết size {selected_size}."
+        message = (
+            "Các lựa chọn đều không có size phù hợp còn hàng."
+            if measurements is not None else f"Các lựa chọn đều hết size {selected_size}."
+        )
     else:
         status = "pass"
         optimum = max if priority == "returns" else min
         best = optimum(value for _, value in eligible)
         preferred = [offer_id for offer_id, value in eligible if value == best]
         criterion = COMPARE_CRITERIA[priority]
-        message = f"Trong các lựa chọn còn size {selected_size}, sản phẩm được đánh dấu có {criterion}."
-    return {"simulated": True, "size": selected_size, "priority": priority, "items": items,
+        candidates = "có size phù hợp còn hàng" if measurements is not None else f"còn size {selected_size}"
+        message = f"Trong các lựa chọn {candidates}, sản phẩm được đánh dấu có {criterion}."
+    return {"simulated": True, "size": selected_size,
+            "sizing_mode": "measurements" if measurements is not None else "manual",
+            "priority": priority, "items": items,
             "verdict": {"status": status, "preferred_offer_ids": preferred, "message": message}}

@@ -106,6 +106,10 @@ Phiếu mua chỉ có một sản phẩm, một biến thể mỗi lượt.
 - Chọn 2–3 biến thể để so sánh cùng size theo tổng cả ship, thời hạn đổi trả
   hoặc ngày giao. Khi ưu tiên giao sớm, hệ thống dùng ngày muộn nhất trong
   khoảng giao của từng món. Kết quả hiển thị tồn kho, dữ kiện thiếu và cảnh báo.
+  Khi các món đều là sơ mi hoặc áo thun, chọn **Theo số đo cơ thể** để backend
+  tìm size riêng của từng shop trước khi đối chiếu. Vòng ngực 92 cm, vai 44 cm,
+  form vừa cho Oxford size L và Slim size XL. Bảng thiếu số đo cần kiểm tra
+  giữ kết luận chưa xác minh. Đóng cửa sổ so sánh xóa số đo đã nhập.
 - Mở **Thử size áo theo số đo** với sơ mi hoặc áo thun. Nhập vòng ngực, rộng
   vai nếu có và form áo. Chợ Mây đối chiếu bảng riêng của shop rồi kiểm tồn
   kho đúng màu. Thử vòng ngực 92 cm, vai 44 cm, form vừa với Oxford xanh nhạt
