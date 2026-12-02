@@ -49,6 +49,7 @@ class ShopService:
         self.config = config
         self.catalog = catalog
         self._snapshots: OrderedDict[tuple[str, str, str], tuple[float, RankedOffer]] = OrderedDict()
+        self._epochs: OrderedDict[str, object] = OrderedDict()
         self._lock = RLock()
 
     def profile(self, request: SearchRequest | RecheckRequest) -> tuple[Profile | None, str]:
@@ -70,11 +71,24 @@ class ShopService:
         fingerprint = sha256(payload.encode()).hexdigest()
         return request.anon_id, fingerprint, offer_id
 
-    def _remember(self, request: SearchRequest | RecheckRequest, intent: ShoppingIntent, result: RankedOffer) -> None:
+    def _epoch(self, anon_id: str | None) -> object | None:
+        if anon_id is None:
+            return None
+        with self._lock:
+            token = self._epochs.setdefault(anon_id, object())
+            self._epochs.move_to_end(anon_id)
+            while len(self._epochs) > self.snapshot_limit:
+                self._epochs.popitem(last=False)
+            return token
+
+    def _remember(self, request: SearchRequest | RecheckRequest, intent: ShoppingIntent,
+                  result: RankedOffer, epoch: object | None) -> None:
         key = self._key(request, intent, result.offer.offer_id)
         if key is None:
             return
         with self._lock:
+            if epoch is None or self._epochs.get(request.anon_id) is not epoch:
+                return
             previous = self._snapshots.get(key)
             if (
                 result.offer.source == "mock_catalog" and previous
@@ -98,11 +112,13 @@ class ShopService:
 
     def forget(self, anon_id: str) -> None:
         with self._lock:
+            self._epochs.pop(anon_id, None)
             for key in list(self._snapshots):
                 if key[0] == anon_id:
                     del self._snapshots[key]
 
     def search(self, request: SearchRequest) -> SearchResponse:
+        epoch = self._epoch(request.anon_id)
         profile, used = self.profile(request)
         day = today()
         intent = self.normalize(request.intent, profile, day)
@@ -116,11 +132,12 @@ class ShopService:
         results = semantic.enrich(results, intent, self.config)
         for result in results + rejected:
             result.summary = summary.generate(result, self.config)
-            self._remember(request, intent, result)
+            self._remember(request, intent, result, epoch)
         return SearchResponse(intent=intent, results=results, rejected=rejected, relax_suggestions=relax,
                               profile_used=used, checked_at=datetime.now(VN), unavailable_shops=unavailable)
 
     async def recheck(self, offer_id: str, request: RecheckRequest) -> RecheckResponse:
+        epoch = self._epoch(request.anon_id)
         profile, _ = self.profile(request)
         day = today()
         intent = self.normalize(request.intent, profile, day)
@@ -145,7 +162,7 @@ class ShopService:
         result = recheck.describe_changes(result, changes)
         result = (await asyncio.to_thread(semantic.enrich, [result], intent, self.config))[0]
         result.summary = await asyncio.to_thread(summary.generate, result, self.config)
-        self._remember(request, intent, result)
+        self._remember(request, intent, result, epoch)
         return RecheckResponse(status=recheck.status(result, changes), changes=changes, result=result,
                                open_url="" if trust.url_mismatch(offer) else offer.url, checked_at=datetime.now(VN))
 

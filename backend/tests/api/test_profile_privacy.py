@@ -1,12 +1,13 @@
 import logging
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
+from threading import Barrier, Event
 
+import pytest
 from sqlalchemy import event
 from sqlmodel import Session
 
 from saleai.schemas.shop import Measurements, Profile
-from saleai.services import profiles
+from saleai.services import profiles, summary
 from saleai.services.profiles import ProfileRecord
 
 ANON = "00000000-0000-4000-8000-000000000001"
@@ -85,3 +86,52 @@ def test_two_first_saves_of_the_same_profile_complete_atomically(client):
     assert len(results) == 2
     stored = profiles.get(engine, ANON)
     assert (stored.region, stored.measurements.chest_cm) in {("first", 90), ("second", 95)}
+
+
+@pytest.mark.parametrize("path", ["/shop/search", "/shop/offers/gio-oxford-xanhnhat/recheck"])
+@pytest.mark.parametrize("fresh_before_release", [False, True])
+def test_delete_prevents_inflight_request_from_restoring_snapshots(client, monkeypatch, path, fresh_before_release):
+    started, release = Event(), Event()
+    original = summary.generate
+
+    def slow_summary(*args, **kwargs):
+        if not started.is_set():
+            started.set()
+            assert release.wait(5)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(summary, "generate", slow_summary)
+    body = {"anon_id": ANON, "intent": {"category": "ao_so_mi", "color": "xanh_nhat"}, "size": "L"}
+    if path == "/shop/search":
+        body.pop("size")
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(client.post, path, json=body)
+        fresh = {}
+        try:
+            assert started.wait(3)
+            assert client.delete("/shop/profile", params={"anon_id": ANON}).status_code == 200
+            assert ANON not in client.app.state.shop._epochs
+            if fresh_before_release:
+                assert client.post(path, json=body).status_code == 200
+                fresh = dict(client.app.state.shop._snapshots)
+        finally:
+            release.set()
+        assert pending.result(timeout=5).status_code == 200
+    assert client.app.state.shop._snapshots == fresh
+    assert client.post(path, json=body).status_code == 200
+    assert any(key[0] == ANON for key in client.app.state.shop._snapshots)
+
+
+def test_snapshot_epochs_are_bounded_and_deleting_one_user_preserves_another(client):
+    shop = client.app.state.shop
+    shop.snapshot_limit = 2
+    old = shop._epoch(ANON)
+    other = shop._epoch("other")
+    shop.forget(ANON)
+    assert shop._epoch("other") is other
+    fresh = shop._epoch(ANON)
+    assert fresh is not old
+    shop._epoch("third")
+    shop._epoch("fourth")
+    assert len(shop._epochs) == 2 and ANON not in shop._epochs
+    assert shop._epoch(ANON) is not fresh
