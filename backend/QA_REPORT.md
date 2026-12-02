@@ -1,6 +1,6 @@
 # Kiểm chứng SaleAI ngày 02/12/2026
 
-Bản backend được kiểm bằng pytest là `1482546` trên `feat/backend-codex`.
+Bản backend được kiểm bằng pytest là `f2ec3f4` trên `feat/backend-codex`.
 Frontend được kiểm là `775f562` trên `feat/frontend-agy`.
 Các phép đo model dưới đây là những lượt chạy riêng trong phiên làm việc.
 
@@ -10,6 +10,7 @@ Các phép đo model dưới đây là những lượt chạy riêng trong phiê
 |---|---|
 | Backend `AI_MODE=mock`, `python -m pytest -q` | 486 test đạt |
 | Backend `ruff check .`, `git diff --check` | Đạt |
+| Speech Lab `unittest speech_demo.test_live` | 6 test HTTP đạt |
 | Frontend `npx tsc --noEmit`, `npm run build` | Đạt trong bản sao sạch dùng mock |
 | Intent Qwen thật | 36/36 ca chính đạt |
 | Intent trên văn bản ASR mô phỏng | Lượt mới nhất 13/13 đạt; xem lỗi ở lượt trước bên dưới |
@@ -72,6 +73,10 @@ dùng UUID riêng, được xóa và xác nhận GET trả 404 trong bước d�
   đã bắt đầu khi timeout.
 - Đóng WebSocket sau stop giải phóng phiên nhận âm thanh. Hủy Whisper dừng
   ở ranh giới đoạn và đóng generator; tác vụ native đang chạy giữ suất đến khi kết thúc.
+- Speech Lab có deadline tải body 10 giây, bổ sung cho timeout socket
+  15 giây không hoạt động. Gửi nhỏ giọt vượt deadline trả 408, đóng kết nối
+  và giải phóng khóa model. Timeout trước xác minh token giữ nguyên phiên
+  micro khác. Bản ghi vẫn được nhận tới giới hạn 30 giây âm thanh.
 - Khi Whisper nạp lần đầu, khóa nạp model không chặn thao tác cấp suất.
 - Phản hồi OCR gửi nhỏ giọt bị đóng khi quá deadline; metadata số trang sai kiểu bị từ chối.
 - Catalog thiếu xác nhận lựa chọn bắt buộc giữ tồn kho chưa xác minh.
@@ -171,7 +176,7 @@ Docker Desktop được mở để kiểm local, rồi dừng khi không còn co
 
 Hai tiến trình API thử cũ ở cổng 8013 và 8014 đã được dừng. Tệp hồ sơ của
 chúng giữ trên đĩa. API chính đang dùng cổng 8015. Speech Lab đã chạy lại
-ba test HTTP riêng và kiểm cú pháp cả ba script JavaScript. Lượt gọi thực
+sáu test HTTP riêng và kiểm cú pháp cả ba script JavaScript. Lượt gọi thực
 đã xác nhận mở micro, hủy và mở lại phiên, cùng kiểm tra origin từ chối
 nguồn khác. Âm thanh tổng hợp được đọc từ mẫu đã chuẩn bị; lượt kiểm không
 tạo file âm thanh hoặc log bản chép mới.
