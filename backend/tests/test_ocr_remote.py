@@ -21,6 +21,12 @@ RESULT = {
     (200, {}, None),
     (200, {"truncated": True}, ImageInputError),
     (200, {"pagesOcr": []}, ImageInputError),
+    (200, {"pagesFailed": False}, ImageInputError),
+    (200, {"pagesFailed": 0.0}, ImageInputError),
+    (200, {"pageCount": True}, ImageInputError),
+    (200, {"pageCount": 1.0}, ImageInputError),
+    (200, {"pagesOcr": [True]}, ImageInputError),
+    (200, {"pagesOcr": [1.0]}, ImageInputError),
     (307, {}, AIUnavailable),
 ])
 def test_remote_ocr_uses_sanitized_pixels_and_complete_results(monkeypatch, status, extra, error):

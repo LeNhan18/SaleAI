@@ -45,8 +45,10 @@ def recognize_remote(image: "PillowImage") -> str:
         clean.save(data, format="PNG")
     result = json.loads(asyncio.run(_request(data.getvalue())))
     if (not isinstance(result, dict) or result.get("status") != "success" or result.get("truncated") is not False
-            or result.get("deadlineExceeded") is not False or result.get("pagesFailed") != 0
-            or result.get("pageCount") != 1 or result.get("pagesOcr") != [1]
+            or result.get("deadlineExceeded") is not False
+            or type(result.get("pagesFailed")) is not int or result["pagesFailed"] != 0
+            or type(result.get("pageCount")) is not int or result["pageCount"] != 1
+            or result.get("pagesOcr") != [1] or type(result["pagesOcr"][0]) is not int
             or not isinstance(result.get("text"), str)):
         raise ImageInputError("Chưa đọc được đầy đủ bảng size.")
     return result["text"]
