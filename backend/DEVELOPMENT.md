@@ -102,6 +102,13 @@ Khi lỗi kết nối với model, `POST /shop/intent` trả 502. Lần thử l�
 cho phản hồi model không hợp lệ và dùng thời gian còn lại của lượt phân tích.
 Khi provider từ chối chế độ JSON có ràng buộc, lượt thử tiếp theo dùng JSON thường.
 
+Transport LLM dùng `httpx` với deadline bao trùm kết nối, nhận header và
+body, gồm cả phản hồi lỗi. Đây là phụ thuộc runtime để phản hồi gửi nhỏ
+giọt không giữ request vượt thời hạn tổng. Redirect không được theo;
+response bị giới hạn byte, lỗi được trả bằng thông báo an toàn. Fallback
+JSON dùng thời gian còn lại của cùng lượt gọi. URL được kiểm chung lúc
+khởi động và lúc gửi, gồm cổng hợp lệ và không có query/fragment.
+
 `LLM_MAX_CONCURRENT` đặt số lượt LLM đồng thời trong mỗi process, mặc định 2
 và tối thiểu 1. Intent và summary dùng chung các suất này. Khi bận, intent
 trả 502 với thông báo thử lại; summary dùng template. Suất được giữ suốt

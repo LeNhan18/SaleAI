@@ -2,18 +2,22 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
 from dataclasses import dataclass
 from http.client import HTTPException
+from io import BytesIO
+from math import isfinite
 from threading import BoundedSemaphore
 from time import monotonic
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+import httpx
 
 from saleai.ai.errors import AIRequestFailed, AIUnavailable
+from saleai.ai.llm_url import validated_base_url
 from saleai.config import settings
 
 logger = logging.getLogger(__name__)
@@ -71,44 +75,65 @@ def _strip_fence(content: str) -> str:
 
 
 def _post(payload: dict, headers: dict[str, str], timeout: float) -> bytes:
-    request = Request(endpoint(), data=json.dumps(payload).encode(), headers=headers, method="POST")
-    with build_opener(_NoRedirect()).open(request, timeout=timeout) as response:
-        expected = response.headers.get("Content-Length")
-        raw = response.read(MAX_RESPONSE_BYTES + 1)
-    if expected is not None and len(raw) <= MAX_RESPONSE_BYTES:
-        expected = expected.strip()
-        if not expected.isdecimal() or int(expected) != len(raw):
-            raise HTTPException("Incomplete model response")
-    return raw
+    return asyncio.run(_post_async(payload, headers, timeout))
 
 
-class _NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
+async def _post_async(payload: dict, headers: dict[str, str], timeout: float) -> bytes:
+    url = endpoint()
+    try:
+        # Bao gồm kết nối, header và mọi chunk; socket idle timeout riêng không
+        # chặn được server gửi nhỏ giọt. Hủy và đóng transport khi hết hạn.
+        async with asyncio.timeout(timeout), httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+            async with client.stream(
+                "POST", url, json=payload, headers={**headers, "Accept-Encoding": "identity"},
+            ) as response:
+                if response.headers.get("Content-Encoding", "identity").strip().casefold() != "identity":
+                    raise HTTPException("Unexpected model response encoding")
+                success = 200 <= response.status_code < 300
+                limit = MAX_RESPONSE_BYTES + 1 if success else 8192
+                raw = bytearray()
+                async for chunk in response.aiter_raw():
+                    raw.extend(chunk[:limit - len(raw)])
+                    if len(raw) == limit:
+                        break
+                if not success:
+                    # Giữ HTTPError cho chính sách fallback hiện có; body lỗi chỉ
+                    # còn bản sao RAM đã giới hạn, không đọc tiếp từ socket.
+                    raise HTTPError(url, response.status_code, "Model request failed", response.headers, BytesIO(raw))
+                expected = response.headers.get("Content-Length")
+                if expected is not None and len(raw) <= MAX_RESPONSE_BYTES:
+                    expected = expected.strip()
+                    try:
+                        complete = expected.isdecimal() and int(expected) == len(raw)
+                    except ValueError:
+                        complete = False
+                    if not complete:
+                        raise HTTPException("Incomplete model response")
+                return bytes(raw)
+    except httpx.TimeoutException:
+        raise TimeoutError from None
+    except (httpx.HTTPError, httpx.InvalidURL):
+        raise URLError("Model transport failed") from None
 
 
 def endpoint() -> str:
-    base = settings.llm_base_url.rstrip("/")
     try:
-        parts = urlsplit(base)
-        port = parts.port
-        valid = (
-            parts.scheme in {"http", "https"} and bool(parts.hostname)
-            and (port is None or port > 0)
-            and not parts.username and not parts.password and not parts.query and not parts.fragment
-            and parts.path == "/v1" and not any(c.isspace() or c == "\\" for c in base)
-            and bool(settings.llm_model_name.strip())
-        )
+        base = validated_base_url(settings.llm_base_url, settings.llm_model_name)
     except ValueError:
-        valid = False
-    if not valid:
-        raise AIRequestFailed("Kết nối AI chưa được cấu hình hợp lệ; vui lòng thử lại sau.")
+        raise AIRequestFailed("Kết nối AI chưa được cấu hình hợp lệ; vui lòng thử lại sau.") from None
     return base + "/chat/completions"
 
 
 def chat_json(system: str, user: str, *, max_tokens: int = 800, timeout: float = 30,
               json_schema: dict | None = None, retry: RetryState | None = None) -> dict:
     """Gọi model với giới hạn đồng thời trong từng process."""
+    try:
+        valid_timeout = (not isinstance(timeout, bool) and isinstance(timeout, int | float)
+                         and isfinite(timeout) and timeout > 0)
+    except OverflowError:
+        valid_timeout = False
+    if not valid_timeout:
+        raise AIRequestFailed("Cấu hình thời gian chờ AI chưa hợp lệ.")
     if not _requests.acquire(blocking=False):
         raise AIRequestFailed("AI đang xử lý nhiều yêu cầu; vui lòng thử lại sau vài giây.")
     try:
