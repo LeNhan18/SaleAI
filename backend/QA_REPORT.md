@@ -1,6 +1,6 @@
 # Kiểm chứng SaleAI ngày 02/12/2026
 
-Bản backend được kiểm bằng pytest là `2d22c8a` trên `feat/backend-codex`.
+Bản backend được kiểm bằng pytest là `cff6a87` trên `feat/backend-codex`.
 Frontend được kiểm là `775f562` trên `feat/frontend-agy`.
 Các phép đo model dưới đây là những lượt chạy riêng trong phiên làm việc.
 
@@ -21,6 +21,7 @@ Các phép đo model dưới đây là những lượt chạy riêng trong phiê
 | API nguồn thật POLIDO, MYO, ELLY | Cả ba phản hồi, search/recheck/prepare đạt trên mẫu thử |
 | Docker build check và build image Linux | Đạt |
 | Container Linux mock và Qwen thật | Cả hai đạt ca demo HTTP 8 bước, dọn hồ sơ đạt |
+| Cài editable từ source sạch trong venv Python 3.12 mới | Đạt; 504 test mock đạt |
 
 Lệnh chạy lại demo ở `eval/run_demo_smoke.py`. Server cần catalog mock,
 `SALEAI_TODAY=2026-12-04`; mặc định công cụ yêu cầu AI live.
@@ -255,3 +256,24 @@ tạo file âm thanh hoặc log bản chép mới.
 
 Các URL này thuộc tiến trình local đã mở trong phiên, có thể cần khởi động
 lại theo DEVELOPMENT.md và speech_demo/README.md sau khi tắt máy.
+
+## Khả năng tái lập source và hợp đồng frontend
+
+Đã tái hiện lỗi build từ source sạch: setuptools nhận đồng thời `saleai`
+và `speech_demo`, báo multiple top-level packages. Bản sửa khai báo backend
+build setuptools và discovery riêng `saleai*`, không thêm phụ thuộc runtime.
+Build wheel sau sửa có đủ prompt và năm file tĩnh Chợ Mây, không gộp Speech
+Lab, tests hoặc env. Catalog vẫn ngoài package và cần cấu trúc repo khi
+cài editable, hoặc `CATALOG_DIR` riêng khi dùng wheel.
+
+Một venv Python 3.12 mới cài `.[dev]` từ bản source sạch thành công và chạy
+toàn bộ 504 test đạt. Mẫu source chỉ gồm file cần thiết đã chọn, không đọc
+hoặc sao chép env, audio hay DB từ workspace. Có một cảnh báo deprecation
+Starlette/httpx trong test, không làm fail suite.
+
+Review contract v1.2 và lời gọi frontend hiện tại ở workspace chính không
+tìm bất tương thích P0 mới. Fixture frontend hợp lệ với schema backend;
+request profile, intent, search, recheck, order, marketplace và outfit đều
+trả 200 bằng mock. Đây là kiểm request/response, chưa chứng minh giao diện
+frontend bỏ mock và chạy cùng backend thật. Frontend vẫn được kiểm với
+`NEXT_PUBLIC_USE_MOCKS=1` theo quy tắc workspace.
