@@ -92,6 +92,38 @@ def test_three_sources_search_photos_exact_variants_and_honest_unknowns(live_cli
     assert statuses["myo"]["stock"] == statuses["elly"]["stock"] == "unverified"
 
 
+@pytest.mark.parametrize("invalid_parent", [10.0, "10", None])
+def test_search_and_recheck_reject_variant_with_invalid_parent_id(storefront, invalid_parent):
+    _, original_fetch = storefront
+
+    def fetch(shop, suffix):
+        result = original_fetch(shop, suffix)
+        rows = result if isinstance(result, list) else [result]
+        for row in rows:
+            if isinstance(row, dict) and row.get("type") == "variation":
+                row["parent"] = invalid_parent
+        return result
+
+    catalog = WooCommerceCatalog(fetch)
+    offers, unavailable = catalog.search(ShoppingIntent(category="ao_so_mi"))
+    assert offers == [] and unavailable == []
+    assert catalog.get_offer("polido-10-11") is None
+
+
+@pytest.mark.parametrize("options", [None, 1, "false", "missing"])
+def test_parent_stock_needs_explicit_confirmation_that_no_options_are_required(options):
+    from saleai.adapters.woocommerce import SHOPS, _offer
+    from saleai.core import stock
+
+    shop = SHOPS[1]
+    simple = product(shop, 10, "Áo thun", has_options=options)
+    if options == "missing":
+        simple.pop("has_options")
+    offer = _offer(shop, simple, simple, None)
+    assert offer.in_stock is None
+    assert stock.check(offer, None).status == "unverified"
+
+
 def test_recheck_reads_fresh_price_then_withdraws_sold_out_variant(live_client):
     client, state = live_client
     intent = {"category": "ao_so_mi", "color": "trang", "budget_max_vnd": 500000}

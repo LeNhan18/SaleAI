@@ -211,7 +211,7 @@ def _offer(shop: Shop, parent: dict, item: dict, choice: dict | None) -> Offer |
     if size and available is True and type(count) is int and count > 0:
         stock = {size: count}
     # Sản phẩm cha có lựa chọn không xác minh được SKU, kể cả khi shop báo còn hàng chung.
-    if choice is None and parent.get("has_options") is True and available is True:
+    if choice is None and parent.get("has_options") is not False and available is True:
         available = None
     return Offer(
         offer_id=f"{shop.key}-{product_id}" + (f"-{item_id}" if choice is not None else ""),
@@ -309,7 +309,8 @@ class WooCommerceCatalog:
                                         per_page=len(selected))
             for variant in variants:
                 entry = selected.get(_id(variant.get("id")))
-                if entry and variant.get("type") == "variation" and variant.get("parent") == entry[0].get("id"):
+                if (entry and variant.get("type") == "variation"
+                        and _id(variant.get("parent")) == _id(entry[0].get("id"))):
                     if (offer := _offer(shop, entry[0], variant, entry[1])) and offer.image_url:
                         offers.append(offer)
         return offers
@@ -345,11 +346,11 @@ class WooCommerceCatalog:
                 parent, variant = parent_request.result(), variant_request.result()
             if not isinstance(parent, dict) or not isinstance(variant, dict):
                 return None
-            if (parent.get("id") != int(product) or parent.get("type") != "variable"
-                    or variant.get("id") != int(sku) or variant.get("type") != "variation"
-                    or variant.get("parent") != int(product)):
+            if (_id(parent.get("id")) != int(product) or parent.get("type") != "variable"
+                    or _id(variant.get("id")) != int(sku) or variant.get("type") != "variation"
+                    or _id(variant.get("parent")) != int(product)):
                 return None
-            choice = next((c for c in _objects(parent.get("variations")) if c.get("id") == int(sku)), None)
+            choice = next((c for c in _objects(parent.get("variations")) if _id(c.get("id")) == int(sku)), None)
             return _offer(shop, parent, variant, choice) if choice else None
         parent = self._fetch(shop, "/" + product)
         if isinstance(parent, dict) and parent.get("id") == int(product) and parent.get("type") == "simple":
