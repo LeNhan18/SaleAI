@@ -4,12 +4,13 @@ import json
 import re
 import unicodedata
 from pathlib import Path
+from time import monotonic
 
 from pydantic import ValidationError
 
 from saleai.adapters.woocommerce import COLORS, classify, normalize
 from saleai.ai import llm_client
-from saleai.ai.errors import AIUnavailable
+from saleai.ai.errors import AIRequestFailed, AIUnavailable
 from saleai.ai.intent_schema import ParsedOutput
 from saleai.config import Settings, today
 from saleai.core.intent import response
@@ -86,10 +87,16 @@ def parse(request: IntentRequest, profile: Profile | None, config: Settings) -> 
     system = (Path(__file__).resolve().parents[1] / "prompts/intent.md").read_text(encoding="utf-8")
     current = request.current.model_dump(mode="json", exclude={"deliver_by"}) if request.current else None
     user = json.dumps({"text": request.text, "current": current}, ensure_ascii=False)
+    deadline = monotonic() + 30
+    retry = llm_client.RetryState()
     for _ in range(2):
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            raise AIRequestFailed("AI phản hồi chậm; vui lòng thử lại.")
         try:
             output = ParsedOutput.model_validate(
-                llm_client.chat_json(system, user, json_schema=ParsedOutput.model_json_schema())
+                llm_client.chat_json(system, user, timeout=remaining, json_schema=ParsedOutput.model_json_schema(),
+                                     retry=retry)
             )
             value = (
                 output.delta if output.mode == "delta" else ShoppingIntent.model_validate(output.intent.model_dump())
@@ -102,6 +109,8 @@ def parse(request: IntentRequest, profile: Profile | None, config: Settings) -> 
             elif request.current is not None:
                 value = _preserve_unmentioned_labels(request.text, request.current, value, confirmed)
             return response(value, request.current, profile, today())
+        except AIRequestFailed:
+            raise
         except (ValidationError, ValueError, AIUnavailable):
             continue
     raise AIUnavailable("Chưa hiểu được yêu cầu; bạn nói lại ngắn hơn nhé.")

@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 
-from saleai.ai.errors import AIUnavailable
+from saleai.ai.errors import AIRequestFailed, AIUnavailable
 from saleai.config import settings
 from saleai.schemas.shop import IntentRequest, Profile
 from saleai.services import intent
@@ -70,6 +70,39 @@ def test_live_schema_retry_and_safe_error_with_stub(monkeypatch):
     )
     with pytest.raises(AIUnavailable, match="Chưa hiểu"):
         intent.parse(IntentRequest(text="test", current=result.intent), None, replace(settings, ai_mode="live"))
+
+
+def test_transport_failure_returns_once_and_current_conditions_still_searchable(client, monkeypatch):
+    calls = []
+
+    def offline(*args, **kwargs):
+        calls.append(kwargs["timeout"])
+        raise AIRequestFailed("AI phản hồi chậm; vui lòng thử lại.")
+
+    client.app.state.settings = replace(settings, ai_mode="live")
+    monkeypatch.setattr(intent.llm_client, "chat_json", offline)
+    current = fixture("intent_new")["intent"]
+    result = client.post("/shop/intent", json={"text": "Tăng ngân sách lên 600 nghìn.", "current": current})
+    assert result.status_code == 502 and result.json()["detail"] == "AI phản hồi chậm; vui lòng thử lại."
+    assert len(calls) == 1 and 0 < calls[0] <= 30
+    search = client.post("/shop/search", json={"intent": current})
+    assert search.status_code == 200 and search.json()["intent"] == current
+
+
+def test_retry_for_invalid_model_output_uses_remaining_intent_timeout(monkeypatch):
+    times = iter([100.0, 100.0, 126.0])
+    monkeypatch.setattr(intent, "monotonic", lambda: next(times))
+    timeouts = []
+
+    def respond(*args, **kwargs):
+        timeouts.append(kwargs["timeout"])
+        if len(timeouts) == 1:
+            raise AIUnavailable("JSON chưa hợp lệ.")
+        return {"mode": "new", "intent": {"category": "ao_so_mi"}}
+
+    monkeypatch.setattr(intent.llm_client, "chat_json", respond)
+    result = intent.parse(IntentRequest(text="Test"), None, replace(settings, ai_mode="live"))
+    assert result.intent.category == "ao_so_mi" and timeouts == [30, 4]
 
 
 def test_live_delta_without_current_becomes_new_intent(monkeypatch):

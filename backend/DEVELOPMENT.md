@@ -70,6 +70,10 @@ $env:SALEAI_CATALOG = 'mock'
 
 Mở [Swagger local](http://127.0.0.1:8013/docs) và gửi một câu tới `POST /shop/intent`. Tùy chọn `LLM_DISABLE_THINKING=1` dành ngân sách token cho JSON đầu ra của Qwen. Giá trị mặc định `0` dùng cấu hình suy luận của máy chủ. Backend lấy cấu hình từ môi trường của tiến trình.
 
+Khi lỗi kết nối với model, `POST /shop/intent` trả 502. Lần thử lại chỉ dùng
+cho phản hồi model không hợp lệ và dùng thời gian còn lại của lượt phân tích.
+Khi provider từ chối chế độ JSON có ràng buộc, lượt thử tiếp theo dùng JSON thường.
+
 ## Chợ Mây — trang thương mại điện tử mô phỏng
 
 Trong `E:\SaleAI-backend-codex\backend`, chạy bằng PowerShell:

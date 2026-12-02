@@ -5,23 +5,61 @@ from __future__ import annotations
 import json
 import logging
 import re
+from dataclasses import dataclass
+from http.client import HTTPException
+from time import monotonic
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from saleai.ai.errors import AIUnavailable
+from saleai.ai.errors import AIRequestFailed, AIUnavailable
 from saleai.config import settings
 
 logger = logging.getLogger(__name__)
+MAX_RESPONSE_BYTES = 200_000
+_UNSUPPORTED = (
+    "unknown", "unrecognized", "unsupported", "not supported", "unexpected", "extra inputs", "not permitted",
+)
+
+
+@dataclass
+class RetryState:
+    skip_structured_output: bool = False
 
 
 def _unsupported(error: HTTPError, parameter: str) -> bool:
     if error.code not in {400, 422}:
         return False
-    detail = error.read(8192).decode("utf-8", errors="replace").casefold()
-    return parameter in detail and any(marker in detail for marker in (
-        "unknown", "unrecognized", "unsupported", "not supported", "unexpected", "extra inputs", "not permitted",
-    ))
+    raw = error.read(8192).decode("utf-8", errors="replace")
+    try:
+        decoded = json.loads(raw)
+    except (ValueError, RecursionError):
+        decoded = raw
+    detail = decoded
+    if isinstance(decoded, dict):
+        detail = decoded.get("error", decoded.get("detail", decoded.get("message")))
+    if isinstance(detail, list):
+        for row in detail:
+            if not isinstance(row, dict) or not isinstance((loc := row.get("loc")), list):
+                continue
+            if loc and loc[-1] == parameter and _unsupported_message(row.get("msg")):
+                return True
+        return False
+    if isinstance(detail, dict):
+        key = detail.get("param")
+        message = detail.get("message")
+        if key is not None:
+            return key == parameter and _unsupported_message(message)
+        return _unsupported_text(message, parameter)
+    return _unsupported_text(detail, parameter)
+
+
+def _unsupported_message(value: object) -> bool:
+    return isinstance(value, str) and any(marker in value.casefold() for marker in _UNSUPPORTED)
+
+
+def _unsupported_text(value: object, parameter: str) -> bool:
+    return isinstance(value, str) and parameter in value.casefold() and _unsupported_message(value)
 
 
 def _strip_fence(content: str) -> str:
@@ -30,10 +68,16 @@ def _strip_fence(content: str) -> str:
     return match.group(1) if match else content
 
 
-def _post(payload: dict, headers: dict[str, str], timeout: int) -> bytes:
+def _post(payload: dict, headers: dict[str, str], timeout: float) -> bytes:
     request = Request(endpoint(), data=json.dumps(payload).encode(), headers=headers, method="POST")
     with build_opener(_NoRedirect()).open(request, timeout=timeout) as response:
-        return response.read(200_001)
+        expected = response.headers.get("Content-Length")
+        raw = response.read(MAX_RESPONSE_BYTES + 1)
+    if expected is not None and len(raw) <= MAX_RESPONSE_BYTES:
+        expected = expected.strip()
+        if not expected.isdecimal() or int(expected) != len(raw):
+            raise HTTPException("Incomplete model response")
+    return raw
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -45,8 +89,10 @@ def endpoint() -> str:
     base = settings.llm_base_url.rstrip("/")
     try:
         parts = urlsplit(base)
+        port = parts.port
         valid = (
             parts.scheme in {"http", "https"} and bool(parts.hostname)
+            and (port is None or port > 0)
             and not parts.username and not parts.password and not parts.query and not parts.fragment
             and parts.path == "/v1" and not any(c.isspace() or c == "\\" for c in base)
             and bool(settings.llm_model_name.strip())
@@ -54,15 +100,15 @@ def endpoint() -> str:
     except ValueError:
         valid = False
     if not valid:
-        raise AIUnavailable("Kết nối AI chưa được cấu hình hợp lệ; vui lòng thử lại sau.")
+        raise AIRequestFailed("Kết nối AI chưa được cấu hình hợp lệ; vui lòng thử lại sau.")
     return base + "/chat/completions"
 
 
-def chat_json(system: str, user: str, *, max_tokens: int = 800, timeout: int = 30,
-              json_schema: dict | None = None) -> dict:
+def chat_json(system: str, user: str, *, max_tokens: int = 800, timeout: float = 30,
+              json_schema: dict | None = None, retry: RetryState | None = None) -> dict:
     """Trả dict JSON. json_schema → bật structured output của vLLM (guided decoding)."""
     if len(user) > 8_000:
-        raise AIUnavailable("Yêu cầu quá dài; vui lòng nói ngắn hơn.")
+        raise AIRequestFailed("Yêu cầu quá dài; vui lòng nói ngắn hơn.")
     response_format: dict = {"type": "json_object"}
     if json_schema is not None:
         response_format = {"type": "json_schema", "json_schema": {"name": "output", "schema": json_schema}}
@@ -79,22 +125,33 @@ def chat_json(system: str, user: str, *, max_tokens: int = 800, timeout: int = 3
     ordinary = payload.copy()
     mode = settings.llm_structured_mode if settings.ai_mode == "live" and json_schema is not None else "off"
     if mode not in {"off", "guided_json", "structured_outputs"}:
-        raise AIUnavailable("Cấu hình JSON của AI chưa hợp lệ.")
+        raise AIRequestFailed("Cấu hình JSON của AI chưa hợp lệ.")
+    if retry is not None and retry.skip_structured_output:
+        mode = "off"
     if mode != "off":
         payload.pop("response_format")
         # extra_body của SDK được ghép vào top-level JSON khi gửi HTTP trực tiếp.
         payload[mode] = json_schema if mode == "guided_json" else {"json": json_schema}
+    started = monotonic()
     try:
         try:
             raw = _post(payload, headers, timeout)
         except HTTPError as exc:
-            fallback = mode != "off" and (exc.code >= 500 or _unsupported(exc, mode))
-            exc.close()
+            with exc:
+                unsupported = mode != "off" and _unsupported(exc, mode)
+                fallback = mode != "off" and (exc.code >= 500 or unsupported)
             if not fallback:
                 raise
+            if unsupported and retry is not None:
+                retry.skip_structured_output = True
+            remaining = timeout - (monotonic() - started)
+            if remaining <= 0:
+                raise TimeoutError from None
             logger.warning("Server không hỗ trợ hoặc lỗi với JSON constraint đã chọn; dùng định dạng JSON hiện tại.")
-            raw = _post(ordinary, headers, timeout)
-        if len(raw) > 200_000:
+            raw = _post(ordinary, headers, remaining)
+        if monotonic() - started >= timeout:
+            raise TimeoutError
+        if len(raw) > MAX_RESPONSE_BYTES:
             raise AIUnavailable("Phản hồi AI quá lớn.")
         data = json.loads(raw)
         choice = data["choices"][0]
@@ -108,8 +165,10 @@ def chat_json(system: str, user: str, *, max_tokens: int = 800, timeout: int = 3
         return result
     except HTTPError as exc:
         exc.close()
-        raise AIUnavailable("Chưa kết nối được AI; vui lòng thử lại sau.") from None
+        raise AIRequestFailed("Chưa kết nối được AI; vui lòng thử lại sau.") from None
     except (TimeoutError, URLError):
-        raise AIUnavailable("AI phản hồi chậm; vui lòng thử lại.") from None
-    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        raise AIRequestFailed("AI phản hồi chậm; vui lòng thử lại.") from None
+    except (OSError, HTTPException):
+        raise AIRequestFailed("Chưa kết nối được AI; vui lòng thử lại sau.") from None
+    except (ValueError, KeyError, IndexError, TypeError, RecursionError):
         raise AIUnavailable("AI chưa trả được kết quả hợp lệ; vui lòng thử lại.") from None

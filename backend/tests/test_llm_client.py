@@ -1,12 +1,13 @@
 import json
 from dataclasses import replace
+from http.client import IncompleteRead
 from io import BytesIO
 from urllib.error import HTTPError
 
 import pytest
 
 from saleai.ai import llm_client
-from saleai.ai.errors import AIUnavailable
+from saleai.ai.errors import AIRequestFailed, AIUnavailable
 from saleai.config import settings
 
 SCHEMA = {"type": "object", "properties": {"color": {"enum": ["trang"]}}}
@@ -32,7 +33,13 @@ def configure(monkeypatch, mode, outcomes, ai_mode="live"):
             result = outcomes.pop(0)
             if isinstance(result, Exception):
                 raise result
-            return BytesIO(result)
+            if isinstance(result, tuple):
+                data, headers = result
+            else:
+                data, headers = result, {}
+            stream = BytesIO(data)
+            stream.headers = headers
+            return stream
 
     monkeypatch.setattr(llm_client, "build_opener", lambda *a: Opener())
     return sent
@@ -95,6 +102,83 @@ def test_5xx_without_constraint_does_not_retry(monkeypatch):
     with pytest.raises(AIUnavailable):
         llm_client.chat_json("fixed", "private", json_schema=SCHEMA)
     assert len(sent) == 1
+
+
+@pytest.mark.parametrize("elapsed,expected_timeouts", [(2, [5, 3]), (5, [5])])
+def test_structured_output_fallback_shares_timeout(monkeypatch, elapsed, expected_timeouts):
+    configure(monkeypatch, "guided_json", [])
+    clock = iter([100.0, 100.0 + elapsed, 104.0])
+    monkeypatch.setattr(llm_client, "monotonic", lambda: next(clock))
+    timeouts = []
+
+    def post(payload, headers, timeout):
+        timeouts.append(timeout)
+        if len(timeouts) == 1:
+            raise HTTPError("http://localhost", 500, "boom", {}, BytesIO())
+        return SUCCESS
+
+    monkeypatch.setattr(llm_client, "_post", post)
+    if len(expected_timeouts) == 2:
+        assert llm_client.chat_json("fixed", "synthetic", json_schema=SCHEMA, timeout=5) == {"color": "trang"}
+    else:
+        with pytest.raises(AIRequestFailed, match="phản hồi chậm"):
+            llm_client.chat_json("fixed", "synthetic", json_schema=SCHEMA, timeout=5)
+    assert timeouts == expected_timeouts
+
+
+def test_incomplete_http_response_is_transport_error_without_raw_body(monkeypatch):
+    sent = configure(monkeypatch, "off", [IncompleteRead(b"synthetic private input", 5)])
+    with pytest.raises(AIRequestFailed) as error:
+        llm_client.chat_json("fixed", "synthetic")
+    assert len(sent) == 1 and "private" not in str(error.value)
+
+
+@pytest.mark.parametrize("length", ["400", "invalid"])
+def test_declared_response_length_is_checked_before_accepting_complete_json(monkeypatch, length):
+    sent = configure(monkeypatch, "off", [(SUCCESS, {"Content-Length": length})])
+    with pytest.raises(AIRequestFailed, match="Chưa kết nối"):
+        llm_client.chat_json("fixed", "synthetic")
+    assert len(sent) == 1
+
+
+def test_deep_json_response_is_invalid_without_uncaught_recursion(monkeypatch):
+    configure(monkeypatch, "off", [b"[" * 2000 + b"]" * 2000])
+    with pytest.raises(AIUnavailable, match="không|chưa trả"):
+        llm_client.chat_json("fixed", "synthetic")
+
+
+def test_unrelated_validation_does_not_fallback_due_to_echoed_input(monkeypatch):
+    detail = json.dumps({"detail": [{
+        "loc": ["body", "temperature2"], "msg": "Extra inputs are not permitted", "input": "guided_json",
+    }]}).encode()
+    sent = configure(monkeypatch, "guided_json", [HTTPError("http://localhost", 422, "bad", {}, BytesIO(detail))])
+    with pytest.raises(AIRequestFailed):
+        llm_client.chat_json("fixed", "synthetic", json_schema=SCHEMA)
+    assert len(sent) == 1
+
+
+def test_known_unsupported_parameter_is_skipped_in_next_attempt(monkeypatch):
+    detail = json.dumps({"detail": [{
+        "loc": ["body", "guided_json"], "msg": "Extra inputs are not permitted", "input": {},
+    }]}).encode()
+    sent = configure(monkeypatch, "guided_json", [
+        HTTPError("http://localhost", 422, "bad", {}, BytesIO(detail)),
+        reply("not JSON"),
+        SUCCESS,
+    ])
+    retry = llm_client.RetryState()
+    with pytest.raises(AIUnavailable):
+        llm_client.chat_json("fixed", "synthetic", json_schema=SCHEMA, retry=retry)
+    assert llm_client.chat_json("fixed", "synthetic", json_schema=SCHEMA, retry=retry) == {"color": "trang"}
+    assert ["guided_json" in item for item in sent] == [True, False, False]
+
+
+def test_complete_response_after_timeout_is_not_accepted(monkeypatch):
+    configure(monkeypatch, "off", [SUCCESS])
+    clock = iter([100.0, 130.001])
+    monkeypatch.setattr(llm_client, "monotonic", lambda: next(clock))
+    with pytest.raises(AIRequestFailed, match="phản hồi chậm"):
+        llm_client.chat_json("fixed", "synthetic", timeout=30)
 
 
 def reply(content):
