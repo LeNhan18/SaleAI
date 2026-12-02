@@ -21,3 +21,7 @@ và message nêu rõ chưa xác minh tổng tiền. `no_budget` chỉ dùng khi 
 
 Mục 9: thành phần phạt giá dùng tổng trước voucher MoMo. Tổng đến tay và
 check ngân sách vẫn trừ voucher. Cách này giữ điểm 0,88/0,86 của fixture mới.
+
+Gợi ý nới điều kiện chạy lại bộ lọc và xếp hạng. `extra_results` đếm mẫu mới
+trong danh sách tối đa năm kết quả nhìn thấy, dùng mã sản phẩm để tránh đếm
+hai biến thể của cùng một sản phẩm WooCommerce.

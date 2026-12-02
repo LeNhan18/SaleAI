@@ -105,6 +105,14 @@ def test_unresolved_deadline_does_not_claim_pass(client):
         assert next(c for c in result["checks"] if c["name"] == "delivery")["status"] == "unverified"
 
 
+def test_search_with_maximum_deadline_does_not_overflow_relaxation(client):
+    response = client.post("/shop/search", json={
+        "intent": {"category": "vay", "deadline": {"kind": "date", "date": "9999-12-31"}},
+    })
+    assert response.status_code == 200
+    assert response.json()["relax_suggestions"] == []
+
+
 def test_recheck_reports_delivery_change_after_relative_deadline_rolls_forward(client, monkeypatch):
     request, _ = setup_search(client)
     monkeypatch.setattr(shop_service, "today", lambda: date(2026, 12, 7))

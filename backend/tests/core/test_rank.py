@@ -52,7 +52,7 @@ def test_rank_limits_unknown_data_relax_and_score_properties():
     assert rank.score(oxford, intent, None, None) < rank.score(oxford, intent, 100, 102)
     assert rank.score(oxford.model_copy(update={"review_count": 0}), intent, 100, 102) < 0.88
     assert rank.score(oxford, intent.model_copy(update={"keywords": ["Oxford"]}), 100, 102) > 0.88
-    # Extra results counts the whole candidate set, independent of display truncation.
+    # Gợi ý dựa trên các mẫu sẽ hiện sau khi áp giới hạn kết quả.
     tiny = intent.model_copy(update={"budget_max_vnd": 400000, "color": "xanh_nhat"})
     _, _, relax = rank.run(offers, tiny, Profile.model_validate(fixture("profile")))
     assert any(r.new_value == 450000 and r.extra_results == 1 for r in relax)
@@ -77,3 +77,38 @@ def test_incomplete_deadline_is_unverified():
     result = rank.evaluate(offer, intent, None)
     check = next(c for c in result.checks if c.name == "delivery")
     assert check.status == "unverified" and check.reason == "eta_unknown"
+
+
+@pytest.mark.parametrize("mode", ["mock_catalog", "woocommerce"])
+@pytest.mark.parametrize("field", ["budget_max_vnd", "deliver_by"])
+def test_relax_counts_new_visible_products_only(mode, field):
+    day = date(2026, 12, 4)
+    base = MockMarketplaceAdapter().get_offer("gio-oxford-xanhnhat", day)
+    profile = Profile.model_validate(fixture("profile"))
+    intent = ShoppingIntent(category="ao_so_mi", budget_max_vnd=400000, deliver_by=date(2026, 12, 6))
+    offers = []
+    for index in range(10):
+        polido = index % 2 == 0
+        override = {
+            "offer_id": str(index),
+            "product_id": str(index // 2) if mode == "woocommerce" and index < 4 else str(index),
+            "source": mode,
+        }
+        if mode == "woocommerce":
+            host = "polido.vn" if polido else "myo.vn"
+            override.update({"shop_id": host.split(".")[0], "url": f"https://{host}/san-pham/mau"})
+        if field == "budget_max_vnd":
+            override["price_vnd"] = 369000 if index < 2 else 409000
+        else:
+            override["price_vnd"] = 369000
+            override["eta_from"] = date(2026, 12, 5 if index < 2 else 7)
+            override["eta_to"] = date(2026, 12, 6 if index < 2 else 8)
+        offers.append(base.model_copy(update=override))
+    before, _, relax = rank.run(offers, intent, profile)
+    suggestion = next(item for item in relax if item.field == field)
+    after, _, _ = rank.run(offers, intent.model_copy(update={field: suggestion.new_value}), profile)
+    id_field = "product_id" if mode == "woocommerce" else "offer_id"
+    before_ids = {getattr(item.offer, id_field) for item in before}
+    after_ids = {getattr(item.offer, id_field) for item in after}
+    assert len(before) < 3 and len(after) == len(after_ids) == 5
+    assert suggestion.extra_results == len(after_ids - before_ids) < 6

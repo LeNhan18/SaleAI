@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from collections import deque
-from datetime import timedelta
+from datetime import date, timedelta
 
 from saleai.core import delivery, match, size, stock, total, trust
 from saleai.schemas.shop import CheckResult, Offer, Profile, RankedOffer, RelaxSuggestion, ShoppingIntent
+
+RESULT_LIMIT = 5
 
 # Hiệu chỉnh chất liệu hư cấu cho fixture, không phụ thuộc ID hoặc tên shop.
 MATERIAL_FIT = {
@@ -106,45 +108,51 @@ def _partition(offers: list[Offer], intent: ShoppingIntent, profile: Profile | N
     return results, rejected
 
 
+def _visible_results(results: list[RankedOffer], intent: ShoppingIntent, live: bool) -> list[RankedOffer]:
+    if not live:
+        return results[:RESULT_LIMIT]
+    # Lần lượt lấy mẫu tốt nhất của từng shop trong cùng nhóm kiểm chứng.
+    groups: dict[tuple[bool, bool], dict[str, deque[RankedOffer]]] = {}
+    seen = set()
+    for item in results:
+        if item.offer.product_id in seen:
+            continue
+        seen.add(item.offer.product_id)
+        priority = not item.all_pass, item.offer.color is None and intent.color is not None
+        queues = groups.setdefault(priority, {})
+        queues.setdefault(item.offer.shop_id, deque()).append(item)
+    visible: list[RankedOffer] = []
+    for queues in groups.values():
+        while len(visible) < RESULT_LIMIT and any(queues.values()):
+            for queue in queues.values():
+                if queue and len(visible) < RESULT_LIMIT:
+                    visible.append(queue.popleft())
+    return visible
+
+
 def run(offers: list[Offer], intent: ShoppingIntent, profile: Profile | None
         ) -> tuple[list[RankedOffer], list[RankedOffer], list[RelaxSuggestion]]:
     results, rejected = _partition(offers, intent, profile)
     live = any(offer.source == "woocommerce" for offer in offers)
+    visible = _visible_results(results, intent, live)
 
     def result_ids(rows: list[RankedOffer]) -> set[str]:
-        return {r.offer.product_id if live else r.offer.offer_id for r in rows}
+        return {row.offer.product_id if live else row.offer.offer_id for row in rows}
 
-    previous = result_ids(results)
+    previous = result_ids(visible)
     relax = []
     if len(previous) < 3:
         options = []
         if intent.budget_max_vnd is not None:
             budget = ((intent.budget_max_vnd * 11 + 499999) // 500000) * 50000
             options.append(("budget_max_vnd", budget, f"Nới lên {total.format_vnd(budget)}"))
-        if intent.deliver_by:
-            date = intent.deliver_by + timedelta(days=2)
-            options.append(("deliver_by", date, f"Nhận đến {date.isoformat()}"))
+        if intent.deliver_by and intent.deliver_by <= date.max - timedelta(days=2):
+            later = intent.deliver_by + timedelta(days=2)
+            options.append(("deliver_by", later, f"Nhận đến {later.isoformat()}"))
         for field, value, label in options:
             updated = intent.model_copy(update={field: value})
-            extra = len(result_ids(_partition(offers, updated, profile)[0]) - previous)
+            expanded, _ = _partition(offers, updated, profile)
+            extra = len(result_ids(_visible_results(expanded, updated, live)) - previous)
             if extra:
                 relax.append(RelaxSuggestion(field=field, new_value=value, label=label, extra_results=extra))
-    if live:
-        # Lần lượt lấy mẫu tốt nhất của từng shop trong cùng nhóm kiểm chứng.
-        groups: dict[tuple[bool, bool], dict[str, deque[RankedOffer]]] = {}
-        seen = set()
-        for item in results:
-            if item.offer.product_id in seen:
-                continue
-            seen.add(item.offer.product_id)
-            priority = not item.all_pass, item.offer.color is None and intent.color is not None
-            queues = groups.setdefault(priority, {})
-            queues.setdefault(item.offer.shop_id, deque()).append(item)
-        visible: list[RankedOffer] = []
-        for queues in groups.values():
-            while len(visible) < 5 and any(queues.values()):
-                for queue in queues.values():
-                    if queue and len(visible) < 5:
-                        visible.append(queue.popleft())
-        return visible, rejected[:5], relax
-    return results[:5], rejected[:5], relax
+    return visible, rejected[:RESULT_LIMIT], relax
