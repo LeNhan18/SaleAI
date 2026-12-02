@@ -1,6 +1,6 @@
 # Kiểm chứng SaleAI ngày 02/12/2026
 
-Bản backend được kiểm bằng pytest là `8672c75` trên `feat/backend-codex`.
+Bản backend được kiểm bằng pytest là `79cc06e` trên `feat/backend-codex`.
 Frontend được kiểm là `775f562` trên `feat/frontend-agy`.
 Các phép đo model dưới đây là những lượt chạy riêng trong phiên làm việc.
 
@@ -8,7 +8,7 @@ Các phép đo model dưới đây là những lượt chạy riêng trong phiê
 
 | Phạm vi | Kết quả |
 |---|---|
-| Backend `AI_MODE=mock`, `python -m pytest -q` | 480 test đạt |
+| Backend `AI_MODE=mock`, `python -m pytest -q` | 481 test đạt |
 | Backend `ruff check .`, `git diff --check` | Đạt |
 | Frontend `npx tsc --noEmit`, `npm run build` | Đạt trong bản sao sạch dùng mock |
 | Intent Qwen thật | 36/36 ca chính đạt |
@@ -17,6 +17,8 @@ Các phép đo model dưới đây là những lượt chạy riêng trong phiê
 | Judge đối nghịch | Chặn 33/33 ca sai, chấp nhận các ca đối chứng hợp lệ |
 | Demo HTTP bằng mock và bằng Qwen thật | Đạt 8 bước, dọn hồ sơ thử đạt |
 | API nguồn thật POLIDO, MYO, ELLY | Cả ba phản hồi, search/recheck/prepare đạt trên mẫu thử |
+| Docker build check và build image Linux | Đạt |
+| Container Linux mock và Qwen thật | Cả hai đạt ca demo HTTP 8 bước, dọn hồ sơ đạt |
 
 Lệnh chạy lại demo ở `eval/run_demo_smoke.py`. Server cần catalog mock,
 `SALEAI_TODAY=2026-12-04`; mặc định công cụ yêu cầu AI live.
@@ -59,6 +61,8 @@ dùng UUID riêng, được xóa và xác nhận GET trả 404 trong bước d�
 - Phiếu Chợ Mây cũ bị từ chối khi giá/ship/ưu đãi thay đổi dù tổng giữ nguyên.
 - Delta có khóa vừa đặt vừa xóa bị từ chối trước khi áp dụng, gồm đường
   tương thích khi chưa có current. Đường này dùng lại hàm áp delta của core.
+- JSON lồng quá sâu từ WooCommerce được cô lập thành nguồn chưa khả dụng,
+  không làm hỏng toàn bộ tìm kiếm. Có test phản hồi 40 KB lồng sâu.
 - Đóng WebSocket sau stop giải phóng phiên nhận âm thanh. Hủy Whisper dừng
   ở ranh giới đoạn và đóng generator; tác vụ native đang chạy giữ suất đến khi kết thúc.
 - Khi Whisper nạp lần đầu, khóa nạp model không chặn thao tác cấp suất.
@@ -130,3 +134,21 @@ Thời gian partial trong phép đo gửi sẵn toàn bộ bản ghi không đ�
 - Bản công khai và tài liệu nộp thi chưa được xác minh trong lượt QA này.
 
 Các thay đổi nằm trong nhánh backend để review. Chưa push, merge hoặc deploy.
+
+## Kiểm đóng gói Linux
+
+Đã sửa lỗi nối dòng trong khai báo ENV của Dockerfile.
+`docker build --check` không có cảnh báo. Image thử
+`saleai-backend:qa-79cc06e` build từ source tương ứng; manifest digest
+`sha256:be7da489d40a6deca672bae06fe3edade8a607dabadf06641f0ce1393f3c0863`.
+
+Container chạy UID 10001. DB_PATH đúng /data/saleai.sqlite3 và proxy chỉ
+tin 127.0.0.1 theo cấu hình mặc định. Đã xác nhận các file .env không nằm
+trong /app bằng cách kiểm tên file. Tài nguyên Chợ Mây, tìm kiếm không dấu,
+trang phối đồ và API so size riêng từng shop đều có trong image.
+
+Hai container thử chỉ mở cổng loopback ngẫu nhiên. Container mock và
+container nối Qwen thật qua host.docker.internal đều hoàn thành demo 8 bước.
+Container cùng volume tạm đã được dọn sau phép kiểm. Image cơ sở này chỉ
+cài phụ thuộc backend text; speech/OCR local và trọng số cần cấu hình riêng.
+Docker Desktop được mở để kiểm local, rồi dừng khi không còn container chạy.
