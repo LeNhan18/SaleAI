@@ -1,11 +1,13 @@
+import asyncio
 import json
-from contextlib import contextmanager
+from contextlib import asynccontextmanager
 from io import BytesIO
 
 import httpx
 import pytest
 from PIL import Image
 
+from saleai.ai import ocr_remote
 from saleai.ai.errors import AIUnavailable, ImageInputError
 from saleai.ai.ocr_remote import URL, recognize_remote
 
@@ -22,10 +24,10 @@ RESULT = {
     (307, {}, AIUnavailable),
 ])
 def test_remote_ocr_uses_sanitized_pixels_and_complete_results(monkeypatch, status, extra, error):
-    @contextmanager
-    def stream(method, url, **kwargs):
+    @asynccontextmanager
+    async def stream(client, method, url, **kwargs):
         assert (method, url) == ("POST", URL)
-        assert kwargs["follow_redirects"] is False
+        assert client.follow_redirects is False
         name, raw, mime = kwargs["files"]["file"]
         assert (name, mime) == ("size-chart.png", "image/png")
         with Image.open(BytesIO(raw)) as sent:
@@ -33,7 +35,7 @@ def test_remote_ocr_uses_sanitized_pixels_and_complete_results(monkeypatch, stat
         body = json.dumps(RESULT | extra).encode()
         yield httpx.Response(status, stream=httpx.ByteStream(body))
 
-    monkeypatch.setattr(httpx, "stream", stream)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream)
     with Image.new("RGB", (4, 3), "red") as image:
         image.info["comment"] = "metadata giả"
         if error:
@@ -47,13 +49,13 @@ def test_remote_ocr_uses_sanitized_pixels_and_complete_results(monkeypatch, stat
 def test_remote_ocr_sends_only_visible_png_pixels(monkeypatch, mode):
     from saleai.ai.ocr import decode_image
 
-    @contextmanager
-    def stream(method, url, **kwargs):
+    @asynccontextmanager
+    async def stream(client, method, url, **kwargs):
         with Image.open(BytesIO(kwargs["files"]["file"][1])) as sent:
             assert [sent.getpixel((x, 0)) for x in range(3)] == [(255, 255, 255), (128, 128, 128), (230, 40, 25)]
         yield httpx.Response(200, stream=httpx.ByteStream(json.dumps(RESULT).encode()))
 
-    monkeypatch.setattr(httpx, "stream", stream)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream)
     original = BytesIO()
     with Image.new(mode, (3, 1)) as image:
         if mode == "RGBA":
@@ -65,3 +67,31 @@ def test_remote_ocr_sends_only_visible_png_pixels(monkeypatch, mode):
         image.save(original, format="PNG")
     with decode_image(original.getvalue(), "image/png") as decoded:
         assert recognize_remote(decoded) == RESULT["text"]
+
+
+def test_remote_ocr_closes_a_response_that_keeps_streaming(monkeypatch):
+    closed = False
+
+    class SlowResponse(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            while True:
+                yield b"x"
+                await asyncio.sleep(0.005)
+
+        async def aclose(self):
+            nonlocal closed
+            closed = True
+
+    @asynccontextmanager
+    async def stream(client, method, url, **kwargs):
+        response = httpx.Response(200, stream=SlowResponse())
+        try:
+            yield response
+        finally:
+            await response.aclose()
+
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream)
+    monkeypatch.setattr(ocr_remote, "REMOTE_TIMEOUT", 0.04)
+    with Image.new("RGB", (4, 3)) as image, pytest.raises(AIUnavailable, match="phản hồi quá lâu"):
+        recognize_remote(image)
+    assert closed
