@@ -20,7 +20,7 @@ SALEAI_CATALOG=live, xác minh đường nối LLM và model STT trên chính m�
 phục vụ, rồi kiểm lại sau khi chủ triển khai restart. Lượt này chỉ kiểm
 read/search, không sửa env hoặc restart/deploy trên server.
 
-Bản backend được kiểm bằng pytest là `b28714f` trên `feat/backend-codex`.
+Bản backend được kiểm bằng pytest là `8f9ac42` trên `feat/backend-codex`.
 Frontend được kiểm là `775f562` trên `feat/frontend-agy`.
 Các phép đo model dưới đây là những lượt chạy riêng trong phiên làm việc.
 
@@ -28,7 +28,7 @@ Các phép đo model dưới đây là những lượt chạy riêng trong phiê
 
 | Phạm vi | Kết quả |
 |---|---|
-| Backend `AI_MODE=mock`, `python -m pytest -q` | 599 test đạt |
+| Backend `AI_MODE=mock`, `python -m pytest -q` | 615 test đạt |
 | Backend `ruff check .`, `git diff --check` | Đạt |
 | Speech Lab `unittest speech_demo.test_live` | 6 test HTTP đạt |
 | Công cụ so speech `unittest eval.test_speech_eval` | 11 test đạt |
@@ -234,6 +234,21 @@ phụ thuộc nền cũng chạy được health, intent, search và Chợ Mây 
 không có Pillow; các chức năng OCR/speech vẫn cần extra tương ứng.
 
 ## So sánh speech trên cùng bộ mẫu
+
+Theo yêu cầu chỉ dùng một STT, SaleAI đã chuyển cả POST và WebSocket sang
+VietNote Zipformer INT8 CPU. Đường chạy/cache Whisper được bỏ khỏi ứng dụng;
+Speech Lab riêng chỉ giữ mục đích so sánh lịch sử. `voice` và `voice-zipformer`
+cài cùng runtime Zipformer, có profile ghim `requirements-voice.txt`.
+
+Trọng số thật đã đọc WAV, WebM, Ogg và MP4 trong RAM. Phát hiện rồi sửa
+trường hợp MP4 thường có moov ở cuối: upload dùng buffer có seek thay vì
+buffer streaming. POST không dừng tại endpoint đầu để giữ các câu sau;
+streaming vẫn hỗ trợ kết thúc theo khoảng lặng. Real TestClient POST WAV
+lượt đầu 3,14 giây, WebM khi model đã nạp 0,266 giây; WS trả 8 partial và
+final. Probe xác nhận không import faster_whisper. Đây là mẫu tổng hợp có
+sẵn, chưa phải benchmark mic người thật; không tạo file audio/log bản chép.
+615 test và Ruff đạt. Chưa triển khai bản thay đổi này lên public; bản public
+mock đã quan sát trước đó không tự đổi chỉ vì commit local.
 
 `eval/run_speech_eval.py` (commit `85cbd2c`) đã đo tám WAV gTTS tiếng Việt
 có sẵn, tổng 33,216 giây, 87 đơn vị chuẩn sau chuẩn hóa. Các model đã nạp,
