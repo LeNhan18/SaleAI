@@ -1,6 +1,6 @@
 # Kiểm chứng SaleAI ngày 02/12/2026
 
-Bản backend được kiểm bằng pytest là `f2ec3f4` trên `feat/backend-codex`.
+Bản backend được kiểm bằng pytest là `46cf549` trên `feat/backend-codex`.
 Frontend được kiểm là `775f562` trên `feat/frontend-agy`.
 Các phép đo model dưới đây là những lượt chạy riêng trong phiên làm việc.
 
@@ -8,7 +8,7 @@ Các phép đo model dưới đây là những lượt chạy riêng trong phiê
 
 | Phạm vi | Kết quả |
 |---|---|
-| Backend `AI_MODE=mock`, `python -m pytest -q` | 486 test đạt |
+| Backend `AI_MODE=mock`, `python -m pytest -q` | 490 test đạt |
 | Backend `ruff check .`, `git diff --check` | Đạt |
 | Speech Lab `unittest speech_demo.test_live` | 6 test HTTP đạt |
 | Frontend `npx tsc --noEmit`, `npm run build` | Đạt trong bản sao sạch dùng mock |
@@ -48,6 +48,10 @@ dùng UUID riêng, được xóa và xác nhận GET trả 404 trong bước d�
   Thay số đo xóa kết luận cũ; đóng hộp xóa số đo. Thiếu bảng hoặc vai cần
   kiểm giữ kết luận chưa xác minh. Cách so sánh cùng size thủ công vẫn có
   test hồi quy. Chức năng dùng vòng ngực cho sơ mi và áo thun.
+- Thẻ Chợ Mây hiển thị nguyên lời giải thích trust từ core trên catalog
+  đang xem. Chrome 390×844 đã kiểm cảnh báo khớp API và phiếu mua, sản phẩm
+  thường không có cảnh báo và bố cục không tràn. API dùng trung vị toàn
+  catalog, giữ trạng thái unverified cho dấu hiệu cần kiểm chứng.
 - WooCommerce Store API công khai của cả ba nguồn được phép phản hồi trong
   lần đo ngày 02/12. Lấy mẫu được 32 offer POLIDO, 12 MYO, 12 ELLY, đều có
   ảnh, trong khoảng 1,54–3,23 giây cho từng nguồn. Đây là giới hạn lấy mẫu
@@ -144,6 +148,20 @@ Thời gian partial trong phép đo gửi sẵn toàn bộ bản ghi không đ�
   Backup, snapshot ổ đĩa và WAL cấu hình ngoài ứng dụng cần chính sách riêng.
 - Chưa có benchmark giọng nói người thật đa giọng/vùng miền.
 - Bản công khai và tài liệu nộp thi chưa được xác minh trong lượt QA này.
+
+## Đối chiếu nguồn đề thi
+
+Trang đề thi chính thức yêu cầu sản phẩm dùng trực tuyến để giám khảo tự
+trải nghiệm và AI tạo giá trị cốt lõi. Bài nộp gồm hướng dẫn PDF một trang
+A4 có link sản phẩm, mã nguồn ZIP, slide PDF tối đa mười trang và video MP4
+tối đa ba phút. Các URL local trong báo cáo là bằng chứng kiểm thử trên máy
+phát triển. Link public và bộ tài liệu nộp chưa được xác minh. [Đề thi MoMo](https://techday.momo.vn/topic.html)
+
+Điều 18 nêu sáng tạo, chất lượng/mức độ hoàn thiện và tiềm năng tác động.
+Điều 31.4 yêu cầu giữ bản đã nộp sau hạn chót. Trong vùng backend, Qwen thật,
+giữ điều kiện khi đổi ý, kiểm size riêng từng shop, recheck và giải thích
+cảnh báo có căn cứ là các phần đã được kiểm thực tế phù hợp hướng trợ lý
+mua sắm. Việc triển khai public thuộc phần chưa kiểm trong báo cáo. [Thể lệ chính thức](https://techday.momo.vn/assets/docs/the-le-cuoc-thi.pdf)
 
 Các thay đổi nằm trong nhánh backend để review. Chưa push, merge hoặc deploy.
 
