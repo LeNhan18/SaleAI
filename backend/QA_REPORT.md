@@ -1,6 +1,6 @@
 # Kiểm chứng SaleAI ngày 02/12/2026
 
-Bản backend được kiểm bằng pytest là `756822b` trên `feat/backend-codex`.
+Bản backend được kiểm bằng pytest là `adc05cb` trên `feat/backend-codex`.
 Frontend được kiểm là `775f562` trên `feat/frontend-agy`.
 Các phép đo model dưới đây là những lượt chạy riêng trong phiên làm việc.
 
@@ -8,7 +8,7 @@ Các phép đo model dưới đây là những lượt chạy riêng trong phiê
 
 | Phạm vi | Kết quả |
 |---|---|
-| Backend `AI_MODE=mock`, `python -m pytest -q` | 466 test đạt |
+| Backend `AI_MODE=mock`, `python -m pytest -q` | 479 test đạt |
 | Backend `ruff check .`, `git diff --check` | Đạt |
 | Frontend `npx tsc --noEmit`, `npm run build` | Đạt trong bản sao sạch dùng mock |
 | Intent Qwen thật | 36/36 ca chính đạt |
@@ -40,6 +40,11 @@ dùng UUID riêng, được xóa và xác nhận GET trả 404 trong bước d�
 - Chrome 390×844 chạy tìm kiếm và đổi màu ở frontend mock. Chợ Mây chạy
   thử size, so sánh, phiếu mua, xác nhận và xem bảng size gốc.
   Các lượt kiểm này không ghi nhận ngoại lệ JavaScript.
+- So sánh áo theo số đo tại Chợ Mây đã chạy trên Chrome 390×844. Cùng
+  ngực 92 cm, vai 44 cm, Oxford dùng L còn hàng; Slim dùng XL hết hàng.
+  Thay số đo xóa kết luận cũ; đóng hộp xóa số đo. Thiếu bảng hoặc vai cần
+  kiểm giữ kết luận chưa xác minh. Cách so sánh cùng size thủ công vẫn có
+  test hồi quy. Chức năng dùng vòng ngực cho sơ mi và áo thun.
 - WooCommerce Store API công khai của cả ba nguồn được phép phản hồi trong
   lần đo ngày 02/12. Lấy mẫu được 32 offer POLIDO, 12 MYO, 12 ELLY, đều có
   ảnh, trong khoảng 1,54–3,23 giây cho từng nguồn. Đây là giới hạn lấy mẫu
