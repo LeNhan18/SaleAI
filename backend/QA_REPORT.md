@@ -1,6 +1,6 @@
 # Kiểm chứng SaleAI ngày 02/12/2026
 
-Bản backend được kiểm bằng pytest là `a6ca694` trên `feat/backend-codex`.
+Bản backend được kiểm bằng pytest là `756822b` trên `feat/backend-codex`.
 Frontend được kiểm là `775f562` trên `feat/frontend-agy`.
 Các phép đo model dưới đây là những lượt chạy riêng trong phiên làm việc.
 
@@ -8,7 +8,7 @@ Các phép đo model dưới đây là những lượt chạy riêng trong phiê
 
 | Phạm vi | Kết quả |
 |---|---|
-| Backend `AI_MODE=mock`, `python -m pytest -q` | 461 test đạt |
+| Backend `AI_MODE=mock`, `python -m pytest -q` | 466 test đạt |
 | Backend `ruff check .`, `git diff --check` | Đạt |
 | Frontend `npx tsc --noEmit`, `npm run build` | Đạt trong bản sao sạch dùng mock |
 | Intent Qwen thật | 36/36 ca chính đạt |
@@ -61,6 +61,10 @@ dùng UUID riêng, được xóa và xác nhận GET trả 404 trong bước d�
 - Hai lượt lưu hồ sơ lần đầu đồng thời đều hoàn tất, giữ nguyên một payload đầy đủ.
 - Ghi đè/xóa hồ sơ loại nội dung cũ trong trang SQLite đang dùng.
   Các phản hồi hồ sơ thành công có `Cache-Control: no-store`.
+- Xóa hồ sơ trong lúc tìm kiếm/recheck còn chạy ngăn lượt cũ tái tạo
+  snapshot hoặc ghi đè snapshot mới. Mã thế hệ riêng từng anon_id được
+  giới hạn cùng mức 512 của cache. Invalidation này thuộc từng process;
+  response và đối tượng profile đang xử lý vẫn đi hết vòng đời request.
 
 ## Đo bổ sung speech trên bản ghi tổng hợp
 
