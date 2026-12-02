@@ -262,6 +262,36 @@ function fitPanel(product, sizeSelect, invalidateQuote) {
   return panel;
 }
 
+function sizeChartPanel(chart) {
+  if (!chart?.rows?.length) return element("p", "muted", "Shop chưa cung cấp bảng size.");
+  const panel = element("details", "fit-panel");
+  panel.append(element("summary", "", "Bảng size của shop"));
+  const table = element("table", "size-chart-table");
+  const kind = chart.measure_type === "garment" ? "Số đo trang phục" : "Số đo cơ thể";
+  table.append(element("caption", "", kind + " · Đơn vị cm"));
+  const columns = [
+    ["chest_cm", "Vòng ngực"], ["waist_cm", "Vòng eo"], ["shoulder_cm", "Rộng vai"], ["length_cm", "Dài áo"],
+  ].filter(([key]) => chart.rows.some(row => row[key] !== null && row[key] !== undefined));
+  const header = table.createTHead().insertRow();
+  for (const label of ["Size", ...columns.map(([, label]) => label)]) {
+    const cell = element("th", "", label);
+    cell.scope = "col";
+    header.append(cell);
+  }
+  const body = table.createTBody();
+  for (const row of chart.rows) {
+    const line = body.insertRow();
+    const label = element("th", "", row.size);
+    label.scope = "row";
+    line.append(label);
+    for (const [key] of columns) line.insertCell().textContent = row[key] ?? "Chưa có";
+  }
+  const scroll = element("div", "size-chart-scroll");
+  scroll.append(table);
+  panel.append(scroll);
+  return panel;
+}
+
 function openProduct(product) {
   version++; selected = product; currentQuote = null;
   const content = $("#detail-content"); content.replaceChildren();
@@ -282,6 +312,7 @@ function openProduct(product) {
   const placeholder = element("option", "", "Chọn size của bạn"); placeholder.value = ""; sizeSelect.append(placeholder);
   for (const size of product.sizes) {const option = element("option", "", size); option.value = size; sizeSelect.append(option);}
   sizeLabel.append(sizeSelect); info.append(sizeLabel);
+  info.append(sizeChartPanel(product.size_chart));
   const supportsFit = ["ao_so_mi", "ao_thun"].includes(product.category);
   if (supportsFit) info.append(fitPanel(product, sizeSelect, invalidate));
   const budgetLabel = element("label", "field", "Ngân sách cả ship (VND, tùy chọn)");

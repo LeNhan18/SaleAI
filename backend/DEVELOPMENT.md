@@ -109,6 +109,9 @@ Phiếu mua chỉ có một sản phẩm, một biến thể mỗi lượt.
   kho đúng màu. Thử vòng ngực 92 cm, vai 44 cm, form vừa với Oxford xanh nhạt
   và Slim trắng để thấy size L và XL. Phiếu mua kiểm lại size đã chọn nếu
   có số đo. Số đo chỉ dùng trong hộp chi tiết đang mở.
+- Mở **Bảng size của shop** để xem các số đo gốc và loại bảng cơ thể hoặc
+  trang phục. Cột thiếu ở một hàng ghi chưa có; sản phẩm thiếu toàn bộ bảng
+  hiển thị thông báo để người mua kiểm lại với shop.
 - Mở [Phối đồ](http://127.0.0.1:8010/demo-store/outfit) để chọn size áo,
   size quần và ngân sách chung. Tổng gồm hai phí giao riêng và giảm giá đã xác
   minh. Voucher MoMo được kiểm tra khi mở từng món.
