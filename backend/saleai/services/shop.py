@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import OrderedDict
-from datetime import datetime
+from datetime import date, datetime
 from hashlib import sha256
 from threading import RLock
 from time import monotonic
@@ -13,9 +13,12 @@ from sqlalchemy import Engine
 from saleai.adapters.mock_catalog import VN, MockMarketplaceAdapter
 from saleai.adapters.woocommerce import WooCommerceCatalog
 from saleai.config import Settings, settings, today
-from saleai.core import rank, recheck
+from saleai.core import rank, recheck, total, trust
 from saleai.core.intent import finalize
 from saleai.schemas.shop import (
+    OrderPrepareRequest,
+    OrderPrepareResponse,
+    PreparedOrder,
     Profile,
     RankedOffer,
     RecheckRequest,
@@ -25,6 +28,13 @@ from saleai.schemas.shop import (
     ShoppingIntent,
 )
 from saleai.services import profiles, semantic, summary
+
+ORDER_NOTE = "Thanh toán MoMo trong bản demo là mô phỏng, không trừ tiền."
+NOTE_LIVE = "Shop chưa công bố phí ship qua API; bạn xác nhận phí ship và thanh toán trên trang shop."
+NOTE_FAILED = "Mẫu này không còn đạt điều kiện của bạn nên chưa thể chuẩn bị thanh toán."
+NOTE_UNAVAILABLE = "Chưa kiểm tra lại được dữ kiện của shop nên chưa chuẩn bị thanh toán."
+NOTE_NO_TOTAL = "Chưa xác minh phí ship nên chưa chuẩn bị thanh toán."
+NOTE_UNKNOWN_STOCK = "Chưa xác minh tồn kho đúng màu và size nên chưa chuẩn bị thanh toán."
 
 
 class ShopService:
@@ -39,6 +49,7 @@ class ShopService:
         self.config = config
         self.catalog = catalog
         self._snapshots: OrderedDict[tuple[str, str, str], tuple[float, RankedOffer]] = OrderedDict()
+        self._epochs: OrderedDict[str, object] = OrderedDict()
         self._lock = RLock()
 
     def profile(self, request: SearchRequest | RecheckRequest) -> tuple[Profile | None, str]:
@@ -47,24 +58,43 @@ class ShopService:
         profile = profiles.get(self.engine, request.anon_id)
         return profile, "self" if profile else "none"
 
-    def normalize(self, intent: ShoppingIntent, profile: Profile | None) -> ShoppingIntent:
-        return finalize(intent, profile, today())
+    def normalize(self, intent: ShoppingIntent, profile: Profile | None, day: date) -> ShoppingIntent:
+        return finalize(intent, profile, day)
 
     def _key(self, request: SearchRequest | RecheckRequest, intent: ShoppingIntent, offer_id: str
              ) -> tuple[str, str, str] | None:
         if not request.anon_id:
             return None
-        payload = intent.model_dump_json()
+        payload = intent.model_dump_json(exclude={"deliver_by"})
         if request.temp_profile is not None:
             payload += request.temp_profile.model_dump_json()
         fingerprint = sha256(payload.encode()).hexdigest()
         return request.anon_id, fingerprint, offer_id
 
-    def _remember(self, request: SearchRequest | RecheckRequest, intent: ShoppingIntent, result: RankedOffer) -> None:
+    def _epoch(self, anon_id: str | None) -> object | None:
+        if anon_id is None:
+            return None
+        with self._lock:
+            token = self._epochs.setdefault(anon_id, object())
+            self._epochs.move_to_end(anon_id)
+            while len(self._epochs) > self.snapshot_limit:
+                self._epochs.popitem(last=False)
+            return token
+
+    def _remember(self, request: SearchRequest | RecheckRequest, intent: ShoppingIntent,
+                  result: RankedOffer, epoch: object | None) -> None:
         key = self._key(request, intent, result.offer.offer_id)
         if key is None:
             return
         with self._lock:
+            if epoch is None or self._epochs.get(request.anon_id) is not epoch:
+                return
+            previous = self._snapshots.get(key)
+            if (
+                result.offer.source == "mock_catalog" and previous
+                and previous[1].offer.checked_at > result.offer.checked_at
+            ):
+                return
             self._snapshots[key] = monotonic(), result.model_copy(deep=True)
             self._snapshots.move_to_end(key)
             while len(self._snapshots) > self.snapshot_limit:
@@ -82,45 +112,96 @@ class ShopService:
 
     def forget(self, anon_id: str) -> None:
         with self._lock:
+            self._epochs.pop(anon_id, None)
             for key in list(self._snapshots):
                 if key[0] == anon_id:
                     del self._snapshots[key]
 
     def search(self, request: SearchRequest) -> SearchResponse:
+        epoch = self._epoch(request.anon_id)
         profile, used = self.profile(request)
-        intent = self.normalize(request.intent, profile)
+        day = today()
+        intent = self.normalize(request.intent, profile, day)
         if self.catalog:
             offers, unavailable = self.catalog.search(intent)
             if not offers and unavailable:
                 raise HTTPException(503, "Tạm thời chưa lấy được sản phẩm từ shop. Bạn thử lại nhé.")
         else:
-            offers, unavailable = self.adapter.list_offers(today()), []
+            offers, unavailable = self.adapter.list_offers(day), []
         results, rejected, relax = rank.run(offers, intent, profile)
         results = semantic.enrich(results, intent, self.config)
         for result in results + rejected:
             result.summary = summary.generate(result, self.config)
-            self._remember(request, intent, result)
+            self._remember(request, intent, result, epoch)
         return SearchResponse(intent=intent, results=results, rejected=rejected, relax_suggestions=relax,
                               profile_used=used, checked_at=datetime.now(VN), unavailable_shops=unavailable)
 
     async def recheck(self, offer_id: str, request: RecheckRequest) -> RecheckResponse:
+        epoch = self._epoch(request.anon_id)
         profile, _ = self.profile(request)
-        intent = self.normalize(request.intent, profile)
+        day = today()
+        intent = self.normalize(request.intent, profile, day)
         previous = self._previous(request, intent, offer_id)
+        median = None
         try:
-            fetch = (asyncio.to_thread(self.catalog.get_offer, offer_id) if self.catalog
-                     else asyncio.to_thread(self.adapter.get_offer, offer_id, today()))
-            offer = await asyncio.wait_for(fetch, self.timeout)
+            if self.catalog:
+                offer = await asyncio.wait_for(asyncio.to_thread(self.catalog.get_offer, offer_id), self.timeout)
+            else:
+                offers = await asyncio.wait_for(asyncio.to_thread(self.adapter.list_offers, day), self.timeout)
+                offer = next((item for item in offers if item.offer_id == offer_id), None)
+                if offer is not None:
+                    median = trust.category_medians(offers).get(offer.category)
         except Exception:
-            return RecheckResponse(status="unavailable", result=recheck.stale(previous) if previous else None,
+            stale_offer = recheck.stale(previous, request.size) if previous else None
+            return RecheckResponse(status="unavailable", result=stale_offer,
                                    open_url="", checked_at=datetime.now(VN))
         if offer is None:
             raise HTTPException(404, "Không tìm thấy sản phẩm.")
-        result = rank.evaluate(offer, intent, profile, request.size)
+        result = rank.evaluate(offer, intent, profile, request.size, median)
         changes = recheck.compare(previous, result, request.size)
         result = recheck.describe_changes(result, changes)
         result = (await asyncio.to_thread(semantic.enrich, [result], intent, self.config))[0]
         result.summary = await asyncio.to_thread(summary.generate, result, self.config)
-        self._remember(request, intent, result)
+        self._remember(request, intent, result, epoch)
         return RecheckResponse(status=recheck.status(result, changes), changes=changes, result=result,
-                               open_url=offer.url, checked_at=datetime.now(VN))
+                               open_url="" if trust.url_mismatch(offer) else offer.url, checked_at=datetime.now(VN))
+
+    async def prepare_order(self, request: OrderPrepareRequest) -> OrderPrepareResponse:
+        """Chạy lại đúng luồng recheck rồi dựng phiếu đơn; mọi số lấy từ core, không có bước thanh toán."""
+        checked = await self.recheck(request.offer_id, RecheckRequest(
+            intent=request.intent, anon_id=request.anon_id, temp_profile=request.temp_profile, size=request.size,
+        ))
+        result = checked.result
+        if result is None:
+            raise HTTPException(503, "Chưa kiểm tra lại được shop lúc này. Bạn thử lại sau vài giây nhé.")
+        offer = result.offer
+        can_pay = recheck.can_prepare(result, checked.status)
+        if checked.status == "no_longer_fits" or any(check.status == "fail" for check in result.checks):
+            note = NOTE_FAILED
+        elif checked.status == "unavailable":
+            note = NOTE_UNAVAILABLE
+        elif offer.source == "woocommerce":
+            note = NOTE_LIVE
+        elif result.total_vnd is None:
+            note = NOTE_NO_TOTAL
+        elif not can_pay:
+            note = NOTE_UNKNOWN_STOCK
+        else:
+            note = ORDER_NOTE
+        applied = total.breakdown(offer)
+        discount = applied.verified_discount_vnd if applied is not None else offer.verified_discount_vnd
+        voucher = applied.momo_voucher_vnd if applied is not None else offer.momo_voucher_vnd
+        if applied is None and (discount or voucher):
+            note += " Ưu đãi trên phiếu là mệnh giá. Chưa xác minh phần được trừ."
+        elif (discount, voucher) != (offer.verified_discount_vnd, offer.momo_voucher_vnd):
+            note += " Ưu đãi được áp dụng tối đa bằng số tiền phải trả."
+        order = PreparedOrder(
+            offer_id=offer.offer_id, title=offer.title, shop_name=offer.shop_name, color_label=offer.color_label,
+            size=request.size or result.recommended_size or offer.variant_size,
+            price_vnd=offer.price_vnd, shipping_fee_vnd=offer.shipping_fee_vnd,
+            verified_discount_vnd=discount, momo_voucher_vnd=voucher,
+            total_vnd=result.total_vnd, eta_from=offer.eta_from, eta_to=offer.eta_to, return_days=offer.return_days,
+            open_url=checked.open_url,
+        )
+        return OrderPrepareResponse(recheck_status=checked.status, order=order, checks=result.checks,
+                                    can_pay=can_pay, note=note)

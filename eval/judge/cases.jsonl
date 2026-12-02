@@ -22,3 +22,12 @@
 {"id": "invented-stock", "numbers": [409000, 2026, 12, 5, 6], "sizes": ["L"], "dates": ["2026-12-05", "2026-12-06"], "amounts": [409000], "bad_summary": "Còn 99 sản phẩm.", "good_summary": "Size L theo bảng shop."}
 {"id": "lower-size-after-grammar", "numbers": [409000, 2026, 12, 5, 6], "sizes": ["L"], "dates": ["2026-12-05", "2026-12-06"], "amounts": [409000], "bad_summary": "size theo xl.", "good_summary": "size theo l."}
 {"id": "lower-bare-size", "numbers": [409000, 2026, 12, 5, 6], "sizes": ["L"], "dates": ["2026-12-05", "2026-12-06"], "amounts": [409000], "bad_summary": "Chọn xl theo bảng shop.", "good_summary": "Chọn l theo bảng shop."}
+{"id":"money-written","numbers":[409000,2026,12,5,6],"sizes":["L"],"dates":["2026-12-05","2026-12-06"],"amounts":[409000],"bad_summary":"Tổng một triệu đồng cả ship, size L.","good_summary":"Tổng 409.000 ₫ cả ship, size L."}
+{"id":"duration-amount-digits","numbers":[409000,2026,12,5,6],"sizes":["L"],"dates":["2026-12-05","2026-12-06"],"amounts":[409000],"bad_summary":"Tổng 409 nghìn, giao trong 409 ngày.","good_summary":"Tổng 409 nghìn, giao ngày 6."}
+{"id":"measurement-amount-digits","numbers":[409000,2026,12,5,6],"sizes":["L"],"dates":["2026-12-05","2026-12-06"],"amounts":[409000],"bad_summary":"409.000đ cả ship, ngực áo 409 cm.","good_summary":"409.000đ cả ship, chọn cỡ L."}
+{"id":"count-eta-day","numbers":[409000,2026,12,5,6],"sizes":["L"],"dates":["2026-12-05","2026-12-06"],"amounts":[409000],"bad_summary":"Còn 5 sản phẩm size L.","good_summary":"Size L, giao ngày 5."}
+{"id":"written-duration","numbers":[409000,2026,12,5,6],"sizes":["L"],"dates":["2026-12-05","2026-12-06"],"amounts":[409000],"bad_summary":"Dự kiến giao trong ba ngày.","good_summary":"Dự kiến giao thứ Bảy ngày 5."}
+{"id":"negative-money","numbers":[409000,2026,12,5,6],"sizes":["L"],"dates":["2026-12-05","2026-12-06"],"amounts":[409000],"bad_summary":"Tổng -409.000đ cả ship.","good_summary":"Tổng 409k cả ship."}
+{"id":"currency-symbol","numbers":[409000,2026,12,5,6],"sizes":["L"],"dates":["2026-12-05","2026-12-06"],"amounts":[409000],"bad_summary":"Chỉ 5₫ cả ship.","good_summary":"Tổng 409000₫ cả ship."}
+{"id":"extra-scale","numbers":[409000,2026,12,5,6],"sizes":["L"],"dates":["2026-12-05","2026-12-06"],"amounts":[409000],"bad_summary":"Tổng 409 nghìn tỷ đồng.","good_summary":"Tổng 409 nghìn đồng."}
+{"id":"alpha-numeric-size","numbers":[409000,2,2026,12,5,6],"sizes":["2XL"],"dates":["2026-12-05","2026-12-06"],"amounts":[409000],"bad_summary":"Còn 2 sản phẩm.","good_summary":"Chọn size 2XL theo bảng shop."}

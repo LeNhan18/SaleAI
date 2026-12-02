@@ -1,9 +1,10 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from saleai.core.marketplaces import prepare
 from saleai.schemas.marketplaces import MarketplacePrepareRequest, MarketplacePrepareResponse
+from saleai.services.ratelimit import rate_limit
 
-router = APIRouter(prefix="/shop/marketplaces")
+router = APIRouter(prefix="/shop/marketplaces", dependencies=[Depends(rate_limit)])
 
 
 @router.post("/prepare", response_model=MarketplacePrepareResponse)

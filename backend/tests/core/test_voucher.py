@@ -34,3 +34,24 @@ def test_voucher_changes_rechecked():
     before = verified()
     after = before.model_copy(update={"offer": before.offer.model_copy(update={"momo_voucher_vnd": 0})})
     assert recheck.compare(before, after, "L")[0].field == "momo_voucher_vnd"
+
+
+@pytest.mark.parametrize("discount,voucher,effective_offer,effective_voucher", [
+    (424000, 20000, 424000, 5000),
+    (500000, 20000, 429000, 0),
+    (500000, 0, 429000, 0),
+])
+def test_deductions_are_capped_at_the_remaining_price(discount, voucher, effective_offer, effective_voucher):
+    original = MockMarketplaceAdapter().get_offer("gio-oxford-xanhnhat", date(2026, 12, 4))
+    offer = Offer.model_validate({
+        **original.model_dump(), "verified_discount_vnd": discount, "momo_voucher_vnd": voucher,
+    })
+    price = total.breakdown(offer)
+    assert price.verified_discount_vnd == effective_offer and price.momo_voucher_vnd == effective_voucher
+    assert price.gross_vnd - price.verified_discount_vnd - price.momo_voucher_vnd == price.total_vnd == 0
+    check = total.check_budget(offer, 0)
+    assert check.numbers["total_vnd"] == 0 and check.status == "pass"
+    assert f"giảm giá {total.format_vnd(effective_offer)}" in check.message
+    if voucher:
+        assert f"voucher MoMo {total.format_vnd(effective_voucher)}" in check.message
+    assert "ưu đãi áp dụng tối đa" in check.message

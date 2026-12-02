@@ -10,6 +10,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
 from html import unescape
+from threading import Lock
+from time import monotonic
 from urllib.error import HTTPError
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -21,6 +23,9 @@ PAGE_SIZE = 12
 VARIANT_LIMIT = 32
 MAX_RESPONSE = 2_000_000
 API_PATH = "/wp-json/wc/store/v1/products"
+USER_AGENT = "SaleAI/0.1 (+https://github.com/LeNhan18/SaleAI)"
+SEARCH_TTL = 60.0
+CACHE_LIMIT = 128
 
 
 @dataclass(frozen=True)
@@ -50,7 +55,7 @@ class _NoRedirect(HTTPRedirectHandler):
 def read_json(shop: Shop, suffix: str) -> object:
     request = Request(
         f"https://{shop.host}{API_PATH}{suffix}",
-        headers={"Accept": "application/json", "User-Agent": "SaleAI-Research/0.1"},
+        headers={"Accept": "application/json", "User-Agent": USER_AGENT},
     )
     try:
         with build_opener(_NoRedirect()).open(request, timeout=2.5 if suffix.startswith("/") else 5.0) as response:
@@ -65,7 +70,7 @@ def read_json(shop: Shop, suffix: str) -> object:
     if len(raw) <= MAX_RESPONSE:
         try:
             return json.loads(raw)
-        except ValueError:
+        except (ValueError, RecursionError):
             pass
     raise CatalogUnavailable
 
@@ -168,21 +173,45 @@ def _availability(item: dict) -> bool | None:
     return None
 
 
+def _image(shop: Shop, item: dict, parent: dict, color_label: str | None) -> str | None:
+    """Ảnh tốt nhất sẵn có: ảnh riêng của biến thể > ảnh khớp màu trong gallery > ảnh sản phẩm cha.
+
+    Store API có thể trả ảnh cha cho biến thể không có ảnh riêng; vì vậy khi biết màu, ưu tiên ảnh mà
+    tên/alt/tên tệp nhắc đúng màu đó thay vì ảnh đầu tiên (thường là màu khác).
+    """
+    own, shared = _objects(item.get("images")), _objects(parent.get("images"))
+    # Ảnh có trong gallery của cha là ảnh thừa hưởng, chưa chắc đúng màu; ảnh khác là ảnh riêng của biến thể.
+    for obj in own:
+        if obj not in shared and (url := _url(obj.get("src"), shop)):
+            return url
+    pool = [*own, *(obj for obj in shared if obj not in own)]
+    usable = [(obj, url) for obj in pool if (url := _url(obj.get("src"), shop))]
+    if not usable:
+        return None
+    wanted = normalize(color_label or "")
+    if wanted:
+        for obj, url in usable:
+            filename = urlsplit(url).path.rsplit("/", 1)[-1]
+            label = normalize(f"{_text(obj.get('name'))} {_text(obj.get('alt'))} {filename}")
+            if re.search(rf"\b{re.escape(wanted)}\b", label):
+                return url
+    return usable[0][1]
+
+
 def _offer(shop: Shop, parent: dict, item: dict, choice: dict | None) -> Offer | None:
     product_id, item_id = _id(parent.get("id")), _id(item.get("id"))
     title, url, price = _text(parent.get("name")), _url(item.get("permalink"), shop, product=True), _price(item)
     if not product_id or not item_id or not title or not url or price is None:
         return None
-    images = [*_objects(item.get("images")), *_objects(parent.get("images"))]
-    image = next((u for obj in images if (u := _url(obj.get("src"), shop))), None)
     color, color_label, size = _options(parent, choice or {})
+    image = _image(shop, item, parent, color_label if color else None)
     available = _availability(item)
     count = item.get("low_stock_remaining")
     stock = {size: 0} if size and available is False else None
     if size and available is True and type(count) is int and count > 0:
         stock = {size: count}
     # Sản phẩm cha có lựa chọn không xác minh được SKU, kể cả khi shop báo còn hàng chung.
-    if choice is None and parent.get("has_options") is True and available is True:
+    if choice is None and parent.get("has_options") is not False and available is True:
         available = None
     return Offer(
         offer_id=f"{shop.key}-{product_id}" + (f"-{item_id}" if choice is not None else ""),
@@ -194,8 +223,13 @@ def _offer(shop: Shop, parent: dict, item: dict, choice: dict | None) -> Offer |
 
 
 class WooCommerceCatalog:
-    def __init__(self, fetch: Callable[[Shop, str], object] = read_json) -> None:
+    def __init__(self, fetch: Callable[[Shop, str], object] = read_json,
+                 clock: Callable[[], float] = monotonic) -> None:
         self._fetch = fetch
+        self._clock = clock
+        self._cache: dict[tuple[str, str | None, str | None], tuple[float, list[Offer]]] = {}
+        self._cache_lock = Lock()
+        self._cache_versions = dict.fromkeys((shop.key for shop in SHOPS), 0)
 
     def _collection(self, shop: Shop, **params: str | int) -> list[dict]:
         data = self._fetch(shop, "?" + urlencode(params))
@@ -204,6 +238,46 @@ class WooCommerceCatalog:
         return _objects(data)
 
     def _from_shop(self, shop: Shop, intent: ShoppingIntent) -> list[Offer]:
+        # Chỉ search được cache ~60 giây theo (shop, truy vấn); recheck (get_offer) luôn đọc mới.
+        key = shop.key, intent.category, intent.color
+        for _ in range(2):
+            now = self._clock()
+            with self._cache_lock:
+                hit = self._cache.get(key)
+                if hit and now - hit[0] < SEARCH_TTL:
+                    return [offer.model_copy(deep=True) for offer in hit[1]]
+                version = self._cache_versions[shop.key]
+            offers = self._read_shop(shop, intent)
+            with self._cache_lock:
+                if version != self._cache_versions[shop.key]:
+                    continue
+                if len(self._cache) >= CACHE_LIMIT:
+                    self._cache = {k: v for k, v in self._cache.items() if now - v[0] < SEARCH_TTL}
+                    if len(self._cache) >= CACHE_LIMIT:
+                        self._cache.clear()
+                self._cache[key] = now, [offer.model_copy(deep=True) for offer in offers]
+                return offers
+        raise CatalogUnavailable
+
+    def _invalidate_after_recheck(self, shop: Shop, offer_id: str, fresh: Offer | None) -> None:
+        with self._cache_lock:
+            self._cache_versions[shop.key] += 1
+            for key, (_, offers) in list(self._cache.items()):
+                if key[0] != shop.key:
+                    continue
+                cached = next((offer for offer in offers if offer.offer_id == offer_id), None)
+                if cached is not None:
+                    if fresh is None or fresh != cached.model_copy(update={"checked_at": fresh.checked_at}):
+                        del self._cache[key]
+                elif (
+                    fresh is not None and fresh.image_url
+                    and (key[1] is None or key[1] == fresh.category)
+                    and (key[2] is None or fresh.color is None or key[2] == fresh.color)
+                ):
+                    # SKU mới đổi màu hoặc danh mục có thể xuất hiện trong một truy vấn trước đó rỗng.
+                    del self._cache[key]
+
+    def _read_shop(self, shop: Shop, intent: ShoppingIntent) -> list[Offer]:
         params: dict[str, str | int] = {"per_page": PAGE_SIZE}
         if shop.key == "polido":
             category = {"ao_so_mi": 285, "quan_tay": 197, "quan_jean": 226}.get(intent.category)
@@ -235,7 +309,8 @@ class WooCommerceCatalog:
                                         per_page=len(selected))
             for variant in variants:
                 entry = selected.get(_id(variant.get("id")))
-                if entry and variant.get("type") == "variation" and variant.get("parent") == entry[0].get("id"):
+                if (entry and variant.get("type") == "variation"
+                        and _id(variant.get("parent")) == _id(entry[0].get("id"))):
                     if (offer := _offer(shop, entry[0], variant, entry[1])) and offer.image_url:
                         offers.append(offer)
         return offers
@@ -258,6 +333,11 @@ class WooCommerceCatalog:
             return None
         key, product, sku = match.groups()
         shop = next(shop for shop in SHOPS if shop.key == key)
+        offer = self._read_offer(shop, product, sku)
+        self._invalidate_after_recheck(shop, offer_id, offer)
+        return offer
+
+    def _read_offer(self, shop: Shop, product: str, sku: str | None) -> Offer | None:
         if sku:
             # Hai GET song song để lấy metadata sản phẩm và giá/tồn kho mới của đúng SKU.
             with ThreadPoolExecutor(max_workers=2) as pool:
@@ -266,11 +346,11 @@ class WooCommerceCatalog:
                 parent, variant = parent_request.result(), variant_request.result()
             if not isinstance(parent, dict) or not isinstance(variant, dict):
                 return None
-            if (parent.get("id") != int(product) or parent.get("type") != "variable"
-                    or variant.get("id") != int(sku) or variant.get("type") != "variation"
-                    or variant.get("parent") != int(product)):
+            if (_id(parent.get("id")) != int(product) or parent.get("type") != "variable"
+                    or _id(variant.get("id")) != int(sku) or variant.get("type") != "variation"
+                    or _id(variant.get("parent")) != int(product)):
                 return None
-            choice = next((c for c in _objects(parent.get("variations")) if c.get("id") == int(sku)), None)
+            choice = next((c for c in _objects(parent.get("variations")) if _id(c.get("id")) == int(sku)), None)
             return _offer(shop, parent, variant, choice) if choice else None
         parent = self._fetch(shop, "/" + product)
         if isinstance(parent, dict) and parent.get("id") == int(product) and parent.get("type") == "simple":

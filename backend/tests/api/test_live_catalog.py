@@ -1,4 +1,6 @@
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from threading import Event
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -90,10 +92,42 @@ def test_three_sources_search_photos_exact_variants_and_honest_unknowns(live_cli
     assert statuses["myo"]["stock"] == statuses["elly"]["stock"] == "unverified"
 
 
+@pytest.mark.parametrize("invalid_parent", [10.0, "10", None])
+def test_search_and_recheck_reject_variant_with_invalid_parent_id(storefront, invalid_parent):
+    _, original_fetch = storefront
+
+    def fetch(shop, suffix):
+        result = original_fetch(shop, suffix)
+        rows = result if isinstance(result, list) else [result]
+        for row in rows:
+            if isinstance(row, dict) and row.get("type") == "variation":
+                row["parent"] = invalid_parent
+        return result
+
+    catalog = WooCommerceCatalog(fetch)
+    offers, unavailable = catalog.search(ShoppingIntent(category="ao_so_mi"))
+    assert offers == [] and unavailable == []
+    assert catalog.get_offer("polido-10-11") is None
+
+
+@pytest.mark.parametrize("options", [None, 1, "false", "missing"])
+def test_parent_stock_needs_explicit_confirmation_that_no_options_are_required(options):
+    from saleai.adapters.woocommerce import SHOPS, _offer
+    from saleai.core import stock
+
+    shop = SHOPS[1]
+    simple = product(shop, 10, "Áo thun", has_options=options)
+    if options == "missing":
+        simple.pop("has_options")
+    offer = _offer(shop, simple, simple, None)
+    assert offer.in_stock is None
+    assert stock.check(offer, None).status == "unverified"
+
+
 def test_recheck_reads_fresh_price_then_withdraws_sold_out_variant(live_client):
     client, state = live_client
     intent = {"category": "ao_so_mi", "color": "trang", "budget_max_vnd": 500000}
-    data = {"intent": intent, "anon_id": "test-catalog-user"}
+    data = {"intent": intent, "anon_id": "8f6c1b52-3c1e-4e0a-9d3e-cccccccccccc"}
     assert client.post("/shop/search", json=data).is_success
     url = "/shop/offers/polido-10-11/recheck"
     state["price"] = "470000"
@@ -155,3 +189,180 @@ def test_adapter_rejects_unsupported_currency_and_offsite_links():
     offers, unavailable = WooCommerceCatalog(fetch).search(ShoppingIntent(category="ao_thun"))
     assert len(offers) == 2 and not unavailable
     assert all(row.price_vnd == 30 and row.offer_id.endswith("-3") for row in offers)
+
+
+def test_search_cache_60s_per_shop_and_query_recheck_always_fresh():
+    from saleai.adapters import woocommerce
+
+    now = [1000.0]
+    calls = []
+
+    def fetch(shop, suffix):
+        calls.append((shop.key, suffix))
+        item = product(shop, 10, "Áo thun")
+        return item if suffix == "/10" else [item]
+
+    catalog = WooCommerceCatalog(fetch, clock=lambda: now[0])
+    intent = ShoppingIntent(category="ao_thun")
+    first, _ = catalog.search(intent)
+    count = len(calls)
+    assert count == 2  # polido + myo
+    second, _ = catalog.search(intent)
+    assert len(calls) == count and [o.offer_id for o in second] == [o.offer_id for o in first]
+    second[0].price_vnd = 1  # sửa bản trả về không làm bẩn cache
+    assert catalog.search(intent)[0][0].price_vnd == first[0].price_vnd
+    catalog.search(ShoppingIntent(category="ao_thun", color="den"))  # truy vấn khác → gọi mới
+    assert len(calls) == count + 2
+    before = len(calls)
+    assert catalog.get_offer("myo-10") is not None
+    assert catalog.get_offer("myo-10") is not None
+    assert len(calls) == before + 2  # recheck không cache
+    now[0] += woocommerce.SEARCH_TTL + 1
+    catalog.search(intent)
+    assert len(calls) == before + 4
+
+
+def test_recheck_invalidates_all_queries_of_changed_shop_only():
+    calls = []
+    prices = {"polido": "300000", "myo": "280000"}
+
+    def fetch(shop, suffix):
+        calls.append((shop.key, suffix))
+        offer = product(shop, 10, "Áo thun đen", price=prices[shop.key])
+        return offer if suffix == "/10" else [offer]
+
+    catalog = WooCommerceCatalog(fetch)
+    intents = [ShoppingIntent(category="ao_thun"), ShoppingIntent(category="ao_thun", color="den")]
+    for intent in intents:
+        catalog.search(intent)
+    assert len(calls) == 4
+    prices["polido"] = "420000"
+    assert catalog.get_offer("polido-10").price_vnd == 420000
+
+    for intent in intents:
+        offers, unavailable = catalog.search(intent)
+        assert {item.shop_id: item.price_vnd for item in offers} == {"polido": 420000, "myo": 280000}
+        assert not unavailable
+    assert [shop for shop, _ in calls[4:]] == ["polido", "polido", "polido"]
+
+
+def test_missing_rechecked_offer_is_not_returned_from_warm_cache():
+    removed = False
+
+    def fetch(shop, suffix):
+        if removed and shop.key == "polido":
+            return None if suffix == "/10" else []
+        offer = product(shop, 10, "Áo thun")
+        return offer if suffix == "/10" else [offer]
+
+    catalog = WooCommerceCatalog(fetch)
+    intent = ShoppingIntent(category="ao_thun")
+    assert {item.shop_id for item in catalog.search(intent)[0]} == {"polido", "myo"}
+    removed = True
+    assert catalog.get_offer("polido-10") is None
+    assert {item.shop_id for item in catalog.search(intent)[0]} == {"myo"}
+
+
+@pytest.mark.parametrize("warm,overlap_price,fresh_price", [
+    (True, "300000", "420000"), (True, "470000", "300000"), (False, "300000", None),
+])
+def test_concurrent_search_cannot_restore_cache_invalidated_by_recheck(warm, overlap_price, fresh_price):
+    now = [1000.0]
+    price = ["300000"]
+    old_ready = Event()
+    finish_old = Event()
+    block_next = [False]
+
+    def fetch(shop, suffix):
+        row = product(shop, 10, "Áo sơ mi", price=price[0]) if price[0] is not None else None
+        if suffix == "/10":
+            return row
+        if block_next[0]:
+            block_next[0] = False
+            old_ready.set()
+            assert finish_old.wait(3)
+        return [row] if row else []
+
+    catalog = WooCommerceCatalog(fetch, clock=lambda: now[0])
+    intent = ShoppingIntent(category="ao_so_mi")
+    if warm:
+        assert catalog.search(intent)[0][0].price_vnd == 300000
+        now[0] += 61
+    price[0] = overlap_price
+    expected = [int(fresh_price)] if fresh_price else []
+    block_next[0] = True
+    with ThreadPoolExecutor(max_workers=1) as requests:
+        old = requests.submit(catalog.search, intent)
+        try:
+            assert old_ready.wait(3)
+            price[0] = fresh_price
+            read = catalog.get_offer("polido-10")
+            assert ([read.price_vnd] if read else []) == expected
+        finally:
+            finish_old.set()
+        assert [offer.price_vnd for offer in old.result(timeout=3)[0]] == expected
+    assert [offer.price_vnd for offer in catalog.search(intent)[0]] == expected
+
+
+def test_newly_matching_offer_invalidates_empty_query_result():
+    color = ["den"]
+
+    def fetch(shop, suffix):
+        choice = {"id": 11, "attributes": [{"name": "Màu sắc", "value": color[0]}]}
+        parent = product(shop, 10, "Áo sơ mi", kind="variable", variations=[choice])
+        variant = product(shop, 11, "", kind="variation", parent=10)
+        if suffix == "/10":
+            return parent
+        if suffix == "/11":
+            return variant
+        if parse_qs(urlsplit(suffix).query).get("type") == ["variation"]:
+            return [variant]
+        return [parent]
+
+    catalog = WooCommerceCatalog(fetch)
+    intent = ShoppingIntent(category="ao_so_mi", color="trang")
+    assert catalog.search(intent)[0] == []
+    color[0] = "trang"
+    assert catalog.get_offer("polido-10-11").color == "trang"
+    assert [offer.offer_id for offer in catalog.search(intent)[0]] == ["polido-10-11"]
+
+
+def test_failed_shop_is_not_cached_and_user_agent_is_generic():
+    from saleai.adapters import woocommerce
+
+    state = {"down": True}
+
+    def fetch(shop, suffix):
+        if state["down"]:
+            raise CatalogUnavailable
+        return [product(shop, 10, "Áo thun")]
+
+    catalog = WooCommerceCatalog(fetch)
+    assert catalog.search(ShoppingIntent(category="ao_thun"))[0] == []
+    state["down"] = False
+    assert catalog.search(ShoppingIntent(category="ao_thun"))[0]
+    assert woocommerce.USER_AGENT == "SaleAI/0.1 (+https://github.com/LeNhan18/SaleAI)"
+
+
+def test_variant_image_prefers_own_then_color_match_then_parent():
+    from saleai.adapters.woocommerce import SHOPS, _image
+
+    shop = SHOPS[0]
+    base = f"https://{shop.host}/wp-content/"
+    white = {"id": 1, "src": base + "ao-trang.jpg", "name": "ao-trang", "alt": ""}
+    black = {"id": 2, "src": base + "ao-den.jpg", "name": "ao-den", "alt": "Áo màu Đen"}
+    parent = {"images": [white, black]}
+    # Biến thể có ảnh riêng: dùng ảnh đó.
+    own = {"id": 3, "src": base + "rieng.jpg", "name": "rieng", "alt": ""}
+    assert _image(shop, {"images": [own]}, parent, "Đen") == own["src"]
+    # Store API trả ảnh cha cho biến thể: chọn ảnh nhắc đúng màu thay vì ảnh đầu tiên (trắng).
+    assert _image(shop, {"images": [white, black]}, parent, "Đen") == black["src"]
+    assert _image(shop, {"images": []}, parent, "Trắng") == white["src"]
+    # Không biết màu hoặc không ảnh nào nhắc màu: ảnh riêng, rồi ảnh cha; không có ảnh hợp lệ → None.
+    assert _image(shop, {"images": [own]}, parent, None) == own["src"]
+    assert _image(shop, {"images": []}, parent, "Xanh") == white["src"]
+    offsite = {"id": 9, "src": "https://another.example/x.jpg"}
+    assert _image(shop, {"images": [offsite]}, {"images": []}, "Đen") is None
+    # Từ ghép không khớp nhầm: "den" không nằm trong "dental".
+    other = {"id": 5, "src": base + "dental.jpg", "name": "dental", "alt": ""}
+    assert _image(shop, {"images": []}, {"images": [other, black]}, "Đen") == black["src"]

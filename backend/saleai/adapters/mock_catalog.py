@@ -26,6 +26,7 @@ class MockMarketplaceAdapter:
         offers = []
         with self._lock:
             drift = deepcopy(self._drift)
+            checked_at = datetime.now(VN)
         for product in self._products:
             for variant in product["variants"]:
                 data = {k: v for k, v in product.items() if k not in {"variants", "eta_days"}}
@@ -36,7 +37,7 @@ class MockMarketplaceAdapter:
                 days = product.get("eta_days")
                 data["eta_from"] = today + timedelta(days=days[0]) if days and days[0] is not None else None
                 data["eta_to"] = today + timedelta(days=days[1]) if days and days[1] is not None else None
-                data["checked_at"] = datetime.now(VN)
+                data["checked_at"] = checked_at
                 override = drift.get(data["offer_id"], {})
                 if "price_vnd" in override:
                     data["price_vnd"] = override["price_vnd"]
@@ -50,13 +51,18 @@ class MockMarketplaceAdapter:
 
     def drift(self, offer_id: str, today: date, *, price_vnd: int | None = None,
               stock_by_size: dict[str, int] | None = None) -> None:
-        if self.get_offer(offer_id, today) is None:
-            raise KeyError(offer_id)
-        if price_vnd is not None and price_vnd < 0:
-            raise ValueError("Giá không hợp lệ")
-        if stock_by_size is not None and any(n < 0 for n in stock_by_size.values()):
-            raise ValueError("Tồn kho không hợp lệ")
         with self._lock:
+            offer = self.get_offer(offer_id, today)
+            if offer is None:
+                raise KeyError(offer_id)
+            candidate = offer.model_dump()
+            if price_vnd is not None:
+                candidate["price_vnd"] = price_vnd
+            if stock_by_size is not None:
+                if any(n < 0 for n in stock_by_size.values()):
+                    raise ValueError("Tồn kho không hợp lệ")
+                candidate["stock_by_size"] = {**(offer.stock_by_size or {}), **stock_by_size}
+            Offer.model_validate(candidate)
             override = self._drift.setdefault(offer_id, {})
             if price_vnd is not None:
                 override["price_vnd"] = price_vnd

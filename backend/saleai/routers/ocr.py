@@ -1,17 +1,19 @@
 import asyncio
 from collections.abc import AsyncGenerator
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 
 from saleai.ai.errors import AIUnavailable, ImageInputError
 from saleai.ai.ocr import MAX_IMAGE_BYTES
+from saleai.body_deadline import BODY_TIMEOUT_DETAIL, UploadTimeout, upload_stream
 from saleai.core.size_chart import SizeChartParseError
 from saleai.schemas.shop import SizeChart
 from saleai.services.ocr import read_size_chart
+from saleai.services.ratelimit import rate_limit
 
-router = APIRouter(prefix="/shop/ocr")
+router = APIRouter(prefix="/shop/ocr", dependencies=[Depends(rate_limit)])
 MAX_BODY = MAX_IMAGE_BYTES + 64 * 1024
 OCR_TIMEOUT = 15.0
 
@@ -27,7 +29,7 @@ class _ImageParser(MultiPartParser):
 
 async def _stream(request: Request) -> AsyncGenerator[bytes, None]:
     size = 0
-    async for chunk in request.stream():
+    async for chunk in upload_stream(request):
         size += len(chunk)
         if size > MAX_BODY:
             raise _TooLarge("Ảnh không quá 5MB.")
@@ -63,6 +65,8 @@ async def size_chart(request: Request) -> SizeChart:
     parser = _ImageParser(request.headers, _stream(request), max_files=1, max_fields=1, max_part_size=32)
     try:
         form = await parser.parse()
+    except UploadTimeout:
+        raise HTTPException(408, BODY_TIMEOUT_DETAIL, headers={"Connection": "close"}) from None
     except _TooLarge:
         raise HTTPException(413, "Ảnh không quá 5MB.") from None
     except (MultiPartException, ValueError):

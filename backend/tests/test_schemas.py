@@ -37,3 +37,24 @@ def test_judge_accepts_thousands_shorthand_and_flags_stray() -> None:
     assert check("Mẫu này 429 nghìn cả ship, size L", {429000}, {"L"}) == []
     assert check("Mẫu này 399 nghìn", {429000})
     assert check("Mẫu này size XL", {429000}, {"L"})
+
+
+def test_anon_id_must_be_uuid():
+    import pytest
+    from pydantic import ValidationError
+
+    from saleai.schemas.shop import IntentRequest, Profile, RecheckRequest, SearchRequest, ShoppingIntent
+
+    good = "8F6C1B52-3c1e-4e0a-9d3e-111111111111"
+    assert Profile(anon_id=good).anon_id == good
+    assert IntentRequest(text="áo").anon_id is None
+    for bad in ["test-anon", "", "8f6c1b52-3c1e-4e0a-9d3e-11111111111", "8f6c1b52-3c1e-4e0a-9d3e-11111111111g",
+                " 8f6c1b52-3c1e-4e0a-9d3e-111111111111", "8f6c1b52-3c1e-4e0a-9d3e-111111111111\n"]:
+        with pytest.raises(ValidationError):
+            Profile(anon_id=bad)
+        with pytest.raises(ValidationError):
+            IntentRequest(text="áo", anon_id=bad)
+        with pytest.raises(ValidationError):
+            SearchRequest(intent=ShoppingIntent(), anon_id=bad)
+        with pytest.raises(ValidationError):
+            RecheckRequest(intent=ShoppingIntent(), anon_id=bad)

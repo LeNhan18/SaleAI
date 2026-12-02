@@ -17,5 +17,12 @@ Pytest cũng chạy toàn bộ cặp để tránh báo cáo thành công khi có
 Ngày/tiền cần ngữ cảnh có kiểu: chỉ whitelist chữ số thì không phát hiện được
 hoán đổi tháng/ngày hoặc nhầm số ngày thành giá. Vì vậy suite truyền thêm
 `allowed_dates` và `allowed_amounts` vào judge; đây là tham số tùy chọn, không
-đổi giao diện HTTP. Đường summary còn kiểm ngữ cảnh và fallback template.
+đổi giao diện HTTP. Luồng tóm tắt trên API còn kiểm từng mệnh đề theo loại
+dữ kiện. Tổng cả ship phải được diễn đạt như tổng tiền. Dự báo giao hàng phải
+giữ cả khoảng nếu có hai mốc. Mệnh đề vượt phần đã xác minh sẽ dùng câu mẫu.
+Các ca này chạy trong `backend/tests/core/test_summary.py`.
 Kết quả chỉ đo bộ ca cố định này, không chứng minh chặn mọi cách diễn đạt.
+
+Bộ ca còn thử giá viết bằng chữ, số âm, ký hiệu ₫, số đếm tồn kho, số đo
+và thời gian giao. Câu tốt đối chứng dùng cùng dữ kiện dưới dạng tiền VND,
+nhãn size hoặc ngày giao thực tế đã kiểm chứng.

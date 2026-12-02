@@ -1,0 +1,19 @@
+# Dùng khi build từ thư mục gốc repo với BuildKit (docker build -f backend/Dockerfile .).
+# Cũng đặt tên backend/.dockerignore cho trường hợp ngữ cảnh build là backend/.
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/*.egg-info
+**/.data
+**/*.sqlite3
+**/.env
+**/.env.*
+.git
+frontend
+docs
+.claude
+eval
+backend/speech_demo
+speech_demo

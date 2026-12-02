@@ -59,6 +59,7 @@ def test_eval_counts_fields_delta_preservation_and_errors():
     assert report["delta_only_changed"] == {"correct": 1, "total": 2, "accuracy": 0.5}
     assert report["needs_clarification_errors"] == 1 and report["request_errors"] == 1
     assert report["failed_ids"] == ["forgot", "error"]
+    assert report["failed_checks"] == {"forgot": ["delta_only_changed"], "error": ["category", "needs_clarification"]}
     assert runner.percentile([10, 20, 30, 40], 0.5) == 25
     assert runner.percentile([10, 20, 30, 40], 0.9) == 37
     assert runner.lookup({"intent": {"deadline": {"weekday": 0}}}, "deadline.weekday") == 0

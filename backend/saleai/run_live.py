@@ -4,22 +4,12 @@ from __future__ import annotations
 
 import argparse
 import os
-from urllib.parse import urlsplit
+
+from saleai.ai.llm_url import validated_base_url
 
 
 def configure(base_url: str, model: str, whisper_device: str) -> None:
-    base = base_url.rstrip("/")
-    try:
-        parts = urlsplit(base)
-        valid = (
-            parts.scheme in {"http", "https"} and bool(parts.hostname)
-            and not parts.username and not parts.password and not parts.query and not parts.fragment
-            and parts.path == "/v1" and not any(c.isspace() or c == "\\" for c in base)
-        )
-    except ValueError:
-        valid = False
-    if not valid or not model.strip():
-        raise ValueError("Cần URL http(s)://server:port/v1 và tên model hợp lệ.")
+    base = validated_base_url(base_url, model)
     os.environ.update(AI_MODE="live", LLM_BASE_URL=base, LLM_MODEL_NAME=model, WHISPER_DEVICE=whisper_device)
 
 
@@ -38,8 +28,13 @@ def main() -> None:
 
     import uvicorn
 
+    from saleai.ai.stt import MAX_BYTES
+
     # Một worker để không nạp nhiều bản model whisper vào GPU.
-    uvicorn.run("saleai.main:app", host=args.host, port=args.port, workers=1, access_log=False)
+    uvicorn.run(
+        "saleai.main:app", host=args.host, port=args.port, workers=1, access_log=False,
+        ws_max_size=MAX_BYTES, ws_max_queue=4, ws_per_message_deflate=False,
+    )
 
 
 if __name__ == "__main__":

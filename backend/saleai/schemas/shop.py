@@ -3,20 +3,22 @@
 from __future__ import annotations
 
 import datetime as dt
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 Category = Literal["ao_so_mi", "ao_thun", "quan_tay", "quan_jean", "vay", "tui_xach", "khac"]
 Color = Literal["trang", "den", "xanh_nhat", "xanh_navy", "xam", "be", "hong", "khac"]
+UUID_PATTERN = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+AnonId = Annotated[str, StringConstraints(pattern=UUID_PATTERN)]
 Fit = Literal["om", "regular", "rong"]
 ProfileMode = Literal["self", "temp"]
-CheckName = Literal["budget", "size", "stock", "delivery", "color", "category"]
+CheckName = Literal["budget", "size", "stock", "delivery", "color", "category", "trust"]
 CheckStatus = Literal["pass", "fail", "unverified"]
 CheckReason = Literal[
     "ok", "over_budget", "no_budget", "no_size_chart", "no_measurements", "size_not_found",
     "out_of_stock", "stock_unknown", "late", "may_be_late", "eta_unknown", "no_deadline",
-    "color_mismatch", "color_unknown", "category_mismatch",
+    "color_mismatch", "color_unknown", "category_mismatch", "price_anomaly", "low_reviews", "url_mismatch",
 ]
 IntentField = Literal[
     "category", "occasion", "keywords", "color", "budget_max_vnd", "deadline", "fit",
@@ -65,7 +67,7 @@ class Measurements(_Model):
 
 
 class Profile(_Model):
-    anon_id: str = Field(min_length=8, max_length=64)
+    anon_id: AnonId
     measurements: Measurements = Field(default_factory=Measurements)
     fit_pref: Fit | None = None
     region: str | None = Field(default=None, max_length=40)
@@ -156,7 +158,7 @@ class TranscribeResponse(_Model):
 class IntentRequest(_Model):
     text: str = Field(min_length=1, max_length=500)
     current: ShoppingIntent | None = None
-    anon_id: str | None = None
+    anon_id: AnonId | None = None
 
 
 class IntentResponse(_Model):
@@ -168,7 +170,7 @@ class IntentResponse(_Model):
 
 class SearchRequest(_Model):
     intent: ShoppingIntent
-    anon_id: str | None = None
+    anon_id: AnonId | None = None
     temp_profile: Profile | None = None
 
 
@@ -184,7 +186,7 @@ class SearchResponse(_Model):
 
 class RecheckRequest(_Model):
     intent: ShoppingIntent
-    anon_id: str | None = None
+    anon_id: AnonId | None = None
     temp_profile: Profile | None = None
     size: str | None = None
 
@@ -208,3 +210,37 @@ class DriftRequest(_Model):
     price_vnd: int | None = Field(default=None, ge=0)
     stock_by_size: dict[str, int] | None = None
     reset: bool = False
+
+
+class OrderPrepareRequest(_Model):
+    intent: ShoppingIntent
+    anon_id: AnonId | None = None
+    temp_profile: Profile | None = None
+    offer_id: str = Field(min_length=1, max_length=80)
+    size: str | None = Field(default=None, max_length=8)
+
+
+class PreparedOrder(_Model):
+    offer_id: str
+    title: str
+    shop_name: str
+    color_label: str
+    size: str | None
+    price_vnd: int = Field(ge=0)
+    shipping_fee_vnd: int | None
+    verified_discount_vnd: int = Field(ge=0)
+    momo_voucher_vnd: int = Field(ge=0)
+    total_vnd: int | None
+    eta_from: dt.date | None
+    eta_to: dt.date | None
+    return_days: int | None
+    open_url: str
+
+
+class OrderPrepareResponse(_Model):
+    simulated: Literal[True] = True
+    recheck_status: Literal["unchanged", "changed", "no_longer_fits", "unavailable"]
+    order: PreparedOrder
+    checks: list[CheckResult]
+    can_pay: bool
+    note: str

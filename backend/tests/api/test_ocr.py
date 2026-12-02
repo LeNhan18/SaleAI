@@ -46,6 +46,19 @@ def test_ocr_api_returns_chart_requires_type_and_has_safe_fallback(client, monke
     assert upload(client).status_code == 422
 
 
+def test_ocr_api_accepts_a_waist_only_chart(client, monkeypatch):
+    setup_ocr(client, monkeypatch, text="Size | Vòng eo (cm)\nM | 74\nL | 82")
+    response = upload(client, measure_type="body")
+    assert response.status_code == 200
+    assert response.json() == {
+        "measure_type": "body",
+        "rows": [
+            {"size": "M", "waist_cm": 74, "chest_cm": None, "shoulder_cm": None, "length_cm": None},
+            {"size": "L", "waist_cm": 82, "chest_cm": None, "shoulder_cm": None, "length_cm": None},
+        ],
+    }
+
+
 def test_ocr_large_upload_never_rolls_to_disk(client, monkeypatch):
     setup_ocr(client, monkeypatch)
 

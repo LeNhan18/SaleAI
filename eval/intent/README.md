@@ -12,6 +12,13 @@ Ghim server `SALEAI_TODAY=2026-12-04`. Khi server live đã sẵn sàng và ngư
 backend/.venv/Scripts/python eval/run_intent_eval.py --base-url http://localhost:8000
 ```
 
+Dùng `--cases eval/intent/cases_asr.jsonl` để đo intent trên văn bản mô phỏng
+đầu ra nhận dạng giọng nói. Dùng `--cases eval/intent/cases_explicit.jsonl`
+để kiểm nhãn gợi ý ở câu yêu cầu rõ danh mục và màu, cùng một câu suy ra từ ngữ cảnh.
+Dùng `--cases eval/intent/cases_confirm_labels.jsonl` để kiểm nhãn qua các lượt
+chỉnh và xác nhận. Ca chọn một màu trực tiếp có thể chạy bằng quy tắc của SaleAI
+trong API live.
+
 Runner kiểm `/health`, từ chối nhầm server mock. `--allow-mock` chỉ phục vụ smoke
 test và được ghi nhãn `ai_mode=mock`; không dùng để công bố độ chính xác model.
 Không gọi LLM thật trong pytest. Không đọc `.env`.
@@ -30,5 +37,8 @@ nội suy tuyến tính, tính cả request lỗi. Request lỗi được tính 
 kỳ vọng; runner trả exit 1 nếu có ca sai, exit 2 nếu cấu hình/đầu vào không hợp lệ.
 Trường thiếu khác với trường có giá trị null; thiếu trường luôn bị tính sai.
 
-Báo cáo chỉ lưu tổng hợp và ID ca sai, không lưu transcript, số đo hay toàn bộ
-intent. `eval/results/` đã được git ignore. Bộ ca hoàn toàn hư cấu.
+Báo cáo ghi thống kê, ID và tên trường sai của từng ca, tên và SHA-256 của bộ
+ca đã chạy. Khi so nhiều model, truyền `--model-label qwen3.5-9b --prompt-version v7`
+sau khi kiểm tra cấu hình của backend đang đo. Hai nhãn này do người chạy cung cấp.
+Báo cáo không lưu transcript, số đo hay giá trị intent. `eval/results/` đã được
+git ignore. Bộ ca hoàn toàn hư cấu.

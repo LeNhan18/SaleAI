@@ -16,7 +16,7 @@ def test_delta_recomputes_deadline_and_preserves_other_fields():
 
 
 def test_unknown_uses_self_budget_but_not_temp():
-    profile = Profile(anon_id="test-anon", default_budget_vnd=500000)
+    profile = Profile(anon_id="8f6c1b52-3c1e-4e0a-9d3e-bbbbbbbbbbbb", default_budget_vnd=500000)
     result = response(ShoppingIntent(), None, profile, date(2026, 12, 4))
     assert result.changed_fields == ["budget_max_vnd"] and result.needs_clarification == ["category"]
     result = response(ShoppingIntent(profile_mode="temp"), None, profile, date(2026, 12, 4))

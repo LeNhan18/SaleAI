@@ -8,7 +8,7 @@ def test_catalog_is_fictional_and_complete():
     shops = json.loads((ROOT / "data/catalog/shops.json").read_text(encoding="utf-8"))
     products = json.loads((ROOT / "data/catalog/products.json").read_text(encoding="utf-8"))
     assert len(shops) == 6
-    assert len(products) == 30
+    assert len(products) == 32
     assert all("(HƯ CẤU)" in s["shop_name"] for s in shops)
     assert all(s["url"].startswith("https://example.com/saleai-demo/") for s in shops)
     assert all(1 <= len(p["variants"]) <= 3 for p in products)

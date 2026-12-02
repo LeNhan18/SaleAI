@@ -77,6 +77,27 @@ def test_stock_and_delivery(offer):
     assert match.check_category(offer, "ao_so_mi").status == "pass"
 
 
+@pytest.mark.parametrize("field", ["chest_cm", "shoulder_cm"])
+@pytest.mark.parametrize("value", [float("inf"), float("-inf"), float("nan"), 0, -1])
+def test_invalid_chart_measurements_stay_unverified(field, value):
+    row = {"size": "L", "chest_cm": 102, "shoulder_cm": 44, field: value}
+    chart = SizeChart(measure_type="garment", rows=[row])
+    measurements = Measurements(chest_cm=92, shoulder_cm=44)
+    for result in [size.recommend(chart, measurements), size.verify_selected(chart, measurements, "regular", "L")]:
+        assert result[0] is None and result[2] is None
+        assert result[3].status == "unverified" and result[3].reason == "no_size_chart"
+        assert result[3].numbers == {}
+
+
+def test_ambiguous_size_labels_do_not_choose_one_of_conflicting_rows():
+    chart = SizeChart(measure_type="garment", rows=[
+        {"size": "L", "chest_cm": 98}, {"size": "L", "chest_cm": 102},
+    ])
+    body = Measurements(chest_cm=92)
+    assert size.recommend(chart, body)[3].status == "unverified"
+    assert size.verify_selected(chart, body, "regular", "L")[3].status == "unverified"
+
+
 def test_delta_preserves_fields_validates_and_unsets():
     intent = ShoppingIntent(category="ao_so_mi", color="trang", budget_max_vnd=500000,
                             inferred_fields=["category", "color"], material_avoid=["Polyester"])
