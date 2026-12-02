@@ -41,6 +41,11 @@ def decode_image(data: bytes, content_type: str) -> Any:
                     raise ImageInputError("Ảnh quá lớn hoặc định dạng chưa hợp lệ.")
                 image.verify()
             with Image.open(BytesIO(data)) as image:
+                if image.mode in {"RGBA", "LA"} or "transparency" in image.info:
+                    with image.convert("RGBA") as visible, visible.getchannel("A") as alpha:
+                        rgb = Image.new("RGB", image.size, "white")
+                        rgb.paste(visible, mask=alpha)
+                        return rgb
                 return image.convert("RGB")
     except ImageInputError:
         raise

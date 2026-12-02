@@ -41,3 +41,27 @@ def test_remote_ocr_uses_sanitized_pixels_and_complete_results(monkeypatch, stat
                 recognize_remote(image)
         else:
             assert recognize_remote(image) == RESULT["text"]
+
+
+@pytest.mark.parametrize("mode", ["RGBA", "P"])
+def test_remote_ocr_sends_only_visible_png_pixels(monkeypatch, mode):
+    from saleai.ai.ocr import decode_image
+
+    @contextmanager
+    def stream(method, url, **kwargs):
+        with Image.open(BytesIO(kwargs["files"]["file"][1])) as sent:
+            assert [sent.getpixel((x, 0)) for x in range(3)] == [(255, 255, 255), (128, 128, 128), (230, 40, 25)]
+        yield httpx.Response(200, stream=httpx.ByteStream(json.dumps(RESULT).encode()))
+
+    monkeypatch.setattr(httpx, "stream", stream)
+    original = BytesIO()
+    with Image.new(mode, (3, 1)) as image:
+        if mode == "RGBA":
+            image.putdata([(15, 33, 87, 0), (0, 0, 0, 127), (230, 40, 25, 255)])
+        else:
+            image.putpalette([15, 33, 87, 0, 0, 0, 230, 40, 25])
+            image.putdata([0, 1, 2])
+            image.info["transparency"] = bytes([0, 127, 255])
+        image.save(original, format="PNG")
+    with decode_image(original.getvalue(), "image/png") as decoded:
+        assert recognize_remote(decoded) == RESULT["text"]
