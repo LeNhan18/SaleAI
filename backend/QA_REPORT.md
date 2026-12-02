@@ -1,6 +1,6 @@
 # Kiểm chứng SaleAI ngày 02/12/2026
 
-Bản backend được kiểm bằng pytest là `46cf549` trên `feat/backend-codex`.
+Bản backend được kiểm bằng pytest là `1e1694b` trên `feat/backend-codex`.
 Frontend được kiểm là `775f562` trên `feat/frontend-agy`.
 Các phép đo model dưới đây là những lượt chạy riêng trong phiên làm việc.
 
@@ -8,9 +8,10 @@ Các phép đo model dưới đây là những lượt chạy riêng trong phiê
 
 | Phạm vi | Kết quả |
 |---|---|
-| Backend `AI_MODE=mock`, `python -m pytest -q` | 490 test đạt |
+| Backend `AI_MODE=mock`, `python -m pytest -q` | 494 test đạt |
 | Backend `ruff check .`, `git diff --check` | Đạt |
 | Speech Lab `unittest speech_demo.test_live` | 6 test HTTP đạt |
+| Công cụ so speech `unittest eval.test_speech_eval` | 11 test đạt |
 | Frontend `npx tsc --noEmit`, `npm run build` | Đạt trong bản sao sạch dùng mock |
 | Intent Qwen thật | 36/36 ca chính đạt |
 | Intent trên văn bản ASR mô phỏng | Lượt mới nhất 13/13 đạt; xem lỗi ở lượt trước bên dưới |
@@ -40,6 +41,10 @@ dùng UUID riêng, được xóa và xác nhận GET trả 404 trong bước d�
 - PaddleOCR từ xa đọc đúng hai bảng giả lập tạo trong RAM, gồm bảng
   vòng ngực và bảng chỉ có vòng eo. Metadata ảnh được loại bỏ và vùng
   trong suốt được ghép lên nền trắng trước khi gửi.
+- Sau bản sửa metadata PNG, API local từ chối ảnh nhỏ có metadata nén
+  vượt giới hạn với HTTP 422; bảng size giả lập ba hàng vẫn đọc qua
+  PaddleOCR từ xa và trả HTTP 200. Demo Qwen thật tám bước đạt sau khi
+  khởi động lại API, hồ sơ thử đã xóa. Không tạo file ảnh hoặc log OCR text.
 - Chrome 390×844 chạy tìm kiếm và đổi màu ở frontend mock. Chợ Mây chạy
   thử size, so sánh, phiếu mua, xác nhận và xem bảng size gốc.
   Các lượt kiểm này không ghi nhận ngoại lệ JavaScript.

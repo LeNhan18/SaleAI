@@ -298,6 +298,13 @@ API tham chiếu: https://sbert.net/docs/package_reference/sentence_transformer/
 
 ## OCR bảng size (mục 13, thử nghiệm)
 
+PNG bị giới hạn metadata ngay khi giải mã: 64 KiB cho mỗi chunk nén và
+128 KiB tổng text, áp dụng một lần khi nạp module qua cấu hình Pillow
+dùng chung. Giới hạn sẵn có chặt hơn được giữ lại. ICC profile nén lớn
+hơn giới hạn cũng bị từ chối; khi gặp ảnh bảng size hợp lệ nhưng metadata
+quá lớn, xuất lại ảnh đơn giản hoặc nhập bảng thủ công. Ảnh RGB trả về
+không giữ metadata, kể cả nhánh ghép alpha lên nền trắng.
+
 Hợp đồng người dùng đã duyệt, ghi trong `docs/tasks/codex-questions.md`:
 `POST /shop/ocr/size-chart` nhận multipart `image` PNG/JPEG <=5MB và
 `measure_type=garment|body` bắt buộc; trả SizeChart. Mặc định `OCR_ENABLED=0`
