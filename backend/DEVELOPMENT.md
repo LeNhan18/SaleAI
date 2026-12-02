@@ -1,5 +1,39 @@
 # Chạy backend demo
 
+## File requirements và phiên bản
+
+Python phát triển được ghim ở `.python-version`: **3.12.13**. Image Linux
+đã kiểm dùng Python **3.12.16**. Các phiên bản package đều dùng `==` trong:
+
+| File | Phạm vi |
+|---|---|
+| `requirements.txt` | Tất cả extra, gồm speech, semantic, Paddle local và dev; có thư viện ML/CUDA lớn |
+| `requirements-runtime.txt` | API text, Qwen qua HTTP, OCR từ xa, Uvicorn/WebSocket |
+| `requirements-dev.txt` | Môi trường test và phát triển, không kèm model local |
+| `versions.json` | Python, Node/npm, frontend, model/revision đã biết và phạm vi kiểm chứng |
+
+Từ thư mục `backend`, dựng môi trường test đã kiểm 593 test:
+
+```powershell
+uv venv
+uv pip install -r requirements-dev.txt -e .
+```
+
+Runtime nhẹ dùng `uv pip install -r requirements-runtime.txt -e .`.
+Muốn toàn bộ thư viện tùy chọn dùng `requirements.txt`; profile này đã
+kiểm resolver/dry-run, chưa cài và chạy toàn bộ model local. Không cài
+trọng số hoặc binary server Qwen từ requirements. Bản đầy đủ có thêm
+PaddlePaddle CPU cho adapter local; không cần gói này khi dùng OCR API.
+Các phiên bản engine/weights không lấy được được ghi `null`, không suy đoán.
+
+Tạo lại danh sách đầy đủ khi chủ động nâng thư viện:
+
+```powershell
+uv pip compile pyproject.toml --all-extras --python-version 3.12.13 --universal --output-file requirements.txt
+```
+
+## Cài từ source
+
 Cài từ source bằng `uv pip install -e ".[dev]"` trong thư mục `backend`.
 Package discovery chỉ lấy `saleai`; Speech Lab chạy riêng theo README của
 nó. Prompt và các file tĩnh Chợ Mây được khai báo là package data để có

@@ -11,7 +11,7 @@ dependencies = [
 ]
 
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools==84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
@@ -31,7 +31,10 @@ voice-zipformer = ["sherpa-onnx>=2.0.3,<3", "av>=16.1,<17", "numpy>=1.26,<3", "w
 semantic = ["sentence-transformers>=3,<6"]
 # P1: đọc ảnh bảng size
 ocr-remote = ["Pillow>=13,<14"]
-paddle = ["paddleocr[doc-parser]>=3.6.0,<4", "Pillow>=13,<14", "numpy>=1.26,<3", "protobuf>=7.36.1,<8"]
+paddle = [
+  "paddleocr[doc-parser]>=3.6.0,<4", "paddlepaddle>=3.2.1,<4", "Pillow>=13,<14",
+  "numpy>=1.26,<3", "protobuf>=7.36.1,<8",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

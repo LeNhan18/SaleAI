@@ -356,6 +356,20 @@ lại theo DEVELOPMENT.md và speech_demo/README.md sau khi tắt máy.
 
 ## Khả năng tái lập source và hợp đồng frontend
 
+Đã bổ sung requirements ghim phiên bản: profile đầy đủ 154 dòng package
+có marker nền tảng, runtime 22 dòng và dev 29 dòng. `.python-version`
+ghim Python local 3.12.13; `versions.json` ghi cả Python Linux đã kiểm,
+Node/npm, frontend, model/revision biết được và các phiên bản chưa xác minh.
+Build backend được ghim setuptools 84.2.1. Extra Paddle local bổ sung engine
+PaddlePaddle CPU theo yêu cầu cài đặt chính thức; chưa chạy model local.
+
+Venv mới cài từ requirements-dev + editable source đạt 593 test và Ruff.
+Venv chỉ dùng requirements-runtime khởi động mock được, không có pytest.
+Profile đầy đủ qua resolver universal và dry-run Windows, chưa cài toàn bộ
+ML/CUDA hoặc trọng số. Audit 134 dependency áp dụng trên Windows chưa có
+advisory đã biết; kết quả ở `eval/results/security-audit-requirements-20261202.json`.
+Đây chưa phải xác minh inference của toàn bộ profile ML.
+
 Đã tái hiện lỗi build từ source sạch: setuptools nhận đồng thời `saleai`
 và `speech_demo`, báo multiple top-level packages. Bản sửa khai báo backend
 build setuptools và discovery riêng `saleai*`, không thêm phụ thuộc runtime.
