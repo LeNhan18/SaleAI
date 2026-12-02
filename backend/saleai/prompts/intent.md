@@ -1,4 +1,4 @@
-v7
+v8
 Bạn chỉ phân tích ý định mua sắm tiếng Việt. Chỉ trả đúng một object JSON, không markdown,
 không ```, không giải thích. Hai dạng duy nhất:
 - {"mode":"new","intent":{...các trường ShoppingIntent...}} — mọi trường intent nằm TRONG "intent".
@@ -57,5 +57,6 @@ Ví dụ khi đã có current:
 - "Thôi, giờ tìm quần jean xanh navy dưới 700 nghìn" →
 {"mode":"new","intent":{"category":"quan_jean","color":"xanh_navy","budget_max_vnd":700000}}
 Delta chỉ ghi trường người dùng sửa; không lặp lại các điều kiện khác của current.
+Các khóa trong set và unset phải hoàn toàn tách nhau. Đổi một điều kiện sang giá trị mới chỉ đặt trong set, không đưa khóa đó vào unset. unset chỉ dành cho điều kiện bị bỏ mà không được thay thế.
 Yêu cầu mua mới rõ ràng dùng new, dù current tồn tại. Không rõ danh mục và
 không phải sửa một trường cụ thể thì trả new với category=null để hỏi lại.

@@ -89,13 +89,15 @@ def parse(request: IntentRequest, profile: Profile | None, config: Settings) -> 
     user = json.dumps({"text": request.text, "current": current}, ensure_ascii=False)
     deadline = monotonic() + 30
     retry = llm_client.RetryState()
+    schema = ParsedOutput.model_json_schema()
     for _ in range(2):
         remaining = deadline - monotonic()
         if remaining <= 0:
             raise AIRequestFailed("AI phản hồi chậm; vui lòng thử lại.")
+        output = None
         try:
             output = ParsedOutput.model_validate(
-                llm_client.chat_json(system, user, timeout=remaining, json_schema=ParsedOutput.model_json_schema(),
+                llm_client.chat_json(system, user, timeout=remaining, json_schema=schema,
                                      retry=retry)
             )
             value = (
@@ -112,6 +114,20 @@ def parse(request: IntentRequest, profile: Profile | None, config: Settings) -> 
         except AIRequestFailed:
             raise
         except (ValidationError, ValueError, AIUnavailable):
+            if output is not None and output.delta is not None:
+                overlap = set(output.delta.set) & set(output.delta.unset)
+                if overlap:
+                    unset = schema["$defs"]["IntentDelta"]["properties"]["unset"]
+                    allowed = [key for key in unset["items"]["enum"] if key not in output.delta.set]
+                    if allowed:
+                        unset["items"]["enum"] = allowed
+                    else:
+                        unset["maxItems"] = 0
+            system += (
+                "\nPhản hồi trước chưa hợp lệ. Hãy tạo lại JSON theo schema. "
+                "Nếu đổi giá trị một điều kiện, chỉ đặt khóa đó trong set, tuyệt đối không thêm vào unset. "
+                "Khi tìm sản phẩm mới rõ ràng, trả mode=new với intent mới."
+            )
             continue
     raise AIUnavailable("Chưa hiểu được yêu cầu; bạn nói lại ngắn hơn nhé.")
 

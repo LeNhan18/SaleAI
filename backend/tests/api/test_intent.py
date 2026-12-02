@@ -9,6 +9,29 @@ from saleai.services import intent
 from tests.core.test_rank import fixture
 
 
+def test_retry_for_conflicting_delta_restricts_unset_without_applying_invalid_output(monkeypatch):
+    attempts = []
+
+    def reply(system, user, **kwargs):
+        allowed = list(kwargs["json_schema"]["$defs"]["IntentDelta"]["properties"]["unset"]["items"]["enum"])
+        attempts.append(allowed)
+        if len(attempts) == 1:
+            return {"mode": "delta", "delta": {
+                "set": {"color": "xanh_nhat", "budget_max_vnd": 700000}, "unset": ["color"],
+            }}
+        assert "color" not in allowed and "budget_max_vnd" not in allowed
+        assert "deadline" in allowed
+        return {"mode": "delta", "delta": {"set": {"color": "xanh_nhat", "budget_max_vnd": 700000}}}
+
+    monkeypatch.setattr(intent.llm_client, "chat_json", reply)
+    output = intent.parse(
+        IntentRequest(text="Đổi sang xanh nhạt dưới 700 nghìn", current={"category": "ao_so_mi", "color": "trang"}),
+        None, replace(settings, ai_mode="live"),
+    )
+    assert len(attempts) == 2 and "color" in attempts[0]
+    assert output.intent.color == "xanh_nhat" and output.intent.budget_max_vnd == 700000
+
+
 def test_demo_new_delta_exact(client):
     first = client.post("/shop/intent", json={"text": intent.DEMO_TEXT}).json()
     assert first == fixture("intent_new")
