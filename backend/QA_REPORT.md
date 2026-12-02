@@ -1,6 +1,6 @@
 # Kiểm chứng SaleAI ngày 02/12/2026
 
-Bản backend được kiểm bằng pytest là `adc05cb` trên `feat/backend-codex`.
+Bản backend được kiểm bằng pytest là `8672c75` trên `feat/backend-codex`.
 Frontend được kiểm là `775f562` trên `feat/frontend-agy`.
 Các phép đo model dưới đây là những lượt chạy riêng trong phiên làm việc.
 
@@ -8,7 +8,7 @@ Các phép đo model dưới đây là những lượt chạy riêng trong phiê
 
 | Phạm vi | Kết quả |
 |---|---|
-| Backend `AI_MODE=mock`, `python -m pytest -q` | 479 test đạt |
+| Backend `AI_MODE=mock`, `python -m pytest -q` | 480 test đạt |
 | Backend `ruff check .`, `git diff --check` | Đạt |
 | Frontend `npx tsc --noEmit`, `npm run build` | Đạt trong bản sao sạch dùng mock |
 | Intent Qwen thật | 36/36 ca chính đạt |
@@ -57,6 +57,8 @@ dùng UUID riêng, được xóa và xác nhận GET trả 404 trong bước d�
 ## Các lỗi đã có hồi quy
 
 - Phiếu Chợ Mây cũ bị từ chối khi giá/ship/ưu đãi thay đổi dù tổng giữ nguyên.
+- Delta có khóa vừa đặt vừa xóa bị từ chối trước khi áp dụng, gồm đường
+  tương thích khi chưa có current. Đường này dùng lại hàm áp delta của core.
 - Đóng WebSocket sau stop giải phóng phiên nhận âm thanh. Hủy Whisper dừng
   ở ranh giới đoạn và đóng generator; tác vụ native đang chạy giữ suất đến khi kết thúc.
 - Khi Whisper nạp lần đầu, khóa nạp model không chặn thao tác cấp suất.
