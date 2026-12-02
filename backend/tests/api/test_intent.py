@@ -1,4 +1,5 @@
 from dataclasses import replace
+from threading import BoundedSemaphore
 
 import pytest
 
@@ -31,6 +32,28 @@ def test_retry_for_conflicting_delta_restricts_unset_without_applying_invalid_ou
     )
     assert len(attempts) == 2 and "color" in attempts[0]
     assert output.intent.color == "xanh_nhat" and output.intent.budget_max_vnd == 700000
+
+
+def test_busy_model_returns_safe_error_without_a_second_attempt(client, monkeypatch):
+    slot = BoundedSemaphore(1)
+    assert slot.acquire(blocking=False)
+    monkeypatch.setattr(intent.llm_client, "_requests", slot)
+    original = intent.llm_client.chat_json
+    calls = []
+
+    def tracked(*args, **kwargs):
+        calls.append(True)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(intent.llm_client, "chat_json", tracked)
+    client.app.state.settings = replace(client.app.state.settings, ai_mode="live")
+    try:
+        response = client.post("/shop/intent", json={"text": "yêu cầu giả lập"})
+        assert response.status_code == 502
+        assert "nhiều yêu cầu" in response.json()["detail"]
+        assert calls == [True]
+    finally:
+        slot.release()
 
 
 def test_demo_new_delta_exact(client):

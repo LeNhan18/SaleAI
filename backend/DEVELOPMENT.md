@@ -82,6 +82,12 @@ Khi lỗi kết nối với model, `POST /shop/intent` trả 502. Lần thử l�
 cho phản hồi model không hợp lệ và dùng thời gian còn lại của lượt phân tích.
 Khi provider từ chối chế độ JSON có ràng buộc, lượt thử tiếp theo dùng JSON thường.
 
+`LLM_MAX_CONCURRENT` đặt số lượt LLM đồng thời trong mỗi process, mặc định 2
+và tối thiểu 1. Intent và summary dùng chung các suất này. Khi bận, intent
+trả 502 với thông báo thử lại; summary dùng template. Suất được giữ suốt
+fallback và giải mã JSON, rồi giải phóng cả khi có lỗi. Giới hạn đếm request
+phía client; tác vụ server đã nhận có thể còn chạy sau timeout của client.
+
 ## Chợ Mây — trang thương mại điện tử mô phỏng
 
 Trong `E:\SaleAI-backend-codex\backend`, chạy bằng PowerShell:
@@ -346,6 +352,7 @@ Biến môi trường chỉ đặt trong tiến trình/nền tảng deploy, khô
 | `AI_MODE` | `mock` hoặc `live`; bản công khai dùng `live` | `mock` |
 | `LLM_BASE_URL` | URL API tương thích OpenAI, kết thúc bằng `/v1` | rỗng |
 | `LLM_MODEL_NAME` | tên model ở `LLM_BASE_URL` | `qwen2.5-7b` |
+| `LLM_MAX_CONCURRENT` | số lượt LLM đồng thời mỗi process, đọc khi khởi động | `2` |
 | `LLM_API_KEY` | khoá API (bí mật) | rỗng |
 | `LLM_STRUCTURED_MODE` | `off`, `guided_json` hoặc `structured_outputs` | `off` |
 | `SALEAI_CATALOG` | `mock` (hư cấu) hoặc `live` (POLIDO/MYO/ELLY) | `mock` |

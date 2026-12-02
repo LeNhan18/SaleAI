@@ -22,6 +22,7 @@ class Settings:
     ai_mode: str = os.getenv("AI_MODE", "mock")
     llm_base_url: str = os.getenv("LLM_BASE_URL", "")
     llm_model_name: str = os.getenv("LLM_MODEL_NAME", "qwen2.5-7b")
+    llm_max_concurrent: int = int(os.getenv("LLM_MAX_CONCURRENT", "2"))
     llm_disable_thinking: bool = os.getenv("LLM_DISABLE_THINKING", "0") == "1"
     llm_structured_mode: str = os.getenv(
         "LLM_STRUCTURED_MODE", "guided_json" if os.getenv("LLM_GUIDED_JSON", "0") == "1" else "off",

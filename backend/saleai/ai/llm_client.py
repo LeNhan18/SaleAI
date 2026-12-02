@@ -7,6 +7,7 @@ import logging
 import re
 from dataclasses import dataclass
 from http.client import HTTPException
+from threading import BoundedSemaphore
 from time import monotonic
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -17,6 +18,7 @@ from saleai.config import settings
 
 logger = logging.getLogger(__name__)
 MAX_RESPONSE_BYTES = 200_000
+_requests = BoundedSemaphore(max(1, settings.llm_max_concurrent))
 _UNSUPPORTED = (
     "unknown", "unrecognized", "unsupported", "not supported", "unexpected", "extra inputs", "not permitted",
 )
@@ -106,6 +108,17 @@ def endpoint() -> str:
 
 def chat_json(system: str, user: str, *, max_tokens: int = 800, timeout: float = 30,
               json_schema: dict | None = None, retry: RetryState | None = None) -> dict:
+    """Gọi model với giới hạn đồng thời trong từng process."""
+    if not _requests.acquire(blocking=False):
+        raise AIRequestFailed("AI đang xử lý nhiều yêu cầu; vui lòng thử lại sau vài giây.")
+    try:
+        return _chat_json(system, user, max_tokens=max_tokens, timeout=timeout, json_schema=json_schema, retry=retry)
+    finally:
+        _requests.release()
+
+
+def _chat_json(system: str, user: str, *, max_tokens: int, timeout: float,
+               json_schema: dict | None, retry: RetryState | None) -> dict:
     """Trả dict JSON. json_schema → bật structured output của vLLM (guided decoding)."""
     if len(user) > 8_000:
         raise AIRequestFailed("Yêu cầu quá dài; vui lòng nói ngắn hơn.")

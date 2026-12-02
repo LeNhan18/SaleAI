@@ -1,7 +1,9 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from http.client import IncompleteRead
 from io import BytesIO
+from threading import Barrier, BoundedSemaphore, Event
 from urllib.error import HTTPError
 
 import pytest
@@ -12,6 +14,33 @@ from saleai.config import settings
 
 SCHEMA = {"type": "object", "properties": {"color": {"enum": ["trang"]}}}
 SUCCESS = json.dumps({"choices": [{"finish_reason": "stop", "message": {"content": '{"color":"trang"}'}}]}).encode()
+
+
+@pytest.mark.parametrize("capacity", [1, 2])
+def test_busy_llm_is_rejected_before_network_and_slot_is_reused(monkeypatch, capacity):
+    entered, release = Barrier(capacity + 1), Event()
+    calls = []
+    monkeypatch.setattr(llm_client, "_requests", BoundedSemaphore(capacity))
+
+    def slow_post(*args):
+        calls.append(True)
+        if not release.is_set():
+            entered.wait(timeout=3)
+        assert release.wait(5)
+        return SUCCESS
+
+    monkeypatch.setattr(llm_client, "_post", slow_post)
+    with ThreadPoolExecutor(max_workers=capacity) as pool:
+        pending = [pool.submit(llm_client.chat_json, "fixed", "synthetic") for _ in range(capacity)]
+        try:
+            entered.wait(timeout=3)
+            with pytest.raises(AIRequestFailed, match="nhiều yêu cầu"):
+                llm_client.chat_json("fixed", "synthetic")
+            assert len(calls) == capacity
+        finally:
+            release.set()
+        assert all(result.result(timeout=5) == {"color": "trang"} for result in pending)
+    assert llm_client.chat_json("fixed", "synthetic") == {"color": "trang"}
 
 
 def configure(monkeypatch, mode, outcomes, ai_mode="live"):
@@ -43,6 +72,15 @@ def configure(monkeypatch, mode, outcomes, ai_mode="live"):
 
     monkeypatch.setattr(llm_client, "build_opener", lambda *a: Opener())
     return sent
+
+
+@pytest.mark.parametrize("error", [b"invalid-json", HTTPError("http://localhost", 401, "bad", {}, BytesIO())])
+def test_llm_slot_is_released_after_failed_call(monkeypatch, error):
+    monkeypatch.setattr(llm_client, "_requests", BoundedSemaphore(1))
+    configure(monkeypatch, "off", [error, SUCCESS])
+    with pytest.raises(AIUnavailable):
+        llm_client.chat_json("fixed", "synthetic")
+    assert llm_client.chat_json("fixed", "synthetic") == {"color": "trang"}
 
 
 @pytest.mark.parametrize("mode", ["guided_json", "structured_outputs", "off"])
