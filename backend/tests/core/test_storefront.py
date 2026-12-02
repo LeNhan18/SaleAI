@@ -45,6 +45,80 @@ def test_fit_preview_checks_the_shops_chart_then_exact_color_stock(offer):
     assert sold_out["recommended_size"] == "XL" and sold_out["stock"]["status"] == "fail"
 
 
+def test_fit_preview_explains_oxford_each_size_with_independent_stock(offer):
+    preview = storefront.fit_preview(offer, Measurements(chest_cm=92, shoulder_cm=44), "regular")
+    assert preview["recommended_size"] == "L"
+    rows = preview["size_checks"]
+    assert [row["size"] for row in rows] == ["M", "L", "XL"]
+    assert [row["fit_check"]["status"] for row in rows] == ["fail", "pass", "pass"]
+    assert [row["recommended"] for row in rows] == [False, True, False]
+    assert rows[0]["fit_check"]["numbers"]["need_chest_cm"] == 100
+    assert rows[1]["fit_check"]["numbers"] == {"size": "L", "need_chest_cm": 100, "row_chest_cm": 102}
+    assert rows[0]["stock"]["status"] == "pass"
+    assert rows[0]["stock"]["numbers"] == {"size": "M", "stock": 4}
+
+
+def test_fit_preview_explains_slim_xl_fit_despite_sold_out_stock():
+    offer = MockMarketplaceAdapter().get_offer("moc-slim-trang", date(2026, 12, 4))
+    preview = storefront.fit_preview(offer, Measurements(chest_cm=92, shoulder_cm=44), "regular")
+    rows = {row["size"]: row for row in preview["size_checks"]}
+    assert preview["recommended_size"] == "XL"
+    assert rows["L"]["fit_check"]["status"] == "fail"
+    assert rows["XL"]["fit_check"]["numbers"] == {"size": "XL", "need_chest_cm": 100, "row_chest_cm": 104}
+    assert rows["XL"]["fit_check"]["status"] == "pass" and rows["XL"]["recommended"] is True
+    assert rows["XL"]["stock"]["status"] == "fail"
+    assert rows["XL"]["stock"]["numbers"] == {"size": "XL", "stock": 0}
+
+
+def test_fit_preview_explanation_missing_shoulder_does_not_recommend(offer):
+    chart = offer.size_chart.model_copy(update={
+        "rows": [row.model_copy(update={"shoulder_cm": None}) for row in offer.size_chart.rows],
+    })
+    preview = storefront.fit_preview(
+        offer.model_copy(update={"size_chart": chart}), Measurements(chest_cm=92, shoulder_cm=44), "regular",
+    )
+    assert preview["recommended_size"] is None and preview["stock"] is None
+    rows = {row["size"]: row for row in preview["size_checks"]}
+    assert rows["L"]["fit_check"]["status"] == "unverified"
+    assert rows["L"]["fit_check"]["reason"] == "no_size_chart"
+    assert rows["L"]["stock"]["status"] == "pass"
+    assert not any(row["recommended"] for row in rows.values())
+
+
+def test_fit_preview_body_chart_explanation_does_not_add_garment_ease(offer):
+    chart = offer.size_chart.model_copy(update={"measure_type": "body"})
+    preview = storefront.fit_preview(
+        offer.model_copy(update={"size_chart": chart}), Measurements(chest_cm=92), "rong",
+    )
+    assert preview["recommended_size"] == "M"
+    assert preview["size_checks"][0]["recommended"] is True
+    assert preview["size_checks"][0]["fit_check"]["numbers"] == {
+        "size": "M", "need_chest_cm": 92, "row_chest_cm": 96,
+    }
+    assert all(row["fit_check"]["status"] == "pass" for row in preview["size_checks"])
+
+
+@pytest.mark.parametrize("missing", [True, False])
+def test_fit_preview_without_chart_rows_has_no_size_explanations(offer, missing):
+    chart = None if missing else offer.size_chart.model_copy(update={"rows": []})
+    preview = storefront.fit_preview(
+        offer.model_copy(update={"size_chart": chart}), Measurements(chest_cm=92), "regular",
+    )
+    assert preview["size_checks"] == [] and preview["recommended_size"] is None
+    assert preview["fit_check"]["status"] == "unverified" and preview["stock"] is None
+
+
+def test_fit_preview_explains_distinct_chart_labels_in_original_order(offer):
+    original = {row.size: row for row in offer.size_chart.rows}
+    chart = offer.size_chart.model_copy(update={"rows": [original[label] for label in ["XL", "M", "XL", "L"]]})
+    preview = storefront.fit_preview(
+        offer.model_copy(update={"size_chart": chart}), Measurements(chest_cm=92), "regular",
+    )
+    assert [row["size"] for row in preview["size_checks"]] == ["XL", "M", "L"]
+    assert preview["fit_check"]["status"] == "unverified" and preview["recommended_size"] is None
+    assert not any(row["recommended"] for row in preview["size_checks"])
+
+
 def test_quote_checks_selected_size_and_keeps_an_unknown_fit_unverified(offer):
     body = Measurements(chest_cm=92, shoulder_cm=44)
     assert storefront.quote(offer, "L", None, measurements=body, fit="regular")["can_confirm"] is True

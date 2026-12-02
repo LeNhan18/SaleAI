@@ -38,3 +38,7 @@
 #compare-fit-fields { flex: 1 0 100%; margin: 12px 0; padding: 10px; border: 1px solid #cfdddb; border-radius: 8px; }
 #compare-fit-fields[hidden] { display: none; }
 .card-warning { display: block; margin: 10px 0; padding: 9px; border-radius: 6px; color: #744c12; background: #fff2d4; font-size: .8rem; font-weight: 500; line-height: 1.4; }
+.fit-evidence { margin: 14px 0; }
+.detail-grid > * { min-width: 0; }
+.fit-evidence .size-chart-table th { vertical-align: top; }
+.fit-evidence .check { min-width: 128px; margin: 0; }

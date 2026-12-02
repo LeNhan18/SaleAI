@@ -280,6 +280,7 @@ function fitPanel(product, sizeSelect, invalidateQuote) {
       if (!isCurrent()) return;
       report.replaceChildren(checkLine(result.fit_check));
       if (result.stock) report.append(checkLine(result.stock));
+      if (result.size_checks?.length) report.append(fitEvidencePanel(result.size_checks));
       if (result.recommended_size && result.fit_check.status === "pass" && result.stock?.status === "pass") {
         const apply = element("button", "fit-action", "Chọn size " + result.recommended_size);
         apply.type = "button";
@@ -296,6 +297,32 @@ function fitPanel(product, sizeSelect, invalidateQuote) {
       if (isCurrent()) check.disabled = false;
     }
   });
+  return panel;
+}
+
+function fitEvidencePanel(items) {
+  const panel = element("details", "fit-evidence");
+  panel.append(element("summary", "", "Vì sao chọn size này?"));
+  const table = element("table", "size-chart-table");
+  table.append(element("caption", "", "Đối chiếu số đo và tồn kho theo từng size của shop"));
+  const header = table.createTHead().insertRow();
+  for (const label of ["Size", "Độ vừa", "Tồn kho"]) {
+    const cell = element("th", "", label);
+    cell.scope = "col";
+    header.append(cell);
+  }
+  const body = table.createTBody();
+  for (const item of items) {
+    const row = body.insertRow();
+    const label = element("th", "", item.size + (item.recommended ? " · Theo số đo" : ""));
+    label.scope = "row";
+    row.append(label);
+    row.insertCell().append(checkLine(item.fit_check));
+    row.insertCell().append(checkLine(item.stock));
+  }
+  const scroll = element("div", "size-chart-scroll");
+  scroll.append(table);
+  panel.append(scroll);
   return panel;
 }
 

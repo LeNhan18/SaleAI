@@ -102,10 +102,22 @@ def fit_preview(offer: Offer, measurements: Measurements, fit: Fit) -> dict:
         if fit_check.status != "pass":
             recommended = None
     inventory = stock.check(offer, recommended) if recommended is not None else None
+    size_checks = []
+    if offer.size_chart is not None:
+        for label in dict.fromkeys(row.size for row in offer.size_chart.rows):
+            _, _, _, row_fit = size.verify_selected(offer.size_chart, measurements, fit, label)
+            row_fit = _require_shoulder(offer, label, measurements, row_fit)
+            size_checks.append({
+                "size": label,
+                "fit_check": row_fit.model_dump(mode="json"),
+                "stock": stock.check(offer, label).model_dump(mode="json"),
+                "recommended": label == recommended and row_fit.status == "pass",
+            })
     return {
         "recommended_size": recommended,
         "fit_check": fit_check.model_dump(mode="json"),
         "stock": inventory.model_dump(mode="json") if inventory is not None else None,
+        "size_checks": size_checks,
     }
 
 
