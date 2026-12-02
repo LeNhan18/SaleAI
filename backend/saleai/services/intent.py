@@ -13,6 +13,7 @@ from saleai.ai import llm_client
 from saleai.ai.errors import AIRequestFailed, AIUnavailable
 from saleai.ai.intent_schema import ParsedOutput
 from saleai.config import Settings, today
+from saleai.core.delta import apply
 from saleai.core.intent import response
 from saleai.schemas.shop import IntentDelta, IntentRequest, IntentResponse, Profile, ShoppingIntent
 
@@ -104,8 +105,8 @@ def parse(request: IntentRequest, profile: Profile | None, config: Settings) -> 
                 output.delta if output.mode == "delta" else ShoppingIntent.model_validate(output.intent.model_dump())
             )
             if isinstance(value, IntentDelta) and request.current is None:
-                # Không có yêu cầu trước để áp delta: coi phần set là yêu cầu mới (giống đường mock).
-                value = ShoppingIntent.model_validate(value.set)
+                # Kiểm delta trên yêu cầu trống trước khi dùng như yêu cầu mới.
+                value, _ = apply(ShoppingIntent(), value)
             if isinstance(value, ShoppingIntent):
                 value = _ground_implicit_labels(request.text, value)
             elif request.current is not None:
