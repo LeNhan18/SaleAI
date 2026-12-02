@@ -26,10 +26,12 @@ def sizes(offer: Offer) -> list[str]:
     ]))
 
 
-def product(offer: Offer) -> dict:
+def product(offer: Offer, category_median: trust.MedianPrice | None = None) -> dict:
     data = offer.model_dump(mode="json")
     data["sizes"] = sizes(offer)
     data["total_vnd"] = total.compute(offer)
+    warning = trust.check(offer, category_median)
+    data["trust"] = warning.model_dump(mode="json") if warning is not None else None
     return data
 
 

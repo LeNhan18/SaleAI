@@ -109,6 +109,9 @@ Phiếu mua chỉ có một sản phẩm, một biến thể mỗi lượt.
 
 - Tìm theo tên, màu, chất liệu hoặc cửa hàng, có dấu hoặc không dấu.
   Nhiều từ tìm có thể nằm ở các vị trí khác nhau, ví dụ `xanh so mi`.
+- Thẻ có dấu hiệu cần kiểm chứng hiển thị lời giải thích từ core về giá,
+  số đánh giá hoặc nguồn liên kết. Trung vị giá tính trên toàn catalog trước
+  khi lọc trang. Phiếu mua kiểm lại các dấu hiệu trên dữ kiện hiện tại.
 - Chọn 2–3 biến thể để so sánh cùng size theo tổng cả ship, thời hạn đổi trả
   hoặc ngày giao. Khi ưu tiên giao sớm, hệ thống dùng ngày muộn nhất trong
   khoảng giao của từng món. Kết quả hiển thị tồn kho, dữ kiện thiếu và cảnh báo.

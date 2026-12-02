@@ -73,6 +73,10 @@ function render() {
     $("h3", card).textContent = product.title;
     $(".variant", card).textContent = product.color_label;
     $(".price", card).textContent = money(product.price_vnd);
+    if (product.trust) {
+      const warning = element("span", "card-warning", product.trust.message);
+      $(".card-body", card).insertBefore(warning, $(".card-action", card));
+    }
     $(".card", card).addEventListener("click", () => openProduct(product));
     const toggle = $(".compare-toggle", card);
     toggle.dataset.offerId = product.offer_id;

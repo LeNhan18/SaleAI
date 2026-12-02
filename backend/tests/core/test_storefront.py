@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 
 from saleai.adapters.mock_catalog import MockMarketplaceAdapter
-from saleai.core import storefront
+from saleai.core import storefront, trust
 from saleai.schemas.shop import Measurements
 
 
@@ -81,6 +81,23 @@ def test_catalog_keeps_unknowns_and_size_options(offer):
     assert product["total_vnd"] is None
     assert product["sizes"] == ["M", "L", "XL"]
     assert product["source"] == "mock_catalog"
+
+
+def test_catalog_product_exposes_existing_trust_evidence_from_full_catalog(offer):
+    offers = MockMarketplaceAdapter().list_offers(date(2026, 12, 4))
+    medians = trust.category_medians(offers)
+    suspicious = next(item for item in offers if item.offer_id == "nghi-van-01-den")
+    result = storefront.product(suspicious, medians[suspicious.category])
+    assert result["trust"] == trust.check(suspicious, medians[suspicious.category]).model_dump(mode="json")
+    assert result["trust"]["status"] == "unverified"
+    assert result["trust"]["reason"] == "price_anomaly"
+    assert result["trust"]["numbers"]["median_price_vnd"] == medians[suspicious.category]
+    assert storefront.product(offer, medians[offer.category])["trust"] is None
+
+
+def test_catalog_product_does_not_invent_trust_warning_without_evidence(offer):
+    unknown = offer.model_copy(update={"price_vnd": 1, "rating": None, "review_count": 0})
+    assert storefront.product(unknown)["trust"] is None
 
 
 def test_compare_prefers_verified_delivered_price_or_return_days_and_keeps_input_order(offer):

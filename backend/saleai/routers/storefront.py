@@ -121,7 +121,10 @@ def stylesheet() -> FileResponse:
 @router.get("/api/catalog")
 def catalog(request: Request) -> dict:
     offers = request.app.state.shop.adapter.list_offers(today())
-    return {"simulated": True, "products": [storefront.product(offer) for offer in offers]}
+    medians = trust.category_medians(offers)
+    return {"simulated": True, "products": [
+        storefront.product(offer, medians.get(offer.category)) for offer in offers
+    ]}
 
 
 @router.post("/api/compare")

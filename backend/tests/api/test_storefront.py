@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from saleai.config import settings
+from saleai.core import trust
 from saleai.main import create_app
 
 BODY = {"offer_id": "gio-oxford-xanhnhat", "size": "L", "budget_max_vnd": 500000}
@@ -80,6 +81,28 @@ def test_compare_trust_uses_entire_catalog_and_stays_visible_at_checkout(client)
     assert result["verdict"]["preferred_offer_ids"] == []
     quote = client.post("/demo-store/api/quote", json={**BODY, "offer_id": suspicious}).json()
     assert any(c["reason"] == "price_anomaly" for c in quote["checks"])
+
+
+def test_catalog_cards_expose_full_catalog_trust_evidence(client):
+    offers = client.app.state.shop.adapter.list_offers(settings.today)
+    medians = trust.category_medians(offers)
+    suspicious = next(offer for offer in offers if offer.offer_id == "nghi-van-01-den")
+    response = client.get("/demo-store/api/catalog")
+    assert response.status_code == 200
+    cards = {item["offer_id"]: item for item in response.json()["products"]}
+    warning = cards[suspicious.offer_id]["trust"]
+    assert warning == trust.check(suspicious, medians[suspicious.category]).model_dump(mode="json")
+    assert warning["reason"] == "price_anomaly" and warning["status"] == "unverified"
+    assert cards[BODY["offer_id"]]["trust"] is None
+
+
+def test_catalog_cards_without_price_or_review_evidence_have_no_warning(client, monkeypatch):
+    adapter = client.app.state.shop.adapter
+    offer = adapter.get_offer(BODY["offer_id"], settings.today)
+    unknown = offer.model_copy(update={"price_vnd": 1, "rating": None, "review_count": 0})
+    monkeypatch.setattr(adapter, "list_offers", lambda day: [unknown])
+    response = client.get("/demo-store/api/catalog")
+    assert response.status_code == 200 and response.json()["products"][0]["trust"] is None
 
 
 @pytest.mark.parametrize("overrides,status", [
