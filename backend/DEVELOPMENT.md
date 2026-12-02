@@ -15,7 +15,7 @@ giọt vẫn dùng chung deadline; quá hạn trả HTTP 408 và đóng kết n�
 Multipart dọn các file RAM đã tạo khi hết hạn. Deadline này chỉ giới hạn
 bước nhận body, không hủy tác vụ Qwen, OCR hoặc STT sau khi nhận đủ dữ liệu.
 
-## Truyền âm thanh trong lúc ghi
+## Giải thích size ở Chợ Mây
 
 Trong Chợ Mây, thử size có mục “Vì sao chọn size này?” để xem kết quả từng
 size của shop. API nội bộ `/demo-store/api/fit` trả thêm `size_checks`, gồm
@@ -23,6 +23,8 @@ size của shop. API nội bộ `/demo-store/api/fit` trả thêm `size_checks`,
 theo số đo; tồn kho được đối chiếu riêng. Chỉ có nút áp dụng khi cả độ vừa
 và tồn kho đều đạt. Dữ kiện thiếu giữ chưa xác minh; đổi số đo hoặc đóng
 hộp thoại xóa bảng kết quả. Phần này không đổi hợp đồng API `/shop/*`.
+
+## Truyền âm thanh trong lúc ghi
 
 `WS /shop/transcribe/stream` nhận các blob liên tiếp từ cùng một
 `MediaRecorder` WebM/Opus hoặc Ogg/Opus. Client gửi blob khoảng mỗi giây và

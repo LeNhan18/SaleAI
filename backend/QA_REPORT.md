@@ -1,6 +1,6 @@
 # Kiểm chứng SaleAI ngày 02/12/2026
 
-Bản backend được kiểm bằng pytest là `cff6a87` trên `feat/backend-codex`.
+Bản backend được kiểm bằng pytest là `74c7737` trên `feat/backend-codex`.
 Frontend được kiểm là `775f562` trên `feat/frontend-agy`.
 Các phép đo model dưới đây là những lượt chạy riêng trong phiên làm việc.
 
@@ -8,7 +8,7 @@ Các phép đo model dưới đây là những lượt chạy riêng trong phiê
 
 | Phạm vi | Kết quả |
 |---|---|
-| Backend `AI_MODE=mock`, `python -m pytest -q` | 504 test đạt |
+| Backend `AI_MODE=mock`, `python -m pytest -q` | 528 test đạt |
 | Backend `ruff check .`, `git diff --check` | Đạt |
 | Speech Lab `unittest speech_demo.test_live` | 6 test HTTP đạt |
 | Công cụ so speech `unittest eval.test_speech_eval` | 11 test đạt |
@@ -57,6 +57,13 @@ dùng UUID riêng, được xóa và xác nhận GET trả 404 trong bước d�
 - Chrome 390×844 chạy tìm kiếm và đổi màu ở frontend mock. Chợ Mây chạy
   thử size, so sánh, phiếu mua, xác nhận và xem bảng size gốc.
   Các lượt kiểm này không ghi nhận ngoại lệ JavaScript.
+- Chợ Mây có bảng “Vì sao chọn size này?” hiển thị từng size với độ vừa
+  và tồn kho do core tính. Unit test giữ biên số đo, bảng body không cộng
+  độ dư, thiếu vai chưa xác minh, nhãn trùng không gợi ý sai. Chrome
+  390×844 xác nhận ba dòng mỗi bảng khớp API: Oxford L còn hàng, Slim XL
+  phù hợp số đo nhưng hết hàng. Đổi số đo/đóng hộp xóa bằng chứng cũ.
+  Phép kiểm đầu tìm lỗi tràn hộp thoại do bảng rộng; sau sửa grid min-width
+  đã kiểm lại không tràn. Không ghi số đo vào localStorage hoặc log số đo.
 - So sánh áo theo số đo tại Chợ Mây đã chạy trên Chrome 390×844. Cùng
   ngực 92 cm, vai 44 cm, Oxford dùng L còn hàng; Slim dùng XL hết hàng.
   Thay số đo xóa kết luận cũ; đóng hộp xóa số đo. Thiếu bảng hoặc vai cần
@@ -180,6 +187,11 @@ Thời gian compute không gồm ghi âm, upload, nạp model hay chờ khóa; c
 đại diện độ trễ có chữ đầu. Phép đo không lưu audio hoặc bản nhận dạng.
 
 ## Phần còn giới hạn
+
+Đã bổ sung 17 unit test trực tiếp cho `core/outfit.py`, thay vì chỉ kiểm
+qua API. Các ca phủ ngân sách bằng/thiếu/thừa một đồng, hai phí giao riêng,
+giảm giá chặn về không, ưu tiên trust và mức vượt thấp nhất, thiếu phí/tồn
+kho chưa xác minh và 24 hoán vị thứ tự đầu vào. Dữ liệu đều tổng hợp trong RAM.
 
 Rà độc lập sau bản sửa OCR không tìm thêm lỗi có độ tin cậy cao trong
 core số tiền/trust/rank/recheck/prepare hoặc cách ly snapshot/profile.
