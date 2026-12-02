@@ -256,7 +256,10 @@ $("#compare-tray").addEventListener("click", showCompareSetup);
 $("#compare-close").addEventListener("click", () => comparison.close());
 $("#compare-form").addEventListener("submit", compareProducts);
 $("#compare-form").addEventListener("change", clearComparison);
-comparison.addEventListener("close", clearComparison);
+comparison.addEventListener("close", () => {
+  // Sự kiện close được xếp hàng. Hộp thoại có thể đã mở lại cho lượt mới.
+  if (!comparison.open) clearComparison();
+});
 dialog.addEventListener("close", () => {version++; currentQuote = null;});
 $("#search").addEventListener("input", render);
 for (const button of document.querySelectorAll("[data-category]")) button.addEventListener("click", () => {
