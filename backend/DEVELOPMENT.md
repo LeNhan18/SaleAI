@@ -59,6 +59,13 @@ Khi llama.cpp chỉ lắng nghe ở `127.0.0.1:8000` của máy GPU, mở một 
 ssh -NT -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L 127.0.0.1:18000:127.0.0.1:8000 <ssh-host>
 ```
 
+Nếu cổng local mở nhưng `/v1/models` bị reset kết nối, kiểm tra trên máy GPU
+bằng `ss -ltnp` và `pgrep -a llama-server`. Ngày 02/12 máy demo đổi sang
+`--host 172.17.0.1 --port 8000`; đã xác nhận model `qwen3.5-9b` qua
+`http://172.17.0.1:8000/v1/models` trên máy GPU. Khi địa chỉ này đang hoạt
+động, thay đích chuyển tiếp bằng `-L 127.0.0.1:18000:172.17.0.1:8000`.
+Đích chuyển tiếp cần khớp địa chỉ lắng nghe hiện tại của server.
+
 Trong cửa sổ thứ hai, từ thư mục `backend`, xem mã model ở trường `data.id` rồi khởi chạy API.
 
 ```powershell
