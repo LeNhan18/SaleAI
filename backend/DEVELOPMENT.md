@@ -1,5 +1,12 @@
 # Chạy backend demo
 
+Cài từ source bằng `uv pip install -e ".[dev]"` trong thư mục `backend`.
+Package discovery chỉ lấy `saleai`; Speech Lab chạy riêng theo README của
+nó. Prompt và các file tĩnh Chợ Mây được khai báo là package data để có
+trong wheel. Catalog JSON vẫn nằm ngoài package ở `data/catalog`; quy
+trình demo khuyến nghị editable và giữ cấu trúc repo. Nếu tự cài wheel,
+cần cung cấp catalog riêng qua `CATALOG_DIR` và cấu hình `DB_PATH` ghi được.
+
 API giới hạn thân request thông thường ở 64 KiB và trả HTTP 413 khi vượt
 ngưỡng, kể cả khi client gửi theo từng chunk. Luồng tải âm thanh và ảnh bảng
 size dùng giới hạn multipart riêng, lần lượt là 10 MiB và 5 MiB cho tệp.
