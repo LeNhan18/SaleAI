@@ -133,6 +133,38 @@ Thời gian partial trong phép đo gửi sẵn toàn bộ bản ghi không đ�
 độ trễ micro trực tiếp. Benchmark client không ghi thêm audio hoặc transcript.
 Độ chính xác trên giọng thật, tiếng ồn và vùng miền cần phép đo riêng.
 
+## So sánh speech trên cùng bộ mẫu
+
+`eval/run_speech_eval.py` (commit `85cbd2c`) đã đo tám WAV gTTS tiếng Việt
+có sẵn, tổng 33,216 giây, 87 đơn vị chuẩn sau chuẩn hóa. Các model đã nạp,
+CPU INT8, cấu hình hai luồng inference. Zipformer dùng modified beam search
+với bốn active paths; Whisper dùng beam 5 và VAD. Endpoint `/compare/fast`
+nhận cả WAV rồi xử lý, khác luồng micro trực tiếp.
+
+| Model | Edit / đơn vị chuẩn | Tỷ lệ lỗi chuẩn hóa | Tổng compute | Compute / thời lượng audio |
+|---|---|---|---|---|
+| VietNote Zipformer 78M | 4 / 87 | 4,60% | 2,476 giây | 0,075 |
+| faster-whisper large-v3-turbo | 4 / 87 | 4,60% | 152,079 giây | 4,578 |
+
+Metric là tổng edit distance trên các đơn vị cách nhau bằng dấu cách,
+gần đúng âm tiết tiếng Việt; chưa phải WER theo từ hoặc độ đúng intent.
+Chuẩn hóa NFC, chữ thường, nhóm hàng nghìn đúng mẫu chấm/phẩy, tập số
+nguyên demo cố định và dấu câu được áp dụng đối xứng. Cách viết ngoài tập
+này và từ ngoại ngữ vẫn ảnh hưởng kết quả. `pass` chỉ nghĩa phép đo hoàn tất.
+
+Một lượt đầu bị lỗi Unicode ở bước chuẩn hóa số đã bị loại. Lượt chuẩn hóa
+chưa gộp dấu hàng nghìn cũng không dùng để kết luận chất lượng nhận dạng.
+Bản đo cuối có hash manifest
+`e1d2d9f0d958d89363d2ef55e27dbe9020e35f023660abb20de48ec9e51edfa7`
+và hash tổng hợp WAV
+`da5289f43d936d386b6e5f43973d30a1c07dc2cfc5e4946470114e1e0d9fc63f`.
+Công cụ có 11 unittest đạt bằng dữ liệu trong RAM và HTTP giả lập.
+
+Kết quả ủng hộ Zipformer cho streaming trên cấu hình CPU hiện tại. Chưa
+kết luận model nào chính xác hơn trên giọng thật, tiếng ồn hoặc vùng miền.
+Thời gian compute không gồm ghi âm, upload, nạp model hay chờ khóa; chưa
+đại diện độ trễ có chữ đầu. Phép đo không lưu audio hoặc bản nhận dạng.
+
 ## Phần còn giới hạn
 
 - Catalog thật đã được thử trực tiếp trên mẫu nhỏ của cả ba shop trong một
