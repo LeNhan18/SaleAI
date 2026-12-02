@@ -5,6 +5,8 @@ from fastapi.responses import JSONResponse
 from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from saleai.body_deadline import BODY_TIMEOUT_DETAIL, BodyDeadlineReceive
+
 MAX_BODY_BYTES = 64 * 1024
 BODY_TOO_LARGE = "Dữ liệu gửi lên vượt quá giới hạn 64 KB."
 MEDIA_UPLOADS = {"/shop/transcribe", "/shop/ocr/size-chart"}
@@ -38,10 +40,14 @@ class RequestBodyLimit:
             return
 
         received = 0
+        timed_receive = BodyDeadlineReceive(receive)
 
         async def limited_receive() -> Message:
             nonlocal received
-            message = await receive()
+            try:
+                message = await timed_receive()
+            except TimeoutError:
+                raise HTTPException(408, BODY_TIMEOUT_DETAIL, headers={"Connection": "close"}) from None
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
                 if received > MAX_BODY_BYTES:

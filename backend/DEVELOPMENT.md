@@ -3,6 +3,10 @@
 API giới hạn thân request thông thường ở 64 KiB và trả HTTP 413 khi vượt
 ngưỡng, kể cả khi client gửi theo từng chunk. Luồng tải âm thanh và ảnh bảng
 size dùng giới hạn multipart riêng, lần lượt là 10 MiB và 5 MiB cho tệp.
+JSON và multipart có deadline tuyệt đối 10 giây để nhận hết body. Gửi nhỏ
+giọt vẫn dùng chung deadline; quá hạn trả HTTP 408 và đóng kết nối HTTP.
+Multipart dọn các file RAM đã tạo khi hết hạn. Deadline này chỉ giới hạn
+bước nhận body, không hủy tác vụ Qwen, OCR hoặc STT sau khi nhận đủ dữ liệu.
 
 ## Truyền âm thanh trong lúc ghi
 
