@@ -10,6 +10,7 @@ Python phát triển được ghim ở `.python-version`: **3.12.13**. Image Lin
 | `requirements.txt` | Tất cả extra, gồm speech, semantic, Paddle local và dev; có thư viện ML/CUDA lớn |
 | `requirements-runtime.txt` | API text, Qwen qua HTTP, OCR từ xa, Uvicorn/WebSocket |
 | `requirements-dev.txt` | Môi trường test và phát triển, không kèm model local |
+| `requirements-voice.txt` | Runtime và VietNote Zipformer INT8 CPU, không cài Whisper |
 | `versions.json` | Python, Node/npm, frontend, model/revision đã biết và phạm vi kiểm chứng |
 
 Từ thư mục `backend`, dựng môi trường test đã kiểm 593 test:
@@ -69,16 +70,20 @@ hoặc trình duyệt lỗi thì giao diện có thể dùng `POST /shop/transcr
 Chạy local bằng nhóm phụ thuộc `dev`, cài thêm `voice` để thử model thật. Nếu
 chạy Uvicorn trực tiếp, dùng `--ws-max-size 10485760 --ws-max-queue 4
 --ws-per-message-deflate false --no-access-log`.
-Origin của frontend dùng `CORS_ORIGINS`. Khi thử trên CPU, chọn
-`WHISPER_DEVICE=cpu`, `WHISPER_COMPUTE_TYPE=int8` và số luồng phù hợp với máy qua
-`WHISPER_CPU_THREADS`. Chế độ mock chỉ phát bản chép mẫu khi bật `DEMO_MODE=1`.
+Origin của frontend dùng `CORS_ORIGINS`. SaleAI chỉ dùng VietNote Zipformer
+INT8 CPU, hai luồng inference. Chế độ mock chỉ phát bản chép mẫu khi bật `DEMO_MODE=1`.
 
-Để thử Zipformer CPU trên cùng WebSocket, cài thêm nhóm `voice-zipformer`.
+Để chạy STT thật, cài nhóm `voice` hoặc file `requirements-voice.txt`.
+Nhóm `voice-zipformer` là alias tương thích cùng thư viện.
 Đặt `STT_STREAM_PROVIDER=zipformer` và `ZIPFORMER_MODEL_DIR` trỏ tới thư mục có
 `tokens.txt` và ba tệp `encoder.int8.onnx`, `decoder.int8.onnx`,
 `joiner.int8.onnx` trong `streaming/int8`. Model phát chữ tạm khi nghe và tự
-kết thúc sau khoảng lặng. Mặc định WebSocket dùng Whisper. Luồng dự phòng
-`POST /shop/transcribe` dùng Whisper từ nhóm `voice`.
+kết thúc sau khoảng lặng khi streaming. `POST /shop/transcribe` cũng dùng
+Zipformer, nhưng đọc toàn bộ bản ghi thay vì dừng ở khoảng lặng đầu tiên.
+Vì vậy frontend hiện đang tải file vẫn dùng đúng model nhanh này. Thiếu
+trọng số trả lỗi an toàn, không đổi sang model khác hoặc tự tải trọng số.
+Các khóa WHISPER_* cũ không còn điều khiển STT của ứng dụng. Speech Lab
+riêng vẫn giữ hai model để đối chiếu lịch sử, không phải đường chạy SaleAI.
 
 Đo một câu tiếng Việt trên CPU với cùng mẫu âm thanh và cách chia chunk.
 Thời gian đến chữ tạm với Zipformer là 2,83 giây cho WebM và 1,38 giây cho
@@ -441,7 +446,8 @@ Biến môi trường chỉ đặt trong tiến trình/nền tảng deploy, khô
 | `FORWARDED_ALLOW_IPS` | IP/dải của reverse proxy được tin `X-Forwarded-For` (uvicorn `--proxy-headers`); **không dùng `*`** | `127.0.0.1` |
 | `RATE_LIMIT_PER_MINUTE` | lượt/phút/khoá (IP + `anon_id`); theo IP riêng gấp 4; `0` tắt | `30` |
 | `STT_MAX_CONCURRENT` | số lượt chuyển giọng nói chạy cùng lúc, quá thì 503 | `2` |
-| `WHISPER_MODEL`, `WHISPER_DEVICE` | model và thiết bị faster-whisper (cần `[voice]`) | `large-v3-turbo`, `cuda` |
+| `STT_STREAM_PROVIDER`, `ZIPFORMER_MODEL_DIR` | VietNote Zipformer cho upload và streaming | `zipformer`, cần thư mục trọng số |
+| `WHISPER_MODEL`, `WHISPER_DEVICE` | khóa cũ giữ tương thích; không dùng trong STT SaleAI | bỏ qua |
 | `SEMANTIC_MATCHING` | `1` bật lý do phong cách bằng embedding (cần `[semantic]`) | `0` |
 | `OCR_ENABLED`, `OCR_LAYOUT_MODEL_DIR`, `OCR_VL_MODEL_DIR` | đọc ảnh bảng size (cần `[paddle]`) | `0`, rỗng |
 

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from io import BytesIO
 from threading import BoundedSemaphore, Lock
-from typing import Any
 
 from saleai.ai.errors import AIUnavailable, AudioInputError, ServiceBusy
 from saleai.config import Settings
@@ -13,8 +12,6 @@ from saleai.services.intent import DEMO_TEXT
 
 MAX_BYTES = 10 * 1024 * 1024
 MAX_SECONDS = 60
-_models: dict[tuple[str, str, str, int], Any] = {}
-_model_lock = Lock()
 _slots: dict[int, BoundedSemaphore] = {}
 _slots_lock = Lock()
 BUSY_MESSAGE = "Máy đang nhận giọng nói của nhiều người, bạn thử lại sau vài giây hoặc gõ yêu cầu nhé."
@@ -24,21 +21,6 @@ def _slot(config: Settings) -> BoundedSemaphore:
     size = max(1, config.stt_max_concurrent)
     with _slots_lock:
         return _slots.setdefault(size, BoundedSemaphore(size))
-
-
-def _model(config: Settings) -> Any:
-    key = config.whisper_model, config.whisper_device, config.whisper_compute_type, config.whisper_cpu_threads
-    with _model_lock:
-        if key not in _models:
-            from faster_whisper import WhisperModel
-
-            options = {}
-            if config.whisper_compute_type != "default":
-                options["compute_type"] = config.whisper_compute_type
-            if config.whisper_cpu_threads:
-                options["cpu_threads"] = config.whisper_cpu_threads
-            _models[key] = WhisperModel(config.whisper_model, device=config.whisper_device, **options)
-        return _models[key]
 
 
 def _duration(audio: bytes) -> float:
@@ -80,20 +62,32 @@ def transcribe(audio: bytes, content_type: str, config: Settings) -> TranscribeR
     slot = _slot(config)
     if not slot.acquire(blocking=False):
         raise ServiceBusy(BUSY_MESSAGE)
+    buffer = None
     try:
+        if config.stt_stream_provider != "zipformer":
+            raise AIUnavailable("Cấu hình nhận dạng giọng nói chưa hợp lệ.")
         duration = _duration(audio)
-        segments, info = _model(config).transcribe(BytesIO(audio), language="vi", vad_filter=True)
-        if info.duration > MAX_SECONDS:
-            raise AudioInputError("Âm thanh tối đa 60 giây.")
-        transcript = " ".join(segment.text.strip() for segment in segments).strip()
+        from saleai.ai.stt_stream import BufferedAudioBuffer
+        from saleai.ai.stt_zipformer import recognize_zipformer
+
+        media_format = {"audio/webm": "webm", "audio/ogg": "ogg", "audio/wav": "wav", "audio/x-wav": "wav"}.get(
+            mime, "mp4",
+        )
+        buffer = BufferedAudioBuffer(audio)
+        result = recognize_zipformer(
+            buffer, media_format, config.zipformer_model_dir, lambda text: None, stop_on_endpoint=False,
+        )
+        transcript = result.transcript.strip()
         if not transcript:
             raise AudioInputError("Chưa nghe rõ lời nói; bạn thử lại nhé.")
         return TranscribeResponse(transcript=transcript, duration_ms=round(duration * 1000))
-    except AudioInputError:
+    except (AudioInputError, AIUnavailable):
         raise
     except ImportError:
         raise AIUnavailable("Chưa cài bộ nhận giọng nói; hãy gõ yêu cầu.") from None
     except Exception:
         raise AIUnavailable("Chưa đọc được âm thanh; hãy thử lại hoặc gõ yêu cầu.") from None
     finally:
+        if buffer is not None:
+            buffer.finish(cancel=True)
         slot.release()

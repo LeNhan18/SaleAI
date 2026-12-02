@@ -1,4 +1,4 @@
-"""Khởi động backend local với AI thật (vLLM + faster-whisper), không đọc file .env."""
+"""Khởi động backend local với LLM tương thích OpenAI và Zipformer, không đọc file .env."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ def main() -> None:
 
     from saleai.ai.stt import MAX_BYTES
 
-    # Một worker để không nạp nhiều bản model whisper vào GPU.
+    # Một worker để dùng chung model Zipformer và giới hạn đồng thời trong process.
     uvicorn.run(
         "saleai.main:app", host=args.host, port=args.port, workers=1, access_log=False,
         ws_max_size=MAX_BYTES, ws_max_queue=4, ws_per_message_deflate=False,

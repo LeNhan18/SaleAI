@@ -28,6 +28,7 @@ class Settings:
         "LLM_STRUCTURED_MODE", "guided_json" if os.getenv("LLM_GUIDED_JSON", "0") == "1" else "off",
     )
     llm_api_key: str = field(default_factory=lambda: os.getenv("LLM_API_KEY", ""), repr=False)
+    # Tương thích cấu hình cũ; SaleAI hiện chỉ suy luận bằng Zipformer.
     whisper_model: str = os.getenv("WHISPER_MODEL", "large-v3-turbo")
     whisper_device: str = os.getenv("WHISPER_DEVICE", "cuda")
     whisper_compute_type: str = os.getenv("WHISPER_COMPUTE_TYPE", "default")
@@ -38,7 +39,7 @@ class Settings:
     demo_mode: bool = os.getenv("DEMO_MODE", "0") == "1"
     semantic_matching: bool = os.getenv("SEMANTIC_MATCHING", "0") == "1"
     stt_max_concurrent: int = int(os.getenv("STT_MAX_CONCURRENT", "2"))
-    stt_stream_provider: str = os.getenv("STT_STREAM_PROVIDER", "whisper")
+    stt_stream_provider: str = os.getenv("STT_STREAM_PROVIDER", "zipformer")
     zipformer_model_dir: str = os.getenv("ZIPFORMER_MODEL_DIR", "")
     cors_origins: str = os.getenv("CORS_ORIGINS", "")
     rate_limit_per_minute: int = int(os.getenv("RATE_LIMIT_PER_MINUTE", "30"))
