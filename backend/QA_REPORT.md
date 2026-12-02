@@ -1,6 +1,6 @@
 # Kiểm chứng SaleAI ngày 02/12/2026
 
-Bản backend được kiểm bằng pytest là `1e1694b` trên `feat/backend-codex`.
+Bản backend được kiểm bằng pytest là `2d22c8a` trên `feat/backend-codex`.
 Frontend được kiểm là `775f562` trên `feat/frontend-agy`.
 Các phép đo model dưới đây là những lượt chạy riêng trong phiên làm việc.
 
@@ -8,7 +8,7 @@ Các phép đo model dưới đây là những lượt chạy riêng trong phiê
 
 | Phạm vi | Kết quả |
 |---|---|
-| Backend `AI_MODE=mock`, `python -m pytest -q` | 494 test đạt |
+| Backend `AI_MODE=mock`, `python -m pytest -q` | 504 test đạt |
 | Backend `ruff check .`, `git diff --check` | Đạt |
 | Speech Lab `unittest speech_demo.test_live` | 6 test HTTP đạt |
 | Công cụ so speech `unittest eval.test_speech_eval` | 11 test đạt |
@@ -45,6 +45,14 @@ dùng UUID riêng, được xóa và xác nhận GET trả 404 trong bước d�
   vượt giới hạn với HTTP 422; bảng size giả lập ba hàng vẫn đọc qua
   PaddleOCR từ xa và trả HTTP 200. Demo Qwen thật tám bước đạt sau khi
   khởi động lại API, hồ sơ thử đã xóa. Không tạo file ảnh hoặc log OCR text.
+- Deadline body JSON/multipart đã qua 10 ca hồi quy, kiểm timeout tuyệt
+  đối khi gửi nhỏ giọt, dọn spool RAM và giữ xử lý model sau chunk cuối.
+  Review độc lập kiểm thêm CORS, disconnect và cancellation. Sau khi
+  khởi động lại API với bản sửa, demo Qwen thật tám bước đạt và xóa hồ sơ
+  thử thành công. Deadline nhận body là 10 giây, timeout trả 408 và đóng
+  kết nối HTTP; không áp vào inference sau khi nhận đủ body.
+  Probe TCP thực tế nhận 408 và EOF sau 10,05 giây khi chỉ gửi một phần
+  JSON; request health trên kết nối mới tiếp tục trả 200.
 - Chrome 390×844 chạy tìm kiếm và đổi màu ở frontend mock. Chợ Mây chạy
   thử size, so sánh, phiếu mua, xác nhận và xem bảng size gốc.
   Các lượt kiểm này không ghi nhận ngoại lệ JavaScript.
@@ -171,6 +179,15 @@ Thời gian compute không gồm ghi âm, upload, nạp model hay chờ khóa; c
 đại diện độ trễ có chữ đầu. Phép đo không lưu audio hoặc bản nhận dạng.
 
 ## Phần còn giới hạn
+
+Rà độc lập sau bản sửa OCR không tìm thêm lỗi có độ tin cậy cao trong
+core số tiền/trust/rank/recheck/prepare hoặc cách ly snapshot/profile.
+59 test core/liên quan và 29 test snapshot/hồ sơ/đơn đạt. Kiểm thuần 625
+tổ hợp giá/ship/ưu đãi, gồm số rất lớn, giữ tổng không âm và score trong
+miền quy định. Cache dùng bản sao sâu, giới hạn 512 bản ghi và epoch chặn
+request trước DELETE ghi lại snapshot. Invalidation này theo process;
+response đang chạy không bị hủy, TTL được kiểm khi truy cập chứ chưa cam
+kết xóa vật lý RAM đúng thời điểm hết hạn.
 
 - Catalog thật đã được thử trực tiếp trên mẫu nhỏ của cả ba shop trong một
   lượt đo. Độ đầy đủ của danh mục, ảnh đúng mọi biến thể và khả dụng dài hạn
