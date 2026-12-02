@@ -1,5 +1,25 @@
 # Kiểm chứng SaleAI ngày 02/12/2026
 
+## Kiểm bản public theo URL người dùng cung cấp
+
+Frontend `https://sale-ai.devt.dpdns.org/` trả 200 và gọi backend
+`https://sale-ai-api.devt.dpdns.org`. `/health` của API trả 200 với
+`ai_mode=mock`; OpenAPI trả 200. CORS cho origin frontend trả 200 và đúng
+allow-origin. Đây là cấu hình public quan sát được, khác runtime live local.
+
+POST intent/search hoạt động qua HTTP nhưng kết quả có source
+`mock_catalog`, mẫu API không có image_url. Trình duyệt Chrome 390×844
+thử gợi ý sẵn và xác nhận: search trả 200, bốn article được render, không
+có img trong vùng kết quả, SVG minh họa vẫn xuất hiện; không có lỗi JS.
+WSS kết nối được nhưng trả frame error thông báo chế độ thử không nhận
+giọng nói. Chưa gửi audio hoặc đặt đơn/thanh toán.
+
+Kết luận bản public hiện chưa đạt mục tiêu Qwen + sản phẩm/ảnh + speech
+thật. Cần đổi cấu hình môi trường backend public sang AI_MODE=live và
+SALEAI_CATALOG=live, xác minh đường nối LLM và model STT trên chính máy
+phục vụ, rồi kiểm lại sau khi chủ triển khai restart. Lượt này chỉ kiểm
+read/search, không sửa env hoặc restart/deploy trên server.
+
 Bản backend được kiểm bằng pytest là `b28714f` trên `feat/backend-codex`.
 Frontend được kiểm là `775f562` trên `feat/frontend-agy`.
 Các phép đo model dưới đây là những lượt chạy riêng trong phiên làm việc.
