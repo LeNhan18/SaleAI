@@ -1,6 +1,6 @@
 # Kiểm chứng SaleAI ngày 02/12/2026
 
-Bản backend được kiểm bằng pytest là `c09bc17` trên `feat/backend-codex`.
+Bản backend được kiểm bằng pytest là `b28714f` trên `feat/backend-codex`.
 Frontend được kiểm là `775f562` trên `feat/frontend-agy`.
 Các phép đo model dưới đây là những lượt chạy riêng trong phiên làm việc.
 
@@ -8,7 +8,7 @@ Các phép đo model dưới đây là những lượt chạy riêng trong phiê
 
 | Phạm vi | Kết quả |
 |---|---|
-| Backend `AI_MODE=mock`, `python -m pytest -q` | 593 test đạt |
+| Backend `AI_MODE=mock`, `python -m pytest -q` | 599 test đạt |
 | Backend `ruff check .`, `git diff --check` | Đạt |
 | Speech Lab `unittest speech_demo.test_live` | 6 test HTTP đạt |
 | Công cụ so speech `unittest eval.test_speech_eval` | 11 test đạt |
@@ -322,6 +322,28 @@ và EOF sau 10,02 giây. Container cùng volume tạm được dọn; image gi�
 
 ## Địa chỉ local trong phiên kiểm thử
 
+Lượt kiểm mục tiêu sản phẩm thật dùng API 8015 với `AI_MODE=live`,
+`SALEAI_CATALOG=live`, `DEMO_MODE=0`. Máy Windows không truy cập trực tiếp
+172.17.0.1:8000; tunnel SSH riêng dùng 127.0.0.1:18015, không sử dụng lại
+18000 của dự án khác. Qwen thật trả intent thành công sau khi khởi động lại.
+
+Mẫu ba danh mục trả 4 sơ mi, 5 áo thun và 5 túi từ POLIDO/MYO/ELLY.
+14/14 tệp ảnh tải và giải mã được khi dùng header trình duyệt với referer
+localhost. POLIDO trả 520 với client Python mặc định, nên kết quả đó
+không đại diện việc tải bằng trình duyệt. Không ghi sản phẩm/ảnh thật
+ra đĩa hoặc đưa tên/mô tả thật vào prompt LLM. Chưa xác minh màu của mọi
+ảnh/biến thể bằng quan sát trực tiếp.
+
+Đã sửa lỗi ảnh kế thừa bị coi là ảnh riêng khi cùng src nhưng metadata
+id/name/alt khác nhau. Sáu regression test dùng dữ liệu tổng hợp, toàn bộ
+599 test và Ruff đạt. Các tham số query của URL ảnh đầu ra vẫn theo
+chính sách hiện có; lượt sửa chỉ đổi nhận diện ảnh kế thừa.
+
+Frontend live đã build và qua TypeScript, nhưng lệnh start với
+NEXT_PUBLIC_USE_MOCKS=0 bị automatic approval review từ chối
+(`blocked by policy`). Chưa coi kiểm API/tệp ảnh là bằng chứng màn chính
+đã render ảnh thành công. Đang chờ xác nhận ghi đè luật 2 AGENTS.md.
+
 Image mới nhất sau khi đưa HTTPX vào phụ thuộc nền là
 `saleai-backend:qa-6644bd7`, build từ source `dbf6fbc`, digest
 `sha256:2fb331a6d0c8def043c271269770b77b42babcfa1d3963a15ee246340f1f6910`.
@@ -341,8 +363,8 @@ Frontend workspace chính vẫn ở `775f562`, không có thay đổi frontend m
 |---|---|---|
 | Chợ Mây với catalog hư cấu | http://127.0.0.1:8010/demo-store/ | HTTP 200 |
 | Speech Lab, Zipformer và Whisper CPU | http://127.0.0.1:8012/ | Hai model trả kết quả trên cùng mẫu tổng hợp |
-| API Qwen thật và OCR từ xa, catalog mock | http://127.0.0.1:8015/docs | Demo HTTP 8 bước đạt |
-| Frontend bản build dùng mock | http://127.0.0.1:3011/ | HTTP 200 |
+| API Qwen thật và OCR từ xa, catalog live | http://127.0.0.1:8015/docs | Đã kiểm intent Qwen và nguồn WooCommerce thật |
+| Frontend đã build live | http://127.0.0.1:3011/ | Chưa chạy; lệnh start bị policy chặn, chờ ghi đè luật UI mock |
 
 Hai tiến trình API thử cũ ở cổng 8013 và 8014 đã được dừng. Tệp hồ sơ của
 chúng giữ trên đĩa. API chính đang dùng cổng 8015. Speech Lab đã chạy lại
