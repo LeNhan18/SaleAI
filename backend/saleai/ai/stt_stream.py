@@ -100,11 +100,26 @@ def _whisper(
     def transcribe_segment() -> None:
         if not chunks or audio.cancelled:
             return
-        segments, _ = stt._model(config).transcribe(
+        model = stt._model(config)
+        if audio.cancelled:
+            return
+        segments, _ = model.transcribe(
             np.concatenate(chunks), language="vi", beam_size=1, condition_on_previous_text=False,
         )
         chunks.clear()
-        text = " ".join(segment.text.strip() for segment in segments).strip()
+        parts = []
+        with closing(segments):
+            while not audio.cancelled:
+                try:
+                    segment = next(segments)
+                except StopIteration:
+                    break
+                if audio.cancelled:
+                    return
+                parts.append(segment.text.strip())
+        if audio.cancelled:
+            return
+        text = " ".join(parts).strip()
         if text:
             phrases.append(text)
             partial(" ".join(phrases))
