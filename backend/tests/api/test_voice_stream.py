@@ -1,4 +1,5 @@
 from dataclasses import replace
+from threading import Event
 
 import pytest
 from fastapi.testclient import TestClient
@@ -75,3 +76,55 @@ def test_live_stream_finishes_without_stop_and_releases_session(monkeypatch, tmp
                 assert socket.receive_json() == {"type": "final", "text": "áo", "duration_ms": 1250}
                 with pytest.raises(WebSocketDisconnect):
                     socket.receive_json()
+
+
+def test_disconnect_after_stop_releases_session_during_recognition(monkeypatch, tmp_path):
+    received_eof = Event()
+    release_recognition = Event()
+    first_buffer = []
+
+    def recognize(audio, media_format, config, partial):
+        assert audio.read(4) == WEBM
+        if not first_buffer:
+            first_buffer.append(audio)
+            assert audio.read(4) == b""
+            received_eof.set()
+            release_recognition.wait(5)
+        return TranscribeResponse(transcript="áo", duration_ms=950)
+
+    monkeypatch.setattr(stt_stream, "recognize", recognize)
+    config = replace(settings, db_path=tmp_path / "db", ai_mode="live", stt_max_concurrent=1)
+    with TestClient(create_app(config)) as app:
+        try:
+            with app.websocket_connect(PATH) as socket:
+                socket.send_bytes(WEBM)
+                socket.send_json({"type": "stop"})
+                assert received_eof.wait(2)
+                socket.close()
+            with app.websocket_connect(PATH) as socket:
+                socket.send_bytes(WEBM)
+                assert socket.receive_json() == {"type": "final", "text": "áo", "duration_ms": 950}
+                assert first_buffer[0].cancelled
+        finally:
+            release_recognition.set()
+
+
+def test_stream_rejects_audio_after_stop(monkeypatch, tmp_path):
+    release_recognition = Event()
+
+    def recognize(audio, media_format, config, partial):
+        release_recognition.wait(5)
+        return TranscribeResponse(transcript="áo", duration_ms=950)
+
+    monkeypatch.setattr(stt_stream, "recognize", recognize)
+    config = replace(settings, db_path=tmp_path / "db", ai_mode="live")
+    with TestClient(create_app(config)) as app:
+        try:
+            with app.websocket_connect(PATH) as socket:
+                socket.send_bytes(WEBM)
+                socket.send_json({"type": "stop"})
+                socket.send_json({"type": "stop"})
+                socket.send_bytes(b"extra")
+                assert socket.receive_json() == {"type": "error", "detail": "Đã dừng nhận âm thanh cho lượt này."}
+        finally:
+            release_recognition.set()

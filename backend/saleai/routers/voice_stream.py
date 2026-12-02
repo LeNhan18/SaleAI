@@ -66,6 +66,10 @@ async def _session(socket: WebSocket) -> None:
                 while (chunk := await _receive(socket)) is not None:
                     audio.feed(chunk)
                 audio.finish()
+                # Tiếp tục theo dõi kết nối trong lúc model xử lý phần âm thanh cuối.
+                while await _receive(socket) is None:
+                    pass
+                raise AudioInputError("Đã dừng nhận âm thanh cho lượt này.")
 
             async def recognize() -> None:
                 loop = asyncio.get_running_loop()
