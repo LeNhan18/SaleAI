@@ -6,7 +6,8 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    DB_PATH=/data/saleai.sqlite3 \n    FORWARDED_ALLOW_IPS=127.0.0.1
+    DB_PATH=/data/saleai.sqlite3 \
+    FORWARDED_ALLOW_IPS=127.0.0.1
 
 WORKDIR /app
 # Giữ cấu trúc /app/backend + /app/data để REPO_ROOT trong saleai/config.py trỏ đúng /app.
