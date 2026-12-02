@@ -16,6 +16,7 @@ Các phép đo model dưới đây là những lượt chạy riêng trong phiê
 | Nhãn yêu cầu rõ ràng và xác nhận nhiều lượt | 9/9 ca đạt |
 | Judge đối nghịch | Chặn 33/33 ca sai, chấp nhận các ca đối chứng hợp lệ |
 | Demo HTTP bằng mock và bằng Qwen thật | Đạt 8 bước, dọn hồ sơ thử đạt |
+| API nguồn thật POLIDO, MYO, ELLY | Cả ba phản hồi, search/recheck/prepare đạt trên mẫu thử |
 
 Lệnh chạy lại demo ở `eval/run_demo_smoke.py`. Server cần catalog mock,
 `SALEAI_TODAY=2026-12-04`; mặc định công cụ yêu cầu AI live.
@@ -39,6 +40,14 @@ dùng UUID riêng, được xóa và xác nhận GET trả 404 trong bước d�
 - Chrome 390×844 chạy tìm kiếm và đổi màu ở frontend mock. Chợ Mây chạy
   thử size, so sánh, phiếu mua, xác nhận và xem bảng size gốc.
   Các lượt kiểm này không ghi nhận ngoại lệ JavaScript.
+- WooCommerce Store API công khai của cả ba nguồn được phép phản hồi trong
+  lần đo ngày 02/12. Lấy mẫu được 32 offer POLIDO, 12 MYO, 12 ELLY, đều có
+  ảnh, trong khoảng 1,54–3,23 giây cho từng nguồn. Đây là giới hạn lấy mẫu
+  của adapter, chưa phải kích thước toàn bộ danh mục. Luồng API search,
+  recheck và prepare được gọi cho một kết quả mỗi shop, với AI mock để tránh
+  chuyển dữ liệu sản phẩm thật tới LLM. Tổng cả ship và độ vừa giữ chưa xác
+  minh; cả ba phiếu chuẩn bị đều có can_pay=false khi thiếu phí ship.
+  Dữ liệu sản phẩm thật chỉ ở RAM, báo cáo chỉ ghi thống kê và trạng thái.
 
 ## Các lỗi đã có hồi quy
 
@@ -55,8 +64,9 @@ dùng UUID riêng, được xóa và xác nhận GET trả 404 trong bước d�
 
 ## Phần còn giới hạn
 
-- Phạm vi chứng cứ catalog thật là kiểm thử adapter bằng phản hồi giả lập.
-  Không có số liệu chứng minh độ đầy đủ và khả dụng hiện tại của cả ba shop.
+- Catalog thật đã được thử trực tiếp trên mẫu nhỏ của cả ba shop trong một
+  lượt đo. Độ đầy đủ của danh mục, ảnh đúng mọi biến thể và khả dụng dài hạn
+  chưa được xác minh. Dữ kiện về ship, ETA và bảng size vẫn chưa có qua adapter.
 - Bảng quần/váy cần quy tắc eo theo danh mục được duyệt trong hợp đồng chung.
   OCR trích vòng eo được; kiểm độ vừa chính vẫn theo hợp đồng hiện hành.
 - Hai tab dùng chung anon_id/intent cần snapshot riêng để so thay đổi chính xác.
