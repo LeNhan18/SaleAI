@@ -40,7 +40,9 @@ def _price_fields(offer: Offer) -> dict[str, int | None]:
     }
 
 
-def quote(offer: Offer, selected_size: str, budget: int | None, category_median: float | None = None) -> dict:
+def quote(
+    offer: Offer, selected_size: str, budget: int | None, category_median: trust.MedianPrice | None = None,
+) -> dict:
     result = rank.evaluate(offer, ShoppingIntent(budget_max_vnd=budget), None, selected_size, category_median)
     inventory = next(check for check in result.checks if check.name == "stock")
     ready = result.total_vnd is not None and inventory.status == "pass" and not any(
@@ -57,7 +59,9 @@ def quote(offer: Offer, selected_size: str, budget: int | None, category_median:
     }
 
 
-def compare(offers: list[Offer], selected_size: str, priority: ComparePriority, medians: dict[str, float]) -> dict:
+def compare(
+    offers: list[Offer], selected_size: str, priority: ComparePriority, medians: dict[str, trust.MedianPrice],
+) -> dict:
     """So sánh cùng size, giữ thứ tự người mua chọn kể cả khi thiếu dữ kiện."""
     items = []
     eligible = []

@@ -113,6 +113,20 @@ def test_search_with_maximum_deadline_does_not_overflow_relaxation(client):
     assert response.json()["relax_suggestions"] == []
 
 
+def test_mock_search_keeps_exact_total_when_price_exceeds_float_range(client):
+    request, _ = setup_search(client)
+    offer_id = "gio-oxford-xanhnhat"
+    price = 10**400
+    assert client.post("/shop/demo/drift", json={"offer_id": offer_id, "price_vnd": price}).status_code == 200
+    response = client.post("/shop/search", json=request)
+    assert response.status_code == 200
+    rejected = next(row for row in response.json()["rejected"] if row["offer"]["offer_id"] == offer_id)
+    assert rejected["score"] == 0
+    assert rejected["total_vnd"] == price + 10000
+    budget = next(check for check in rejected["checks"] if check["name"] == "budget")
+    assert budget["status"] == "fail"
+
+
 def test_recheck_reports_delivery_change_after_relative_deadline_rolls_forward(client, monkeypatch):
     request, _ = setup_search(client)
     monkeypatch.setattr(shop_service, "today", lambda: date(2026, 12, 7))

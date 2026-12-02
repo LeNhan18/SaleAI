@@ -21,7 +21,7 @@ MATERIAL_FIT = {
 def score(offer: Offer, intent: ShoppingIntent, need: float | None, row: float | None) -> float:
     fit = max(0, 0.9 - max(0, row - need - 4) / 20) if need is not None and row is not None else 0
     rating = (offer.rating or 0) / 5 * (0.5 if offer.review_count < 20 else 1)
-    returns = min((offer.return_days or 0) / 7, 1)
+    returns = min(offer.return_days or 0, 7) / 7
     material = (offer.material or "").casefold()
     material_fit = MATERIAL_FIT.get(material, 0.5) if material else 0
     if any(word.casefold() in material for word in intent.material_avoid):
@@ -30,12 +30,15 @@ def score(offer: Offer, intent: ShoppingIntent, need: float | None, row: float |
         material_fit = min(1, material_fit + 0.1)
     # Voucher MoMo là ưu đãi bổ sung; giữ cơ sở điểm giá trước voucher để khớp mock.
     cost = total.compute_before_voucher(offer)
-    penalty = max(0, cost / intent.budget_max_vnd - 0.85) * 0.5 if cost is not None and intent.budget_max_vnd else 0
+    budget = intent.budget_max_vnd
+    # Từ tổng gấp 3 lần trần, điểm sau phạt luôn bằng 0. Chặn trước khi chia sang float.
+    ratio = min(cost, 3 * budget) / budget if cost is not None and budget else 0
+    penalty = max(0, ratio - 0.85) * 0.5
     return round(max(0, min(1, 0.35 * fit + 0.25 * rating + 0.2 * returns + 0.2 * material_fit - penalty)), 2)
 
 
 def evaluate(offer: Offer, intent: ShoppingIntent, profile: Profile | None,
-             selected_size: str | None = None, category_median: float | None = None) -> RankedOffer:
+             selected_size: str | None = None, category_median: trust.MedianPrice | None = None) -> RankedOffer:
     fit = intent.fit or (profile.fit_pref if profile else None) or "regular"
     recommended, need, row, size_check = size.recommend(
         offer.size_chart, profile.measurements if profile else None, fit,

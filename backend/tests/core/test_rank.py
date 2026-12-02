@@ -79,6 +79,16 @@ def test_incomplete_deadline_is_unverified():
     assert check.status == "unverified" and check.reason == "eta_unknown"
 
 
+def test_score_caps_contributions_before_dividing_large_integers():
+    offer = MockMarketplaceAdapter().get_offer("gio-oxford-xanhnhat", date(2026, 12, 4))
+    huge = 10**400
+    capped_returns = offer.model_copy(update={"return_days": huge})
+    intent = ShoppingIntent(budget_max_vnd=500000)
+    assert rank.score(capped_returns, intent, 100, 102) == rank.score(offer, intent, 100, 102)
+    expensive = offer.model_copy(update={"price_vnd": huge})
+    assert rank.score(expensive, intent, 100, 102) == 0
+
+
 @pytest.mark.parametrize("mode", ["mock_catalog", "woocommerce"])
 @pytest.mark.parametrize("field", ["budget_max_vnd", "deliver_by"])
 def test_relax_counts_new_visible_products_only(mode, field):

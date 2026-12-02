@@ -53,6 +53,24 @@ def test_price_anomaly_preserves_the_fractional_median_used_at_the_boundary():
     assert "200.000,5đ" in result.message
 
 
+def test_median_and_price_warning_remain_exact_for_large_integers():
+    middle = 10**400
+    offers = [make(str(index), price_vnd=price)
+              for index, price in enumerate([middle // 2, middle, middle + 1, 2 * middle])]
+    median = trust.category_medians(offers)["ao_thun"]
+    result = trust.check(offers[0], median)
+    assert result.reason == "price_anomaly"
+    assert result.numbers["median_price_vnd"] == f"{middle}.5"
+    assert not trust.price_anomaly(make(price_vnd=(middle // 2) + 1), median)
+
+
+def test_trust_evidence_uses_strings_beyond_browser_safe_integers():
+    price = 2**53 + 1
+    center = 2 * price + 1
+    result = trust.check(make(price_vnd=price), center)
+    assert result.numbers == {"price_vnd": str(price), "median_price_vnd": str(center)}
+
+
 def test_unknown_shipping_prevents_cheapest_in_group_claim():
     offers = [make("a"), make("b", price_vnd=180000), make("c", shipping_fee_vnd=None)]
     results, _, _ = rank.run(offers, ShoppingIntent(), None)

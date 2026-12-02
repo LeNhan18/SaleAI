@@ -32,7 +32,9 @@ class OutfitPlan(BaseModel):
     message: str
 
 
-def _available(offers: list[Offer], category: str, size: str, medians: dict[str, float]) -> list[OutfitItem]:
+def _available(
+    offers: list[Offer], category: str, size: str, medians: dict[str, trust.MedianPrice],
+) -> list[OutfitItem]:
     items = []
     for offer in offers:
         if offer.category != category or stock.check(offer, size).status != "pass":
