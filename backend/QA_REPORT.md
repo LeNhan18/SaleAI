@@ -238,6 +238,17 @@ Container cùng volume tạm đã được dọn sau phép kiểm. Image cơ s�
 cài phụ thuộc backend text; speech/OCR local và trọng số cần cấu hình riêng.
 Docker Desktop được mở để kiểm local, rồi dừng khi không còn container chạy.
 
+Đã build lại sau bản sửa body deadline và package discovery:
+`saleai-backend:qa-cff6a87`, source lúc build `9d62b6c`, digest
+`sha256:9347a56678e9d35180d3aba4904a2f2c8dd552f570430fe3b002246f57e1c59c`.
+`docker build --check` không có cảnh báo; image linux/amd64 khoảng 57,9 MB.
+Container loopback chạy UID 10001, không có file env trong /app và dùng
+Qwen thật qua tunnel. Demo tám bước đạt trong 7,52 giây, hồ sơ thử xóa
+thành công. Cấu hình DEMO_MODE=0 từ chối drift/Chợ Mây với 404; CORS chỉ
+trả allow-origin cho domain thử đã khai báo. Probe TCP thiếu body trả 408
+và EOF sau 10,02 giây. Container cùng volume tạm được dọn; image giữ lại
+để review. Đây vẫn là image backend text, các extra media cần cài riêng.
+
 ## Địa chỉ local trong phiên kiểm thử
 
 | Dịch vụ | Địa chỉ | Kết quả gần nhất |
