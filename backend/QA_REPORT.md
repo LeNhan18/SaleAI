@@ -1,6 +1,6 @@
 # Kiểm chứng SaleAI ngày 02/12/2026
 
-Bản backend được kiểm bằng pytest là `8713055` trên `feat/backend-codex`.
+Bản backend được kiểm bằng pytest là `a6ca694` trên `feat/backend-codex`.
 Frontend được kiểm là `775f562` trên `feat/frontend-agy`.
 Các phép đo model dưới đây là những lượt chạy riêng trong phiên làm việc.
 
@@ -8,11 +8,11 @@ Các phép đo model dưới đây là những lượt chạy riêng trong phiê
 
 | Phạm vi | Kết quả |
 |---|---|
-| Backend `AI_MODE=mock`, `python -m pytest -q` | 460 test đạt |
+| Backend `AI_MODE=mock`, `python -m pytest -q` | 461 test đạt |
 | Backend `ruff check .`, `git diff --check` | Đạt |
 | Frontend `npx tsc --noEmit`, `npm run build` | Đạt trong bản sao sạch dùng mock |
 | Intent Qwen thật | 36/36 ca chính đạt |
-| Intent trên văn bản ASR mô phỏng | 10/10 ca đạt |
+| Intent trên văn bản ASR mô phỏng | Lượt mới nhất 13/13 đạt; xem lỗi ở lượt trước bên dưới |
 | Nhãn yêu cầu rõ ràng và xác nhận nhiều lượt | 9/9 ca đạt |
 | Judge đối nghịch | Chặn 33/33 ca sai, chấp nhận các ca đối chứng hợp lệ |
 | Demo HTTP bằng mock và bằng Qwen thật | Đạt 8 bước, dọn hồ sơ thử đạt |
@@ -61,6 +61,46 @@ dùng UUID riêng, được xóa và xác nhận GET trả 404 trong bước d�
 - Hai lượt lưu hồ sơ lần đầu đồng thời đều hoàn tất, giữ nguyên một payload đầy đủ.
 - Ghi đè/xóa hồ sơ loại nội dung cũ trong trang SQLite đang dùng.
   Các phản hồi hồ sơ thành công có `Cache-Control: no-store`.
+
+## Đo bổ sung speech trên bản ghi tổng hợp
+
+Audio WebM được chuyển mã trong RAM từ mẫu gTTS đã chuẩn bị trước đó.
+Mỗi lượt đưa toàn bộ audio vào bộ đệm rồi gọi pipeline hiện tại. Thời gian
+bắt đầu tại `recognize()`, gồm khởi tạo model ở lượt đầu nhưng không gồm
+ghi âm và truyền mạng. Cấu hình inference hai luồng CPU cho mỗi model.
+
+Trong lượt đầu, mẫu 0 mất 5,28 giây với Zipformer và 23,52 giây với Whisper.
+Mẫu 1 khi model đã nạp mất lần lượt 0,24 và 17,89 giây. Cả hai mẫu cho cùng
+bảy trường intent khi Qwen phân tích câu gốc và câu đã nhận dạng với một
+ngữ cảnh cố định. Đây là đồng thuận qua Qwen, chưa phải nhãn chuẩn độc lập
+để đo WER hoặc độ chính xác ASR. Một lượt phân tích câu nhận từ Whisper
+ở mẫu 2 trả HTTP 502; lỗi dịch vụ được ghi nhận riêng với chất lượng nhận dạng.
+
+Sau khi phát hiện delta vừa đặt vừa xóa cùng khóa, prompt chuyển sang v8.
+Lượt thử lại thu hẹp schema unset theo các khóa đã đặt, giữ việc từ chối
+output lỗi trước khi áp dụng. Câu thay danh mục kèm hạn giao sau đó phân
+tích thành công. Bộ chính 36 ca và hai bộ nhãn 9 ca đều đạt trên v8.
+Một lượt của bộ ASR mở rộng 13 ca có một lỗi giữ delta; gọi lại riêng câu đó
+giữ đúng các điều kiện. Cần theo dõi độ ổn định trên các lượt tiếp theo.
+Chạy lại toàn bộ 13 ca sau đó đạt, không có lỗi request hoặc trường kỳ vọng.
+
+| Mẫu | Trạng thái model | Zipformer, giây | Whisper, giây |
+|---|---|---|---|
+| 0 | Lượt đầu | 5,28 | 23,52 |
+| 1 | Model đã nạp | 0,24 | 17,89 |
+| 2 | Tiến trình đo mới | 4,69 | 23,32 |
+| 4 | Tiến trình đo mới | 4,89 | 24,25 |
+
+Cả bốn mẫu có lượt kiểm đồng thuận đủ bảy trường intent, sau khi xử lý
+lỗi schema. Mẫu 0/1 dùng prompt v7, mẫu 2 dùng v8, mẫu 4 dùng v8 cùng
+schema thử lại. Các lượt này ở nhiều tiến trình; không gộp thành phân vị
+hoặc tỷ lệ chính xác ASR. Việc thu hẹp schema retry có thể hạn chế sửa
+một khóa mà lần đầu model đã hiểu sai là đặt thay vì bỏ. Các ca vừa bỏ
+một điều kiện vừa đổi điều kiện khác được thêm vào eval để theo dõi.
+
+Thời gian partial trong phép đo gửi sẵn toàn bộ bản ghi không đại diện
+độ trễ micro trực tiếp. Benchmark client không ghi thêm audio hoặc transcript.
+Độ chính xác trên giọng thật, tiếng ồn và vùng miền cần phép đo riêng.
 
 ## Phần còn giới hạn
 
