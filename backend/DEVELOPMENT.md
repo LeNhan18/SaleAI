@@ -325,6 +325,12 @@ API tham chiếu: https://sbert.net/docs/package_reference/sentence_transformer/
 
 ## OCR bảng size (mục 13, thử nghiệm)
 
+Các extra xử lý ảnh yêu cầu `Pillow>=13,<14` để nhận bản vá bảo mật thay
+cho 12.3.0. Tham chiếu [advisory chính thức của Pillow](https://github.com/python-pillow/Pillow/security/advisories/GHSA-v9pv-5gc8-w2m6).
+Upload chỉ cho phép bộ giải mã PNG hoặc JPEG ngay từ lần mở ảnh đầu,
+không thử các plugin định dạng khác rồi mới loại bằng MIME. Kiểm audit
+dependency là kiểm lỗ hổng đã công bố, không phải chứng nhận an toàn toàn hệ thống.
+
 PNG bị giới hạn metadata ngay khi giải mã: 64 KiB cho mỗi chunk nén và
 128 KiB tổng text, áp dụng một lần khi nạp module qua cấu hình Pillow
 dùng chung. Giới hạn sẵn có chặt hơn được giữ lại. ICC profile nén lớn

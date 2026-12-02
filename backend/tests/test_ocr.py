@@ -34,6 +34,24 @@ def test_decode_png_jpeg_signature_and_dimensions():
             ocr.decode_image(data, mime)
 
 
+@pytest.mark.parametrize("format", ["TIFF", "BMP", "GIF"])
+@pytest.mark.parametrize("mime", ["image/png", "image/jpeg"])
+def test_wrong_image_format_never_invokes_unrelated_parser(monkeypatch, format, mime):
+    data = image_bytes(format, size=(8, 8))
+    Image.init()
+    called = []
+    _, accept = Image.OPEN[format]
+
+    def forbidden(*args, **kwargs):
+        called.append(True)
+        raise AssertionError("An unrelated parser must not inspect the upload")
+
+    monkeypatch.setitem(Image.OPEN, format, (forbidden, accept))
+    with pytest.raises(ImageInputError):
+        ocr.decode_image(data, mime)
+    assert not called
+
+
 @pytest.mark.parametrize("values", [
     ["x" * (ocr.MAX_PNG_TEXT_CHUNK + 1)],
     ["x" * 50_000] * 3,

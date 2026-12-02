@@ -44,7 +44,7 @@ def decode_image(data: bytes, content_type: str) -> Any:
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
-            with Image.open(BytesIO(data)) as image:
+            with Image.open(BytesIO(data), formats=[expected]) as image:
                 if (
                     image.format != expected
                     or image.width * image.height > MAX_PIXELS
@@ -53,7 +53,7 @@ def decode_image(data: bytes, content_type: str) -> Any:
                 ):
                     raise ImageInputError("Ảnh quá lớn hoặc định dạng chưa hợp lệ.")
                 image.verify()
-            with Image.open(BytesIO(data)) as image:
+            with Image.open(BytesIO(data), formats=[expected]) as image:
                 if image.mode in {"RGBA", "LA"} or "transparency" in image.info:
                     with image.convert("RGBA") as visible, visible.getchannel("A") as alpha:
                         rgb = Image.new("RGB", image.size, "white")
