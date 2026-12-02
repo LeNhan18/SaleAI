@@ -1,6 +1,6 @@
 # Kiểm chứng SaleAI ngày 02/12/2026
 
-Bản backend được kiểm bằng pytest là `74c7737` trên `feat/backend-codex`.
+Bản backend được kiểm bằng pytest là `6644bd7` trên `feat/backend-codex`.
 Frontend được kiểm là `775f562` trên `feat/frontend-agy`.
 Các phép đo model dưới đây là những lượt chạy riêng trong phiên làm việc.
 
@@ -8,7 +8,7 @@ Các phép đo model dưới đây là những lượt chạy riêng trong phiê
 
 | Phạm vi | Kết quả |
 |---|---|
-| Backend `AI_MODE=mock`, `python -m pytest -q` | 528 test đạt |
+| Backend `AI_MODE=mock`, `python -m pytest -q` | 587 test đạt |
 | Backend `ruff check .`, `git diff --check` | Đạt |
 | Speech Lab `unittest speech_demo.test_live` | 6 test HTTP đạt |
 | Công cụ so speech `unittest eval.test_speech_eval` | 11 test đạt |
@@ -22,6 +22,7 @@ Các phép đo model dưới đây là những lượt chạy riêng trong phiê
 | Docker build check và build image Linux | Đạt |
 | Container Linux mock và Qwen thật | Cả hai đạt ca demo HTTP 8 bước, dọn hồ sơ đạt |
 | Cài editable từ source sạch trong venv Python 3.12 mới | Đạt; 504 test mock đạt |
+| Cài nguồn mới chỉ phụ thuộc nền, không extra | Health, intent, search và Chợ Mây đạt; không có Pillow |
 
 Lệnh chạy lại demo ở `eval/run_demo_smoke.py`. Server cần catalog mock,
 `SALEAI_TODAY=2026-12-04`; mặc định công cụ yêu cầu AI live.
@@ -153,6 +154,36 @@ một điều kiện vừa đổi điều kiện khác được thêm vào eval 
 Thời gian partial trong phép đo gửi sẵn toàn bộ bản ghi không đại diện
 độ trễ micro trực tiếp. Benchmark client không ghi thêm audio hoặc transcript.
 Độ chính xác trên giọng thật, tiếng ồn và vùng miền cần phép đo riêng.
+
+## Thời hạn và cấu hình kết nối LLM
+
+Đã sửa startup chấp nhận URL sai cổng và query/fragment rỗng. Startup và
+runtime dùng cùng validator thuần, không import settings trước khi CLI đặt
+cấu hình. Cổng sai, URL có userinfo hoặc query/fragment bị từ chối trước
+khi gửi request. Timeout không hữu hạn, không dương hoặc sai kiểu cũng bị
+từ chối trước khi giữ suất xử lý.
+
+Transport chuyển sang HTTPX async với deadline bao trùm kết nối, header,
+body thành công và body lỗi; đây là lý do chuyển `httpx` từ extra sang phụ
+thuộc nền. Redirect bị chặn, không giải nén nội dung ngoài dự kiến, giữ
+trần byte và ngân sách thời gian chung cho fallback. Review độc lập và
+toàn bộ 587 test đạt. API khởi động lại nối Qwen thật đạt tám bước trong
+7,55 giây, hồ sơ thử đã xóa.
+
+Server loopback gửi một byte mỗi 10 ms đã chứng minh lỗi trước sửa:
+
+| Pha, timeout 0,08 giây | Trước sửa | Sau sửa, runtime đã khởi tạo |
+|---|---|---|
+| Body thành công | 0,718 giây | 0,078 giây |
+| Body lỗi HTTP 400 | 0,391 giây | 0,078 giây |
+| Header | 0,297 giây | 0,078 giây |
+
+Mỗi pha sau sửa có handler chạy thực, socket được đóng và handler kết
+thúc. Lượt lạnh đầu tiên mất 0,109 giây ở khâu khởi tạo đồng bộ trước khi
+handler nhận request; số liệu này chưa phải cam kết thời gian thực. Server
+loopback đã dừng, không gọi model hoặc ghi body/khóa. Venv mới chỉ cài
+phụ thuộc nền cũng chạy được health, intent, search và Chợ Mây bằng mock,
+không có Pillow; các chức năng OCR/speech vẫn cần extra tương ứng.
 
 ## So sánh speech trên cùng bộ mẫu
 
