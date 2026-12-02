@@ -294,6 +294,21 @@ và EOF sau 10,02 giây. Container cùng volume tạm được dọn; image gi�
 
 ## Địa chỉ local trong phiên kiểm thử
 
+Image mới nhất sau khi đưa HTTPX vào phụ thuộc nền là
+`saleai-backend:qa-6644bd7`, build từ source `dbf6fbc`, digest
+`sha256:2fb331a6d0c8def043c271269770b77b42babcfa1d3963a15ee246340f1f6910`.
+Build/check đạt, không có cảnh báo Dockerfile. Container loopback chạy
+UID 10001, có HTTPX 0.29.0, không có file env trong /app. Demo Qwen thật
+tám bước đạt trong 7,34 giây và xóa hồ sơ thử thành công. Probe bên trong
+Linux với body gửi nhỏ giọt dừng sau 0,301 giây khi đặt timeout 0,3 giây;
+handler server thử đã kết thúc. Không gọi model trong probe này.
+
+Snapshot Python và 23 package nằm trong
+`eval/results/runtime-20261202-linux.json`, kèm source và digest để đối
+chiếu. Container cùng volume tạm được dọn, image giữ để review. Docker
+Desktop đã chạy lúc bắt đầu lượt build này và được giữ nguyên trạng thái.
+Frontend workspace chính vẫn ở `775f562`, không có thay đổi frontend mới.
+
 | Dịch vụ | Địa chỉ | Kết quả gần nhất |
 |---|---|---|
 | Chợ Mây với catalog hư cấu | http://127.0.0.1:8010/demo-store/ | HTTP 200 |
