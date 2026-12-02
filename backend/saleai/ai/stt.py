@@ -16,12 +16,13 @@ MAX_SECONDS = 60
 _models: dict[tuple[str, str, str, int], Any] = {}
 _model_lock = Lock()
 _slots: dict[int, BoundedSemaphore] = {}
+_slots_lock = Lock()
 BUSY_MESSAGE = "Máy đang nhận giọng nói của nhiều người, bạn thử lại sau vài giây hoặc gõ yêu cầu nhé."
 
 
 def _slot(config: Settings) -> BoundedSemaphore:
     size = max(1, config.stt_max_concurrent)
-    with _model_lock:
+    with _slots_lock:
         return _slots.setdefault(size, BoundedSemaphore(size))
 
 

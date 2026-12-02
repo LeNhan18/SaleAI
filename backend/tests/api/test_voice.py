@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from io import BytesIO
 from types import SimpleNamespace
@@ -96,8 +97,12 @@ def test_concurrency_limit_returns_busy_503_and_releases(monkeypatch, tmp_path):
     slot = stt._slot(live)
     assert slot.acquire(blocking=False) and slot.acquire(blocking=False)
     try:
-        with pytest.raises(ServiceBusy):
-            stt.transcribe(WEBM, "audio/webm", live)
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            # Giả lập lượt đầu đang giữ khóa để nạp Whisper.
+            with stt._model_lock:
+                pending = executor.submit(stt.transcribe, WEBM, "audio/webm", live)
+                with pytest.raises(ServiceBusy):
+                    pending.result(timeout=2)
         with TestClient(create_app(live)) as client:
             response = client.post("/shop/transcribe", files={"audio": ("voice.webm", WEBM, "audio/webm")})
             assert response.status_code == 503
