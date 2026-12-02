@@ -1,6 +1,6 @@
 # Kiểm chứng SaleAI ngày 02/12/2026
 
-Bản backend được kiểm bằng pytest là `79cc06e` trên `feat/backend-codex`.
+Bản backend được kiểm bằng pytest là `1482546` trên `feat/backend-codex`.
 Frontend được kiểm là `775f562` trên `feat/frontend-agy`.
 Các phép đo model dưới đây là những lượt chạy riêng trong phiên làm việc.
 
@@ -8,7 +8,7 @@ Các phép đo model dưới đây là những lượt chạy riêng trong phiê
 
 | Phạm vi | Kết quả |
 |---|---|
-| Backend `AI_MODE=mock`, `python -m pytest -q` | 481 test đạt |
+| Backend `AI_MODE=mock`, `python -m pytest -q` | 486 test đạt |
 | Backend `ruff check .`, `git diff --check` | Đạt |
 | Frontend `npx tsc --noEmit`, `npm run build` | Đạt trong bản sao sạch dùng mock |
 | Intent Qwen thật | 36/36 ca chính đạt |
@@ -63,6 +63,13 @@ dùng UUID riêng, được xóa và xác nhận GET trả 404 trong bước d�
   tương thích khi chưa có current. Đường này dùng lại hàm áp delta của core.
 - JSON lồng quá sâu từ WooCommerce được cô lập thành nguồn chưa khả dụng,
   không làm hỏng toàn bộ tìm kiếm. Có test phản hồi 40 KB lồng sâu.
+- Client LLM giới hạn đồng thời mỗi process bằng LLM_MAX_CONCURRENT, mặc
+  định 2, giữ suất suốt fallback và giải mã JSON. Test kiểm giải phóng khi
+  thành công/lỗi và intent bận không thử model lần hai. Thử ba lời gọi thật
+  đồng thời cho hai lượt đạt, một lượt bận trong 0,01 ms; lượt tiếp theo đạt.
+  Intent và summary dùng chung suất. Intent bận trả HTTP 502, summary dùng
+  template. Giới hạn này đếm request client, không bảo đảm hủy job server
+  đã bắt đầu khi timeout.
 - Đóng WebSocket sau stop giải phóng phiên nhận âm thanh. Hủy Whisper dừng
   ở ranh giới đoạn và đóng generator; tác vụ native đang chạy giữ suất đến khi kết thúc.
 - Khi Whisper nạp lần đầu, khóa nạp model không chặn thao tác cấp suất.
