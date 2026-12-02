@@ -70,7 +70,7 @@ def read_json(shop: Shop, suffix: str) -> object:
     if len(raw) <= MAX_RESPONSE:
         try:
             return json.loads(raw)
-        except ValueError:
+        except (ValueError, RecursionError):
             pass
     raise CatalogUnavailable
 
