@@ -13,7 +13,7 @@ from sqlalchemy import Engine
 from saleai.adapters.mock_catalog import VN, MockMarketplaceAdapter
 from saleai.adapters.woocommerce import WooCommerceCatalog
 from saleai.config import Settings, settings, today
-from saleai.core import rank, recheck, trust
+from saleai.core import rank, recheck, total, trust
 from saleai.core.intent import finalize
 from saleai.schemas.shop import (
     OrderPrepareRequest,
@@ -171,11 +171,18 @@ class ShopService:
             note = NOTE_UNKNOWN_STOCK
         else:
             note = ORDER_NOTE
+        applied = total.breakdown(offer)
+        discount = applied.verified_discount_vnd if applied is not None else offer.verified_discount_vnd
+        voucher = applied.momo_voucher_vnd if applied is not None else offer.momo_voucher_vnd
+        if applied is None and (discount or voucher):
+            note += " Ưu đãi trên phiếu là mệnh giá. Chưa xác minh phần được trừ."
+        elif (discount, voucher) != (offer.verified_discount_vnd, offer.momo_voucher_vnd):
+            note += " Ưu đãi được áp dụng tối đa bằng số tiền phải trả."
         order = PreparedOrder(
             offer_id=offer.offer_id, title=offer.title, shop_name=offer.shop_name, color_label=offer.color_label,
             size=request.size or result.recommended_size or offer.variant_size,
             price_vnd=offer.price_vnd, shipping_fee_vnd=offer.shipping_fee_vnd,
-            verified_discount_vnd=offer.verified_discount_vnd, momo_voucher_vnd=offer.momo_voucher_vnd,
+            verified_discount_vnd=discount, momo_voucher_vnd=voucher,
             total_vnd=result.total_vnd, eta_from=offer.eta_from, eta_to=offer.eta_to, return_days=offer.return_days,
             open_url=checked.open_url,
         )

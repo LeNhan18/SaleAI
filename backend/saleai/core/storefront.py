@@ -27,6 +27,19 @@ def product(offer: Offer) -> dict:
     return data
 
 
+def _price_fields(offer: Offer) -> dict[str, int | None]:
+    applied = total.breakdown(offer)
+    return {
+        "price_vnd": offer.price_vnd,
+        "shipping_fee_vnd": offer.shipping_fee_vnd,
+        "verified_discount_vnd": offer.verified_discount_vnd,
+        "momo_voucher_vnd": offer.momo_voucher_vnd,
+        "applied_verified_discount_vnd": applied.verified_discount_vnd if applied is not None else None,
+        "applied_momo_voucher_vnd": applied.momo_voucher_vnd if applied is not None else None,
+        "total_vnd": applied.total_vnd if applied is not None else None,
+    }
+
+
 def quote(offer: Offer, selected_size: str, budget: int | None, category_median: float | None = None) -> dict:
     result = rank.evaluate(offer, ShoppingIntent(budget_max_vnd=budget), None, selected_size, category_median)
     inventory = next(check for check in result.checks if check.name == "stock")
@@ -37,11 +50,7 @@ def quote(offer: Offer, selected_size: str, budget: int | None, category_median:
         "simulated": True,
         "offer_id": offer.offer_id,
         "selected_size": selected_size,
-        "price_vnd": offer.price_vnd,
-        "shipping_fee_vnd": offer.shipping_fee_vnd,
-        "verified_discount_vnd": offer.verified_discount_vnd,
-        "momo_voucher_vnd": offer.momo_voucher_vnd,
-        "total_vnd": result.total_vnd,
+        **_price_fields(offer),
         "checks": [check.model_dump(mode="json") for check in result.checks],
         "can_confirm": ready,
         "notice": "Đơn mô phỏng, không thanh toán, không giữ hàng. Chưa xác nhận độ vừa khi chưa có số đo.",
@@ -56,7 +65,8 @@ def compare(offers: list[Offer], selected_size: str, priority: ComparePriority, 
     for offer in offers:
         inventory = stock.check(offer, selected_size)
         warning = trust.check(offer, medians.get(offer.category))
-        amount = total.compute(offer)
+        prices = _price_fields(offer)
+        amount = prices["total_vnd"]
         eta_from, eta_to = offer.eta_from, offer.eta_to
         if eta_from and eta_to and eta_from > eta_to:
             eta_from = eta_to = None
@@ -65,11 +75,7 @@ def compare(offers: list[Offer], selected_size: str, priority: ComparePriority, 
             "title": offer.title,
             "color_label": offer.color_label,
             "shop_name": offer.shop_name,
-            "price_vnd": offer.price_vnd,
-            "shipping_fee_vnd": offer.shipping_fee_vnd,
-            "verified_discount_vnd": offer.verified_discount_vnd,
-            "momo_voucher_vnd": offer.momo_voucher_vnd,
-            "total_vnd": amount,
+            **prices,
             "return_days": offer.return_days,
             "eta_from": eta_from.isoformat() if eta_from else None,
             "eta_to": eta_to.isoformat() if eta_to else None,

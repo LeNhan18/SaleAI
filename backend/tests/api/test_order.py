@@ -114,6 +114,37 @@ def test_note_when_mock_shipping_is_unknown(client):
     assert body["note"] == "Chưa xác minh phí ship nên chưa chuẩn bị thanh toán."
 
 
+def test_prepared_order_shows_only_applied_discount_and_voucher(client, monkeypatch):
+    request, _ = setup_search(client)
+    adapter = client.app.state.shop.adapter
+    source = adapter.list_offers
+    monkeypatch.setattr(adapter, "list_offers", lambda day: [
+        item.model_copy(update={"verified_discount_vnd": 424000}) if item.offer_id == OFFER else item
+        for item in source(day)
+    ])
+    response = prepare(client, request)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["order"]["verified_discount_vnd"] == 424000
+    assert body["order"]["momo_voucher_vnd"] == 5000
+    assert body["order"]["total_vnd"] == 0
+    assert "tối đa bằng số tiền phải trả" in body["note"]
+
+
+def test_prepared_order_marks_voucher_as_nominal_when_shipping_is_unknown(client, monkeypatch):
+    request, _ = setup_search(client)
+    adapter = client.app.state.shop.adapter
+    source = adapter.list_offers
+    monkeypatch.setattr(adapter, "list_offers", lambda day: [
+        item.model_copy(update={"shipping_fee_vnd": None}) if item.offer_id == OFFER else item
+        for item in source(day)
+    ])
+    body = prepare(client, request).json()
+    assert body["order"]["total_vnd"] is None and body["can_pay"] is False
+    assert body["order"]["momo_voucher_vnd"] == 20000
+    assert "mệnh giá" in body["note"] and "Chưa xác minh phần được trừ." in body["note"]
+
+
 @pytest.mark.parametrize("update,can_pay,link", [
     ({"stock_by_size": None}, False, "https://example.com/saleai-demo/gio-oxford"),
     ({"url": "http://example.com/saleai-demo/gio-oxford"}, True, ""),

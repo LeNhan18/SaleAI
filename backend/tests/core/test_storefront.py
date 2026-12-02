@@ -87,3 +87,14 @@ def test_delivery_comparison_uses_latest_date_and_requires_valid_range(offer):
         result = storefront.compare([offer, invalid], "L", "delivery", {})
         assert result["verdict"]["status"] == "unverified"
         assert result["verdict"]["preferred_offer_ids"] == []
+
+
+def test_storefront_shows_applied_voucher_or_unknown_shipping(offer):
+    capped = offer.model_copy(update={"verified_discount_vnd": 424000})
+    unknown = offer.model_copy(update={"offer_id": "unknown", "shipping_fee_vnd": None})
+    quote = storefront.quote(capped, "L", 0)
+    result = storefront.compare([capped, unknown], "L", "total", {})
+    assert quote["total_vnd"] == result["items"][0]["total_vnd"] == 0
+    assert quote["applied_momo_voucher_vnd"] == result["items"][0]["applied_momo_voucher_vnd"] == 5000
+    assert quote["momo_voucher_vnd"] == 20000
+    assert result["items"][1]["applied_momo_voucher_vnd"] is None

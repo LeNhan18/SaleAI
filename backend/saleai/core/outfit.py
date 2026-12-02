@@ -37,14 +37,14 @@ def _available(offers: list[Offer], category: str, size: str, medians: dict[str,
     for offer in offers:
         if offer.category != category or stock.check(offer, size).status != "pass":
             continue
-        subtotal = total.compute_before_voucher(offer)
-        if subtotal is None or offer.shipping_fee_vnd is None:
+        applied = total.breakdown(offer)
+        if applied is None or offer.shipping_fee_vnd is None:
             continue
         warning = trust.check(offer, medians.get(category))
         items.append(OutfitItem(
             offer_id=offer.offer_id, title=offer.title, color_label=offer.color_label, shop_name=offer.shop_name,
             size=size, price_vnd=offer.price_vnd, shipping_fee_vnd=offer.shipping_fee_vnd,
-            verified_discount_vnd=offer.verified_discount_vnd, subtotal_vnd=subtotal,
+            verified_discount_vnd=applied.verified_discount_vnd, subtotal_vnd=applied.before_voucher_vnd,
             trust_warning=warning.message if warning else None,
         ))
     return items

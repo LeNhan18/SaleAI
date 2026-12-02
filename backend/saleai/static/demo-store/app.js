@@ -1,6 +1,7 @@
 "use strict";
 const $ = (selector, root = document) => root.querySelector(selector);
-const money = value => value === null ? "Chưa xác minh" : new Intl.NumberFormat("vi-VN", {style:"currency",currency:"VND"}).format(value);
+const money = value => typeof value !== "number"
+  ? "Chưa xác minh" : new Intl.NumberFormat("vi-VN", {style:"currency",currency:"VND"}).format(value);
 const calendar = new Intl.DateTimeFormat("vi-VN", {dateStyle: "short", timeZone: "UTC"});
 const dialog = $("#detail");
 let products = [], category = "", selected = null, currentQuote = null, version = 0;
@@ -10,8 +11,8 @@ let comparisonVersion = 0;
 const priceFields = [
   ["Giá sản phẩm", "price_vnd"],
   ["Phí giao hàng", "shipping_fee_vnd"],
-  ["Giảm giá đã xác minh", "verified_discount_vnd"],
-  ["Voucher MoMo mô phỏng", "momo_voucher_vnd"],
+  ["Giảm giá được áp dụng", "applied_verified_discount_vnd"],
+  ["Voucher MoMo được áp dụng (mô phỏng)", "applied_momo_voucher_vnd"],
   ["Tổng cả ship", "total_vnd"],
 ];
 

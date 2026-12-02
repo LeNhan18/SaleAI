@@ -96,6 +96,9 @@ Phiếu mua chỉ có một sản phẩm, một biến thể mỗi lượt.
   size quần và ngân sách chung. Tổng gồm hai phí giao riêng và giảm giá đã xác
   minh. Voucher MoMo được kiểm tra khi mở từng món.
 
+Phiếu mua và màn so sánh hiển thị phần ưu đãi được áp dụng. Backend trừ
+giảm giá trước, sau đó áp voucher MoMo tối đa bằng phần còn phải trả.
+
 Mở trực tiếp sản phẩm từ SaleAI bằng
 `/demo-store/?offer_id=gio-oxford-xanhnhat` hoặc
 `/demo-store/?product_id=gio-oxford` trên cùng backend.
