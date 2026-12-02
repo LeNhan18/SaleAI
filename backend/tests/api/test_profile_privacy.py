@@ -1,8 +1,12 @@
 import logging
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 from sqlalchemy import event
 from sqlmodel import Session
 
+from saleai.schemas.shop import Measurements, Profile
+from saleai.services import profiles
 from saleai.services.profiles import ProfileRecord
 
 ANON = "00000000-0000-4000-8000-000000000001"
@@ -58,3 +62,26 @@ def test_secure_delete_is_enabled_on_each_new_database_connection(client):
         engine.dispose()
         with engine.connect() as connection:
             assert connection.exec_driver_sql("PRAGMA secure_delete").scalar() == 1
+
+
+def test_two_first_saves_of_the_same_profile_complete_atomically(client):
+    engine = client.app.state.engine
+    both_inserting = Barrier(2)
+
+    def synchronize_insert(connection, cursor, statement, parameters, context, executemany):
+        if statement.lstrip().upper().startswith("INSERT INTO PROFILERECORD"):
+            both_inserting.wait(timeout=3)
+
+    candidates = [
+        Profile(anon_id=ANON, region=region, measurements=Measurements(chest_cm=chest))
+        for region, chest in [("first", 90), ("second", 95)]
+    ]
+    event.listen(engine, "before_cursor_execute", synchronize_insert)
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda profile: profiles.put(engine, profile), candidates))
+    finally:
+        event.remove(engine, "before_cursor_execute", synchronize_insert)
+    assert len(results) == 2
+    stored = profiles.get(engine, ANON)
+    assert (stored.region, stored.measurements.chest_cm) in {("first", 90), ("second", 95)}

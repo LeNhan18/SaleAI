@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi import HTTPException
 from pydantic import ValidationError
 from sqlalchemy import Engine, event
+from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Field, Session, SQLModel, create_engine
 
@@ -59,12 +60,9 @@ def get(engine: Engine, anon_id: str | None) -> Profile | None:
 def put(engine: Engine, profile: Profile) -> Profile:
     updated = profile.model_copy(update={"updated_at": datetime.now(VN)})
     with _profile_session(engine) as session:
-        record = session.get(ProfileRecord, profile.anon_id)
-        if record is None:
-            record = ProfileRecord(anon_id=profile.anon_id, payload=updated.model_dump_json())
-        else:
-            record.payload = updated.model_dump_json()
-        session.add(record)
+        payload = updated.model_dump_json()
+        statement = insert(ProfileRecord).values(anon_id=profile.anon_id, payload=payload)
+        session.execute(statement.on_conflict_do_update(index_elements=["anon_id"], set_={"payload": payload}))
         session.commit()
     return updated
 
