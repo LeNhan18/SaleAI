@@ -73,6 +73,9 @@ jobs:
             node scripts/test-voice-activity.cjs
             node scripts/test-voice-turn.cjs
           fi
+          if [ -f scripts/test-account.cjs ]; then
+            node scripts/test-account.cjs
+          fi
 
       - name: Typecheck and build (mock mode)
         env:
@@ -224,6 +227,7 @@ jobs:
           : > "$STAGE_LOCAL/backend.env"
           write_kv "$STAGE_LOCAL/backend.env" "BACKEND_PORT" "$BACKEND_PORT"
           write_kv "$STAGE_LOCAL/backend.env" "AI_MODE" "$AI_MODE"
+          write_kv "$STAGE_LOCAL/backend.env" "AUTH_COOKIE_SECURE" "1"
           write_kv "$STAGE_LOCAL/backend.env" "SALEAI_CATALOG" "$SALEAI_CATALOG"
           write_kv "$STAGE_LOCAL/backend.env" "LLM_BASE_URL" "$LLM_BASE_URL"
           write_kv "$STAGE_LOCAL/backend.env" "LLM_MODEL_NAME" "$LLM_MODEL_NAME"

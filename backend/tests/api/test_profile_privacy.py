@@ -110,7 +110,7 @@ def test_delete_prevents_inflight_request_from_restoring_snapshots(client, monke
         try:
             assert started.wait(3)
             assert client.delete("/shop/profile", params={"anon_id": ANON}).status_code == 200
-            assert ANON not in client.app.state.shop._epochs
+            assert f"guest:{ANON}" not in client.app.state.shop._epochs
             if fresh_before_release:
                 assert client.post(path, json=body).status_code == 200
                 fresh = dict(client.app.state.shop._snapshots)
@@ -119,19 +119,20 @@ def test_delete_prevents_inflight_request_from_restoring_snapshots(client, monke
         assert pending.result(timeout=5).status_code == 200
     assert client.app.state.shop._snapshots == fresh
     assert client.post(path, json=body).status_code == 200
-    assert any(key[0] == ANON for key in client.app.state.shop._snapshots)
+    assert any(key[0] == f"guest:{ANON}" for key in client.app.state.shop._snapshots)
 
 
 def test_snapshot_epochs_are_bounded_and_deleting_one_user_preserves_another(client):
     shop = client.app.state.shop
     shop.snapshot_limit = 2
-    old = shop._epoch(ANON)
+    owner = f"guest:{ANON}"
+    old = shop._epoch(owner)
     other = shop._epoch("other")
     shop.forget(ANON)
     assert shop._epoch("other") is other
-    fresh = shop._epoch(ANON)
+    fresh = shop._epoch(owner)
     assert fresh is not old
     shop._epoch("third")
     shop._epoch("fourth")
-    assert len(shop._epochs) == 2 and ANON not in shop._epochs
-    assert shop._epoch(ANON) is not fresh
+    assert len(shop._epochs) == 2 and owner not in shop._epochs
+    assert shop._epoch(owner) is not fresh

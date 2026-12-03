@@ -16,6 +16,7 @@ from saleai.config import Settings, settings, today
 from saleai.core import rank, recheck, total, trust
 from saleai.core.intent import finalize
 from saleai.schemas.shop import (
+    Offer,
     OrderPrepareRequest,
     OrderPrepareResponse,
     PreparedOrder,
@@ -52,24 +53,37 @@ class ShopService:
         self._epochs: OrderedDict[str, object] = OrderedDict()
         self._lock = RLock()
 
-    def profile(self, request: SearchRequest | RecheckRequest) -> tuple[Profile | None, str]:
+    @staticmethod
+    def _owner(request: SearchRequest | RecheckRequest, cache_namespace: str | None = None) -> str | None:
+        # The account namespace is supplied by a verified router, never from a public payload.
+        if cache_namespace is not None:
+            if not cache_namespace.startswith("account:"):
+                raise ValueError("Invalid private cache namespace")
+            return cache_namespace
+        return f"guest:{request.anon_id}" if request.anon_id else None
+
+    def profile(self, request: SearchRequest | RecheckRequest, *, profile_override: Profile | None = None,
+                cache_namespace: str | None = None) -> tuple[Profile | None, str]:
         if request.intent.profile_mode == "temp":
             return request.temp_profile, "temp" if request.temp_profile else "none"
-        profile = profiles.get(self.engine, request.anon_id)
+        # An account without measurements must not fall back to a caller-selected guest UUID.
+        profile = profile_override if cache_namespace is not None else profiles.get(self.engine, request.anon_id)
         return profile, "self" if profile else "none"
 
     def normalize(self, intent: ShoppingIntent, profile: Profile | None, day: date) -> ShoppingIntent:
         return finalize(intent, profile, day)
 
-    def _key(self, request: SearchRequest | RecheckRequest, intent: ShoppingIntent, offer_id: str
+    def _key(self, request: SearchRequest | RecheckRequest, intent: ShoppingIntent, offer_id: str,
+             cache_namespace: str | None = None,
              ) -> tuple[str, str, str] | None:
-        if not request.anon_id:
+        owner = self._owner(request, cache_namespace)
+        if owner is None:
             return None
         payload = intent.model_dump_json(exclude={"deliver_by"})
         if request.temp_profile is not None:
             payload += request.temp_profile.model_dump_json()
         fingerprint = sha256(payload.encode()).hexdigest()
-        return request.anon_id, fingerprint, offer_id
+        return owner, fingerprint, offer_id
 
     def _epoch(self, anon_id: str | None) -> object | None:
         if anon_id is None:
@@ -81,13 +95,28 @@ class ShopService:
                 self._epochs.popitem(last=False)
             return token
 
+    def begin_account_request(self, user_id: str) -> object:
+        token = self._epoch(f"account:{user_id}")
+        assert token is not None
+        return token
+
+    def _request_epoch(self, request: SearchRequest | RecheckRequest, cache_namespace: str | None,
+                       cache_epoch: object | None) -> object | None:
+        if cache_namespace is None:
+            return self._epoch(self._owner(request))
+        owner = self._owner(request, cache_namespace)
+        with self._lock:
+            if cache_epoch is None or self._epochs.get(owner) is not cache_epoch:
+                raise HTTPException(409, "Phiên hoặc hồ sơ vừa thay đổi. Bạn thử lại yêu cầu nhé.")
+        return cache_epoch
+
     def _remember(self, request: SearchRequest | RecheckRequest, intent: ShoppingIntent,
-                  result: RankedOffer, epoch: object | None) -> None:
-        key = self._key(request, intent, result.offer.offer_id)
+                  result: RankedOffer, epoch: object | None, cache_namespace: str | None = None) -> None:
+        key = self._key(request, intent, result.offer.offer_id, cache_namespace)
         if key is None:
             return
         with self._lock:
-            if epoch is None or self._epochs.get(request.anon_id) is not epoch:
+            if epoch is None or self._epochs.get(self._owner(request, cache_namespace)) is not epoch:
                 return
             previous = self._snapshots.get(key)
             if (
@@ -100,8 +129,9 @@ class ShopService:
             while len(self._snapshots) > self.snapshot_limit:
                 self._snapshots.popitem(last=False)
 
-    def _previous(self, request: RecheckRequest, intent: ShoppingIntent, offer_id: str) -> RankedOffer | None:
-        key = self._key(request, intent, offer_id)
+    def _previous(self, request: RecheckRequest, intent: ShoppingIntent, offer_id: str,
+                  cache_namespace: str | None = None) -> RankedOffer | None:
+        key = self._key(request, intent, offer_id, cache_namespace)
         with self._lock:
             entry = self._snapshots.get(key)
             if entry and monotonic() - entry[0] <= self.snapshot_ttl:
@@ -111,15 +141,22 @@ class ShopService:
         return None
 
     def forget(self, anon_id: str) -> None:
+        self._forget_namespace(f"guest:{anon_id}")
+
+    def forget_account(self, user_id: str) -> None:
+        self._forget_namespace(f"account:{user_id}")
+
+    def _forget_namespace(self, owner: str) -> None:
         with self._lock:
-            self._epochs.pop(anon_id, None)
+            self._epochs.pop(owner, None)
             for key in list(self._snapshots):
-                if key[0] == anon_id:
+                if key[0] == owner:
                     del self._snapshots[key]
 
-    def search(self, request: SearchRequest) -> SearchResponse:
-        epoch = self._epoch(request.anon_id)
-        profile, used = self.profile(request)
+    def search(self, request: SearchRequest, *, profile_override: Profile | None = None,
+               cache_namespace: str | None = None, cache_epoch: object | None = None) -> SearchResponse:
+        epoch = self._request_epoch(request, cache_namespace, cache_epoch)
+        profile, used = self.profile(request, profile_override=profile_override, cache_namespace=cache_namespace)
         day = today()
         intent = self.normalize(request.intent, profile, day)
         if self.catalog:
@@ -132,16 +169,17 @@ class ShopService:
         results = semantic.enrich(results, intent, self.config)
         for result in results + rejected:
             result.summary = summary.generate(result, self.config)
-            self._remember(request, intent, result, epoch)
+            self._remember(request, intent, result, epoch, cache_namespace)
         return SearchResponse(intent=intent, results=results, rejected=rejected, relax_suggestions=relax,
                               profile_used=used, checked_at=datetime.now(VN), unavailable_shops=unavailable)
 
-    async def recheck(self, offer_id: str, request: RecheckRequest) -> RecheckResponse:
-        epoch = self._epoch(request.anon_id)
-        profile, _ = self.profile(request)
+    async def recheck(self, offer_id: str, request: RecheckRequest, *, profile_override: Profile | None = None,
+                      cache_namespace: str | None = None, cache_epoch: object | None = None) -> RecheckResponse:
+        epoch = self._request_epoch(request, cache_namespace, cache_epoch)
+        profile, _ = self.profile(request, profile_override=profile_override, cache_namespace=cache_namespace)
         day = today()
         intent = self.normalize(request.intent, profile, day)
-        previous = self._previous(request, intent, offer_id)
+        previous = self._previous(request, intent, offer_id, cache_namespace)
         median = None
         try:
             if self.catalog:
@@ -162,15 +200,26 @@ class ShopService:
         result = recheck.describe_changes(result, changes)
         result = (await asyncio.to_thread(semantic.enrich, [result], intent, self.config))[0]
         result.summary = await asyncio.to_thread(summary.generate, result, self.config)
-        self._remember(request, intent, result, epoch)
+        self._remember(request, intent, result, epoch, cache_namespace)
         return RecheckResponse(status=recheck.status(result, changes), changes=changes, result=result,
                                open_url="" if trust.url_mismatch(offer) else offer.url, checked_at=datetime.now(VN))
 
-    async def prepare_order(self, request: OrderPrepareRequest) -> OrderPrepareResponse:
+    def history_reference(self, offer_id: str, request: RecheckRequest, *, profile_override: Profile | None = None,
+                          cache_namespace: str | None = None,
+                          cache_epoch: object | None = None) -> tuple[Offer, ShoppingIntent] | None:
+        self._request_epoch(request, cache_namespace, cache_epoch)
+        profile, _ = self.profile(request, profile_override=profile_override, cache_namespace=cache_namespace)
+        intent = self.normalize(request.intent, profile, today())
+        previous = self._previous(request, intent, offer_id, cache_namespace)
+        return (previous.offer, intent) if previous is not None else None
+
+    async def prepare_order(self, request: OrderPrepareRequest, *, profile_override: Profile | None = None,
+                            cache_namespace: str | None = None,
+                            cache_epoch: object | None = None) -> OrderPrepareResponse:
         """Chạy lại đúng luồng recheck rồi dựng phiếu đơn; mọi số lấy từ core, không có bước thanh toán."""
         checked = await self.recheck(request.offer_id, RecheckRequest(
             intent=request.intent, anon_id=request.anon_id, temp_profile=request.temp_profile, size=request.size,
-        ))
+        ), profile_override=profile_override, cache_namespace=cache_namespace, cache_epoch=cache_epoch)
         result = checked.result
         if result is None:
             raise HTTPException(503, "Chưa kiểm tra lại được shop lúc này. Bạn thử lại sau vài giây nhé.")
