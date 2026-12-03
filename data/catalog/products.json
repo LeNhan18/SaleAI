@@ -1,0 +1,1908 @@
+[
+  {
+    "product_id": "gio-oxford",
+    "shop_id": "nha-may-gio",
+    "title": "Sơ mi Oxford tay dài",
+    "category": "ao_so_mi",
+    "material": "Cotton Oxford",
+    "price_vnd": 399000,
+    "shipping_fee_vnd": 30000,
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.8,
+    "review_count": 312,
+    "return_days": 7,
+    "eta_days": [
+      1,
+      2
+    ],
+    "variants": [
+      {
+        "color": "trang",
+        "color_label": "Trắng",
+        "stock_by_size": {
+          "M": 4,
+          "L": 5,
+          "XL": 2
+        }
+      },
+      {
+        "color": "xanh_nhat",
+        "color_label": "Xanh nhạt",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 2
+        }
+      }
+    ],
+    "momo_voucher_vnd": 20000
+  },
+  {
+    "product_id": "pho-congso",
+    "shop_id": "hang-ao-pho",
+    "title": "Sơ mi công sở cổ đức",
+    "category": "ao_so_mi",
+    "material": "Cotton pha",
+    "price_vnd": 420000,
+    "shipping_fee_vnd": 25000,
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 95.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 101.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 107.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.5,
+    "review_count": 128,
+    "return_days": 7,
+    "eta_days": [
+      1,
+      2
+    ],
+    "variants": [
+      {
+        "color": "trang",
+        "color_label": "Trắng",
+        "stock_by_size": {
+          "M": 3,
+          "L": 4,
+          "XL": 1
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "lam-lua",
+    "shop_id": "tiem-vai-lam",
+    "title": "Sơ mi cotton lụa",
+    "category": "ao_so_mi",
+    "material": "Cotton lụa",
+    "price_vnd": 379000,
+    "shipping_fee_vnd": 28000,
+    "size_chart": {
+      "measure_type": "body",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 90.0,
+          "shoulder_cm": null,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 94.0,
+          "shoulder_cm": null,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 100.0,
+          "shoulder_cm": null,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.6,
+    "review_count": 87,
+    "return_days": 5,
+    "eta_days": [
+      2,
+      4
+    ],
+    "variants": [
+      {
+        "color": "trang",
+        "color_label": "Trắng",
+        "stock_by_size": {
+          "M": 2,
+          "L": 6,
+          "XL": 3
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "aodep-basic",
+    "shop_id": "ao-dep-sai-gon",
+    "title": "Sơ mi Basic tay dài",
+    "category": "ao_so_mi",
+    "material": "Cotton",
+    "price_vnd": 459000,
+    "shipping_fee_vnd": 55000,
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 98.0,
+          "shoulder_cm": 43.0,
+          "length_cm": 71.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 104.0,
+          "shoulder_cm": 45.0,
+          "length_cm": 73.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 110.0,
+          "shoulder_cm": 47.0,
+          "length_cm": 75.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.7,
+    "review_count": 205,
+    "return_days": 7,
+    "eta_days": [
+      1,
+      2
+    ],
+    "variants": [
+      {
+        "color": "trang",
+        "color_label": "Trắng",
+        "stock_by_size": {
+          "M": 3,
+          "L": 6,
+          "XL": 2
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "moc-slim",
+    "shop_id": "xuong-ao-moc",
+    "title": "Sơ mi Slim fit",
+    "category": "ao_so_mi",
+    "material": "Cotton co giãn",
+    "price_vnd": 449000,
+    "shipping_fee_vnd": 30000,
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 92.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 98.0,
+          "shoulder_cm": 43.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 104.0,
+          "shoulder_cm": 45.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.7,
+    "review_count": 176,
+    "return_days": 7,
+    "eta_days": [
+      1,
+      2
+    ],
+    "variants": [
+      {
+        "color": "trang",
+        "color_label": "Trắng",
+        "stock_by_size": {
+          "M": 5,
+          "L": 2,
+          "XL": 0
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "lam-linen",
+    "shop_id": "tiem-vai-lam",
+    "title": "Sơ mi linen pha",
+    "category": "ao_so_mi",
+    "material": "Linen pha cotton",
+    "price_vnd": 369000,
+    "shipping_fee_vnd": 28000,
+    "size_chart": {
+      "measure_type": "body",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 90.0,
+          "shoulder_cm": null,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 94.0,
+          "shoulder_cm": null,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 100.0,
+          "shoulder_cm": null,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.6,
+    "review_count": 64,
+    "return_days": 5,
+    "eta_days": [
+      2,
+      4
+    ],
+    "variants": [
+      {
+        "color": "xanh_nhat",
+        "color_label": "Xanh nhạt",
+        "stock_by_size": {
+          "M": 2,
+          "L": 4,
+          "XL": 1
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "pho-premium",
+    "shop_id": "hang-ao-pho",
+    "title": "Sơ mi Premium chống nhăn",
+    "category": "ao_so_mi",
+    "material": "Cotton chống nhăn",
+    "price_vnd": 480000,
+    "shipping_fee_vnd": 40000,
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 95.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 101.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 107.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.9,
+    "review_count": 58,
+    "return_days": 7,
+    "eta_days": [
+      1,
+      2
+    ],
+    "variants": [
+      {
+        "color": "xanh_nhat",
+        "color_label": "Xanh nhạt",
+        "stock_by_size": {
+          "M": 2,
+          "L": 3,
+          "XL": 2
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "mau-demo-01",
+    "shop_id": "nha-may-gio",
+    "title": "Áo thun mẫu 01",
+    "category": "ao_thun",
+    "material": "Cotton",
+    "price_vnd": 180000,
+    "shipping_fee_vnd": null,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.2,
+    "review_count": 12,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 0,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "mau-demo-02",
+    "shop_id": "hang-ao-pho",
+    "title": "Quần tây mẫu 02",
+    "category": "quan_tay",
+    "material": "Linen",
+    "price_vnd": 187000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": null,
+    "rating": 4.2,
+    "review_count": 13,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 0,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "mau-demo-03",
+    "shop_id": "tiem-vai-lam",
+    "title": "Quần jean mẫu 03",
+    "category": "quan_jean",
+    "material": "Polyester",
+    "price_vnd": 194000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.2,
+    "review_count": 14,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 0,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "mau-demo-04",
+    "shop_id": "ao-dep-sai-gon",
+    "title": "Sơ mi mẫu 04",
+    "category": "ao_so_mi",
+    "material": "Cotton",
+    "price_vnd": 201000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.2,
+    "review_count": 15,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 0,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "mau-demo-05",
+    "shop_id": "xuong-ao-moc",
+    "title": "Áo thun mẫu 05",
+    "category": "ao_thun",
+    "material": "Linen",
+    "price_vnd": 208000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.2,
+    "review_count": 16,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 0,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "mau-demo-06",
+    "shop_id": "soi-may",
+    "title": "Quần tây mẫu 06",
+    "category": "quan_tay",
+    "material": "Polyester",
+    "price_vnd": 215000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.2,
+    "review_count": 17,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 0,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "mau-demo-07",
+    "shop_id": "nha-may-gio",
+    "title": "Quần jean mẫu 07",
+    "category": "quan_jean",
+    "material": "Cotton",
+    "price_vnd": 222000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.2,
+    "review_count": 18,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 0,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "mau-demo-08",
+    "shop_id": "hang-ao-pho",
+    "title": "Sơ mi mẫu 08",
+    "category": "ao_so_mi",
+    "material": "Linen",
+    "price_vnd": 229000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.2,
+    "review_count": 19,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 0,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "mau-demo-09",
+    "shop_id": "tiem-vai-lam",
+    "title": "Áo thun mẫu 09",
+    "category": "ao_thun",
+    "material": "Polyester",
+    "price_vnd": 236000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.2,
+    "review_count": 20,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 0,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "mau-demo-10",
+    "shop_id": "ao-dep-sai-gon",
+    "title": "Quần tây mẫu 10",
+    "category": "quan_tay",
+    "material": "Cotton",
+    "price_vnd": 243000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.2,
+    "review_count": 21,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 0,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "mau-demo-11",
+    "shop_id": "xuong-ao-moc",
+    "title": "Quần jean mẫu 11",
+    "category": "quan_jean",
+    "material": "Linen",
+    "price_vnd": 250000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.2,
+    "review_count": 22,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 0,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "mau-demo-12",
+    "shop_id": "soi-may",
+    "title": "Sơ mi mẫu 12",
+    "category": "ao_so_mi",
+    "material": "Polyester",
+    "price_vnd": 257000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.2,
+    "review_count": 23,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 0,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "mau-demo-13",
+    "shop_id": "nha-may-gio",
+    "title": "Áo thun mẫu 13",
+    "category": "ao_thun",
+    "material": "Cotton",
+    "price_vnd": 264000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.2,
+    "review_count": 24,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 0,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "mau-demo-14",
+    "shop_id": "hang-ao-pho",
+    "title": "Quần tây mẫu 14",
+    "category": "quan_tay",
+    "material": "Linen",
+    "price_vnd": 271000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.2,
+    "review_count": 25,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 0,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "mau-demo-15",
+    "shop_id": "tiem-vai-lam",
+    "title": "Quần jean mẫu 15",
+    "category": "quan_jean",
+    "material": "Polyester",
+    "price_vnd": 278000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.2,
+    "review_count": 26,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 0,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "mau-demo-16",
+    "shop_id": "ao-dep-sai-gon",
+    "title": "Sơ mi mẫu 16",
+    "category": "ao_so_mi",
+    "material": "Cotton",
+    "price_vnd": 285000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.2,
+    "review_count": 27,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 0,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "mau-demo-17",
+    "shop_id": "xuong-ao-moc",
+    "title": "Áo thun mẫu 17",
+    "category": "ao_thun",
+    "material": "Linen",
+    "price_vnd": 292000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.2,
+    "review_count": 28,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 0,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "mau-demo-18",
+    "shop_id": "soi-may",
+    "title": "Quần tây mẫu 18",
+    "category": "quan_tay",
+    "material": "Polyester",
+    "price_vnd": 299000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.2,
+    "review_count": 29,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 0,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "mau-demo-19",
+    "shop_id": "nha-may-gio",
+    "title": "Quần jean mẫu 19",
+    "category": "quan_jean",
+    "material": "Cotton",
+    "price_vnd": 306000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.2,
+    "review_count": 30,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 0,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "mau-demo-20",
+    "shop_id": "hang-ao-pho",
+    "title": "Sơ mi mẫu 20",
+    "category": "ao_so_mi",
+    "material": "Linen",
+    "price_vnd": 313000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.2,
+    "review_count": 31,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 0,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "mau-demo-21",
+    "shop_id": "tiem-vai-lam",
+    "title": "Áo thun mẫu 21",
+    "category": "ao_thun",
+    "material": "Polyester",
+    "price_vnd": 320000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.2,
+    "review_count": 32,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 0,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "mau-demo-22",
+    "shop_id": "ao-dep-sai-gon",
+    "title": "Quần tây mẫu 22",
+    "category": "quan_tay",
+    "material": "Cotton",
+    "price_vnd": 327000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.2,
+    "review_count": 33,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 0,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "mau-demo-23",
+    "shop_id": "xuong-ao-moc",
+    "title": "Quần jean mẫu 23",
+    "category": "quan_jean",
+    "material": "Linen",
+    "price_vnd": 334000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 74.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.2,
+    "review_count": 34,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 0,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "nghi-van-01",
+    "shop_id": "soi-may",
+    "title": "Áo thun cotton giá sốc",
+    "category": "ao_thun",
+    "material": "Cotton",
+    "price_vnd": 59000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 68.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 5.0,
+    "review_count": 3,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 5,
+          "XL": 4
+        }
+      }
+    ]
+  },
+  {
+    "product_id": "nghi-van-02",
+    "shop_id": "xuong-ao-moc",
+    "title": "Áo thun cotton trơn",
+    "category": "ao_thun",
+    "material": "Cotton",
+    "price_vnd": 190000,
+    "shipping_fee_vnd": 25000,
+    "eta_days": [
+      2,
+      3
+    ],
+    "size_chart": {
+      "measure_type": "garment",
+      "rows": [
+        {
+          "size": "M",
+          "chest_cm": 96.0,
+          "shoulder_cm": 42.0,
+          "length_cm": 68.0,
+          "waist_cm": null
+        },
+        {
+          "size": "L",
+          "chest_cm": 102.0,
+          "shoulder_cm": 44.0,
+          "length_cm": 70.0,
+          "waist_cm": null
+        },
+        {
+          "size": "XL",
+          "chest_cm": 108.0,
+          "shoulder_cm": 46.0,
+          "length_cm": 72.0,
+          "waist_cm": null
+        }
+      ]
+    },
+    "rating": 4.9,
+    "review_count": 7,
+    "return_days": 7,
+    "variants": [
+      {
+        "color": "den",
+        "color_label": "Đen",
+        "stock_by_size": {
+          "M": 4,
+          "L": 3,
+          "XL": 1
+        }
+      },
+      {
+        "color": "be",
+        "color_label": "Be",
+        "stock_by_size": {
+          "M": 2,
+          "L": 5,
+          "XL": 4
+        }
+      }
+    ]
+  }
+]

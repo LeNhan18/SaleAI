@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Phối đồ · Chợ Mây</title>
+  <link rel="stylesheet" href="/demo-store/style.css">
+  <style>
+    .outfit { max-width: 900px; padding-bottom: 3rem; }
+    .outfit form, .outfit article {
+      background: white; border: 1px solid #c7d4d9; border-radius: 14px; padding: 1.25rem;
+    }
+    .outfit form { display: grid; gap: 1.25rem; }
+    .outfit fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+    .outfit label { display: grid; gap: .4rem; font-weight: 600; }
+    .outfit select, .outfit input { width: 100%; padding: .7rem; border: 1px solid #879aa2; border-radius: 8px; }
+    .outfit .pair { display: grid; gap: 1rem; grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .outfit legend { font-weight: 750; margin-bottom: .75rem; }
+    .outfit article h3 { margin-top: 0; }
+    .outfit article a { text-decoration: underline; font-weight: 700; }
+    @media (max-width: 560px) { .outfit .pair { grid-template-columns: 1fr; } }
+  </style>
+  <script src="/demo-store/outfit.js" defer></script>
+</head>
+<body>
+  <div class="demo-bar">MÔ PHỎNG SALEAI · Sản phẩm và cửa hàng hư cấu</div>
+  <header><a class="brand" href="/demo-store/"><span class="logo" aria-hidden="true">m</span>Chợ Mây</a></header>
+  <main class="outfit">
+    <h1>Phối một bộ trong ngân sách</h1>
+    <p>Chọn size áo và quần. Tổng gồm phí giao riêng của từng món và giảm giá đã xác minh. Voucher MoMo được kiểm tra khi mở từng món.</p>
+    <form id="outfit">
+      <div class="pair">
+        <fieldset>
+          <legend>Áo</legend>
+          <label>Kiểu áo<select name="top_category"><option value="ao_so_mi">Sơ mi</option><option value="ao_thun">Áo thun</option></select></label>
+          <label>Size áo<select name="top_size" required></select></label>
+        </fieldset>
+        <fieldset>
+          <legend>Quần</legend>
+          <label>Kiểu quần<select name="bottom_category"><option value="quan_tay">Quần tây</option><option value="quan_jean">Quần jeans</option></select></label>
+          <label>Size quần<select name="bottom_size" required></select></label>
+        </fieldset>
+      </div>
+      <label>Ngân sách tối đa (đ)<input name="budget_max_vnd" type="number" min="0" max="999999999" step="1" value="900000" required></label>
+      <button class="primary" type="submit" disabled>Tìm bộ đồ</button>
+    </form>
+    <p role="status" id="status">Đang tải các size trong cửa hàng…</p>
+    <section id="result" hidden aria-labelledby="result-heading">
+      <h2 id="result-heading"></h2>
+      <div id="items" class="pair"></div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,5 @@
+{"id":"explicit-black-interview","text":"Tìm sơ mi màu đen cho buổi phỏng vấn.","current":null,"expect":{"category":"ao_so_mi","color":"den","inferred_fields":[]}}
+{"id":"explicit-grey-formal","text":"Tôi muốn mua quần âu màu xám đi họp.","current":null,"expect":{"category":"quan_tay","color":"xam","inferred_fields":[]}}
+{"id":"explicit-pink-party","text":"Tìm váy hồng đi sinh nhật.","current":null,"expect":{"category":"vay","color":"hong","inferred_fields":[]}}
+{"id":"explicit-beige-bag","text":"Mua túi xách màu be.","current":null,"expect":{"category":"tui_xach","color":"be","inferred_fields":[]}}
+{"id":"inferred-interview-clothes","text":"Cần áo đi phỏng vấn xin việc.","current":null,"expect":{"category":"ao_so_mi","color":"trang","inferred_fields":["category","color"]}}

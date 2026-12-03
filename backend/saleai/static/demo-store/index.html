@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Chợ Mây · Cửa hàng mô phỏng SaleAI</title>
+  <link rel="stylesheet" href="/demo-store/style.css">
+  <script src="/demo-store/app.js" defer></script>
+</head>
+<body>
+  <div class="demo-bar">MÔ PHỎNG SALEAI · Sản phẩm và cửa hàng hư cấu · Không thanh toán thật</div>
+  <header><a class="brand" href="/demo-store/" aria-label="Chợ Mây trang chủ"><span class="logo">m</span>chợ mây<span class="brand-tag">DEMO</span></a><span class="header-note">Mua sắm có kiểm chứng</span><a class="docs" href="/demo-store/outfit">Phối đồ</a><a class="docs" href="/docs">API SaleAI</a></header>
+  <main>
+    <section class="hero"><div><span class="eyebrow">CỬA HÀNG THỬ NGHIỆM CỦA BẠN</span><h1>Chọn món bạn thích.<br>Rõ điều bạn mua.</h1><p>Từ chiếc sơ mi đi làm đến bộ đồ cuối tuần.<br>Xem giá, chọn size và thử đặt một đơn hàng cùng SaleAI.</p><a class="primary hero-link" href="#catalog">Khám phá cửa hàng</a></div><div class="hero-art" aria-hidden="true"><div class="orbit"></div><div class="receipt-art"><span>chợ mây</span><strong>Một lựa chọn<br>vừa ý.</strong><div class="receipt-line"></div><small>GIÁ RÕ RÀNG · CHỌN CÓ CĂN CỨ</small></div><div class="hero-shirt">✦</div><span class="floating">Được kiểm tra bởi SaleAI</span></div></section>
+    <div class="trust-strip"><span>Dùng chung catalog SaleAI</span><span>Tổng tiền do backend tính</span><span>Đơn thử, không thu tiền</span></div>
+    <section id="catalog"><div class="section-top"><div><span class="eyebrow">TỦ ĐỒ MỖI NGÀY</span><h2>Tìm món hợp với bạn</h2></div><label class="search"><span>Tìm kiếm</span><input id="search" type="search" placeholder="Tên, màu, chất liệu, cửa hàng…"></label></div><div class="filters" aria-label="Lọc danh mục"><button class="active" data-category="">Tất cả</button><button data-category="ao_so_mi">Sơ mi</button><button data-category="ao_thun">Áo thun</button><button data-category="quan_tay">Quần tây</button><button data-category="quan_jean">Jeans</button><button data-category="vay">Váy</button></div><p id="load-status" role="status">Đang mở cửa hàng…</p><div id="products" class="grid"></div></section>
+    <footer>chợ mây · Một môi trường mô phỏng cho SaleAI. Hình vẽ chỉ minh họa sản phẩm hư cấu.</footer>
+  </main>
+  <button id="compare-tray" type="button" hidden aria-haspopup="dialog">So sánh sản phẩm</button>
+  <dialog id="detail"><div class="dialog-top"><span>CHI TIẾT SẢN PHẨM</span><button id="close" class="icon-button" aria-label="Đóng">×</button></div><div id="detail-content"></div></dialog>
+  <dialog id="comparison" aria-labelledby="comparison-title">
+    <div class="dialog-top"><h2 id="comparison-title">So sánh sản phẩm</h2><button id="compare-close" type="button" class="icon-button" aria-label="Đóng so sánh">×</button></div>
+    <div id="compare-list" aria-label="Sản phẩm đã chọn"></div>
+    <form id="compare-form">
+      <label class="field">Cách chọn size<select id="compare-mode"><option value="size">Cùng size đã chọn</option><option value="fit">Theo số đo cơ thể (áo)</option></select></label>
+      <label class="field">Size cần mua<select id="compare-size" required></select></label>
+      <fieldset id="compare-fit-fields" class="fit-fields" hidden disabled>
+        <legend>Số đo cho lượt so sánh này</legend>
+        <label class="field">Vòng ngực (cm)<input name="chest_cm" type="number" min="0" step="any" required autocomplete="off"></label>
+        <label class="field">Rộng vai (cm, tùy chọn)<input name="shoulder_cm" type="number" min="0" step="any" autocomplete="off"></label>
+        <label class="field">Form áo<select name="fit"><option value="regular">Vừa</option><option value="om">Ôm</option><option value="rong">Rộng</option></select></label>
+      </fieldset>
+      <label class="field">Tiêu chí ưu tiên<select id="compare-priority"><option value="total">Tổng cả ship thấp nhất</option><option value="returns">Thời hạn đổi trả dài nhất</option><option value="delivery">Giao sớm theo ngày muộn nhất</option></select></label>
+      <button class="primary" id="compare-submit" type="submit">So sánh</button>
+    </form>
+    <p class="muted" id="compare-fit-note">Độ vừa cần được kiểm tra riêng với số đo của bạn.</p>
+    <p id="compare-message" role="status"></p>
+    <div id="compare-result"></div>
+  </dialog>
+  <template id="product-card"><article class="product-card"><button type="button" class="card"><div class="product-art"></div><div class="card-body"><span class="shop"></span><h3></h3><p class="variant"></p><strong class="price"></strong><span class="card-action">Xem sản phẩm</span></div></button><button type="button" class="compare-toggle" aria-pressed="false">Thêm so sánh</button></article></template>
+</body></html>

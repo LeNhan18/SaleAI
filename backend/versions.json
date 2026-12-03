@@ -1,0 +1,87 @@
+{
+  "python": {
+    "project_requires": ">=3.12",
+    "local_tested": "3.12.13",
+    "local_pin_file": ".python-version",
+    "linux_image_tested": "3.12.16"
+  },
+  "node": "22.11.0",
+  "npm": "10.9.0",
+  "frontend": {
+    "source_commit": "775f562",
+    "source_file": "frontend/package-lock.json",
+    "next": "15.5.29",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "5.9.3",
+    "tailwindcss": "3.4.19"
+  },
+  "profiles": {
+    "requirements.txt": {
+      "scope": "all optional extras with transitive dependencies",
+      "validation": "universal resolver and Windows Python3.12 dry-run passed; audit on current platform found no known advisories; full ML runtime not installed"
+    },
+    "requirements-runtime.txt": {
+      "scope": "text + remote OCR + HTTP/WS serving",
+      "validation": "fresh Python3.12 install and mock startup passed without dev dependencies"
+    },
+    "requirements-dev.txt": {
+      "scope": "backend tests and development",
+      "validation": "fresh Python3.12 install; 593 backend mock tests and Ruff passed"
+    }
+  },
+  "models": {
+    "llm": {
+      "served_id": "qwen3.5-9b",
+      "engine": "llamacpp",
+      "engine_build_version": null,
+      "verification": "real intent/search demo tested; engine build not captured"
+    },
+    "zipformer": {
+      "name": "VietNote Zipformer 78M Streaming",
+      "runtime": "sherpa-onnx 2.0.3",
+      "precision": "INT8",
+      "weights_revision": null,
+      "verification": "real CPU inference tested; weights revision not captured"
+    },
+    "whisper": {
+      "repository": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+      "cached_revision": "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
+      "runtime": "faster-whisper 1.2.1 / CTranslate2 4.9.1 / PyAV 16.1.0",
+      "precision": "CPU INT8",
+      "verification": "real inference tested"
+    },
+    "ocr_remote": {
+      "provider": "2bsolu",
+      "server_model_version": null,
+      "verification": "real PNG/JPEG OCR tested; server model version not exposed"
+    },
+    "local_optional": {
+      "paddleocr": "3.7.0",
+      "paddlex": "3.7.2",
+      "sentence-transformers": "5.7.0",
+      "torch": "2.15.0",
+      "verification": "resolved only; local inference not verified; model weights required separately",
+      "paddlepaddle": "3.3.1 (CPU package)"
+    }
+  },
+  "notes": [
+    "Python is not a pip package and is pinned separately.",
+    "Requirements do not contain model weights or server binaries.",
+    "Unknown engine/weights versions are null instead of guessed."
+  ],
+  "build_tools": {
+    "uv": "0.11.7",
+    "setuptools": "84.2.1"
+  },
+  "intent_prompt_version": "v8",
+  "reported_gpu_server": {
+    "driver": "580.178.04",
+    "nvidia_smi_cuda": "13.0",
+    "gpus": [
+      "Tesla V100-SXM2-32GB",
+      "Tesla V100-SXM2-16GB"
+    ],
+    "verification": "User-provided snapshot 2026-12-01; CUDA toolkit and current driver not independently checked"
+  }
+}

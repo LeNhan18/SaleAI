@@ -1,0 +1,478 @@
+name: CI & Deploy to EC2
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+jobs:
+  ci-backend:
+    name: Backend CI (pytest + ruff)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Create venv and install dependencies
+        run: |
+          uv venv --python 3.12 .venv
+          uv pip install --python .venv/bin/python -e ".[dev]"
+
+      - name: Run pytest and ruff (mock mode)
+        env:
+          AI_MODE: mock
+          SALEAI_CATALOG: mock
+        run: |
+          .venv/bin/python -m pytest -q
+          .venv/bin/ruff check .
+
+  ci-frontend:
+    name: Frontend CI (tsc + next build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck and build (mock mode)
+        env:
+          NEXT_PUBLIC_USE_MOCKS: "1"
+          NEXT_PUBLIC_API_URL: "http://localhost:8000"
+        run: |
+          npx tsc --noEmit
+          npm run build
+
+  deploy:
+    name: Deploy to AWS EC2 (root + PM2)
+    needs:
+      - ci-backend
+      - ci-frontend
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate required secrets
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$EC2_HOST" ]; then
+            echo "::error::Missing required secret: EC2_HOST"
+            exit 1
+          fi
+          if [ -z "$EC2_SSH_KEY" ]; then
+            echo "::error::Missing required secret: EC2_SSH_KEY"
+            exit 1
+          fi
+
+      - name: Prepare SSH key and deployment bundle
+        env:
+          # SSH & deploy config
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER || vars.EC2_USER || 'ubuntu' }}
+          EC2_SSH_PORT: ${{ vars.EC2_SSH_PORT || '22' }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_SSH_KNOWN_HOSTS: ${{ secrets.EC2_SSH_KNOWN_HOSTS || vars.EC2_SSH_KNOWN_HOSTS }}
+          GH_PAT: ${{ secrets.GH_PAT }}
+          APP_DIR: ${{ vars.APP_DIR || '/var/www/sale-ai' }}
+          NODE_VERSION: ${{ vars.NODE_VERSION || '22.23.2' }}
+          BACKEND_PORT: ${{ vars.BACKEND_PORT || '8000' }}
+          FRONTEND_PORT: ${{ vars.FRONTEND_PORT || '3000' }}
+          BACKEND_EXTRAS: ${{ vars.BACKEND_EXTRAS || '' }}
+          # Backend runtime env
+          AI_MODE: ${{ vars.AI_MODE || 'mock' }}
+          SALEAI_CATALOG: ${{ vars.SALEAI_CATALOG || 'mock' }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL || '' }}
+          LLM_MODEL_NAME: ${{ vars.LLM_MODEL_NAME || 'qwen2.5-7b' }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_MAX_CONCURRENT: ${{ vars.LLM_MAX_CONCURRENT || '' }}
+          LLM_DISABLE_THINKING: ${{ vars.LLM_DISABLE_THINKING || '' }}
+          LLM_STRUCTURED_MODE: ${{ vars.LLM_STRUCTURED_MODE || '' }}
+          WHISPER_MODEL: ${{ vars.WHISPER_MODEL || '' }}
+          WHISPER_DEVICE: ${{ vars.WHISPER_DEVICE || '' }}
+          WHISPER_COMPUTE_TYPE: ${{ vars.WHISPER_COMPUTE_TYPE || '' }}
+          WHISPER_CPU_THREADS: ${{ vars.WHISPER_CPU_THREADS || '' }}
+          STT_MAX_CONCURRENT: ${{ vars.STT_MAX_CONCURRENT || '' }}
+          STT_STREAM_PROVIDER: ${{ vars.STT_STREAM_PROVIDER || '' }}
+          ZIPFORMER_MODEL_DIR: ${{ vars.ZIPFORMER_MODEL_DIR || '' }}
+          CORS_ORIGINS: ${{ vars.CORS_ORIGINS || '' }}
+          RATE_LIMIT_PER_MINUTE: ${{ vars.RATE_LIMIT_PER_MINUTE || '' }}
+          DEMO_MODE: ${{ vars.DEMO_MODE || '0' }}
+          SALEAI_TODAY: ${{ vars.SALEAI_TODAY || '' }}
+          DB_PATH: ${{ vars.DB_PATH || '' }}
+          CATALOG_DIR: ${{ vars.CATALOG_DIR || '' }}
+          SEMANTIC_MATCHING: ${{ vars.SEMANTIC_MATCHING || '' }}
+          OCR_ENABLED: ${{ vars.OCR_ENABLED || '' }}
+          OCR_PROVIDER: ${{ vars.OCR_PROVIDER || '' }}
+          OCR_LAYOUT_MODEL_DIR: ${{ vars.OCR_LAYOUT_MODEL_DIR || '' }}
+          OCR_VL_MODEL_DIR: ${{ vars.OCR_VL_MODEL_DIR || '' }}
+          # Frontend build & runtime env
+          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || '' }}
+          NEXT_PUBLIC_USE_MOCKS: ${{ vars.NEXT_PUBLIC_USE_MOCKS || '0' }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          # 1. Configure SSH key (strip Windows CRLF and ensure trailing newline)
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+          printf '%s\n' "$EC2_SSH_KEY" | tr -d '\r' > "$HOME/.ssh/deploy_key"
+          chmod 600 "$HOME/.ssh/deploy_key"
+
+          if [ -n "$EC2_SSH_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$EC2_SSH_KNOWN_HOSTS" | tr -d '\r' > "$HOME/.ssh/known_hosts"
+            chmod 600 "$HOME/.ssh/known_hosts"
+          fi
+
+          # 2. Build local staging directory
+          STAGE_LOCAL="$RUNNER_TEMP/saleai-deploy"
+          rm -rf "$STAGE_LOCAL"
+          mkdir -p "$STAGE_LOCAL"
+
+          write_kv() {
+            local file="$1" key="$2" val="$3"
+            if [ -n "$val" ]; then
+              local escaped="${val//\'/\'\\\'\'}"
+              printf "%s='%s'\n" "$key" "$escaped" >> "$file"
+            fi
+          }
+
+          # Derive sensible defaults when custom domain vars are not set
+          EFFECTIVE_API_URL="${NEXT_PUBLIC_API_URL:-http://${EC2_HOST}:${BACKEND_PORT}}"
+          EFFECTIVE_CORS_ORIGINS="${CORS_ORIGINS:-http://${EC2_HOST}:${FRONTEND_PORT}}"
+
+          # Deploy metadata (non-secret)
+          : > "$STAGE_LOCAL/deploy.env"
+          write_kv "$STAGE_LOCAL/deploy.env" "REPO_URL" "https://github.com/${GITHUB_REPOSITORY}.git"
+          write_kv "$STAGE_LOCAL/deploy.env" "APP_DIR" "$APP_DIR"
+          write_kv "$STAGE_LOCAL/deploy.env" "NODE_VERSION" "$NODE_VERSION"
+          write_kv "$STAGE_LOCAL/deploy.env" "BACKEND_PORT" "$BACKEND_PORT"
+          write_kv "$STAGE_LOCAL/deploy.env" "FRONTEND_PORT" "$FRONTEND_PORT"
+          write_kv "$STAGE_LOCAL/deploy.env" "BACKEND_EXTRAS" "$BACKEND_EXTRAS"
+
+          # Optional git token for private repositories (ephemeral, deleted on EC2 after pull)
+          : > "$STAGE_LOCAL/git_token.env"
+          write_kv "$STAGE_LOCAL/git_token.env" "GH_PAT" "$GH_PAT"
+
+          # Backend runtime env (persisted on EC2 at /etc/saleai/backend.env with chmod 600)
+          : > "$STAGE_LOCAL/backend.env"
+          write_kv "$STAGE_LOCAL/backend.env" "BACKEND_PORT" "$BACKEND_PORT"
+          write_kv "$STAGE_LOCAL/backend.env" "AI_MODE" "$AI_MODE"
+          write_kv "$STAGE_LOCAL/backend.env" "SALEAI_CATALOG" "$SALEAI_CATALOG"
+          write_kv "$STAGE_LOCAL/backend.env" "LLM_BASE_URL" "$LLM_BASE_URL"
+          write_kv "$STAGE_LOCAL/backend.env" "LLM_MODEL_NAME" "$LLM_MODEL_NAME"
+          write_kv "$STAGE_LOCAL/backend.env" "LLM_API_KEY" "$LLM_API_KEY"
+          write_kv "$STAGE_LOCAL/backend.env" "LLM_MAX_CONCURRENT" "$LLM_MAX_CONCURRENT"
+          write_kv "$STAGE_LOCAL/backend.env" "LLM_DISABLE_THINKING" "$LLM_DISABLE_THINKING"
+          write_kv "$STAGE_LOCAL/backend.env" "LLM_STRUCTURED_MODE" "$LLM_STRUCTURED_MODE"
+          write_kv "$STAGE_LOCAL/backend.env" "WHISPER_MODEL" "$WHISPER_MODEL"
+          write_kv "$STAGE_LOCAL/backend.env" "WHISPER_DEVICE" "$WHISPER_DEVICE"
+          write_kv "$STAGE_LOCAL/backend.env" "WHISPER_COMPUTE_TYPE" "$WHISPER_COMPUTE_TYPE"
+          write_kv "$STAGE_LOCAL/backend.env" "WHISPER_CPU_THREADS" "$WHISPER_CPU_THREADS"
+          write_kv "$STAGE_LOCAL/backend.env" "STT_MAX_CONCURRENT" "$STT_MAX_CONCURRENT"
+          write_kv "$STAGE_LOCAL/backend.env" "STT_STREAM_PROVIDER" "$STT_STREAM_PROVIDER"
+          write_kv "$STAGE_LOCAL/backend.env" "ZIPFORMER_MODEL_DIR" "$ZIPFORMER_MODEL_DIR"
+          write_kv "$STAGE_LOCAL/backend.env" "CORS_ORIGINS" "$EFFECTIVE_CORS_ORIGINS"
+          write_kv "$STAGE_LOCAL/backend.env" "RATE_LIMIT_PER_MINUTE" "$RATE_LIMIT_PER_MINUTE"
+          write_kv "$STAGE_LOCAL/backend.env" "DEMO_MODE" "$DEMO_MODE"
+          write_kv "$STAGE_LOCAL/backend.env" "SALEAI_TODAY" "$SALEAI_TODAY"
+          write_kv "$STAGE_LOCAL/backend.env" "DB_PATH" "$DB_PATH"
+          write_kv "$STAGE_LOCAL/backend.env" "CATALOG_DIR" "$CATALOG_DIR"
+          write_kv "$STAGE_LOCAL/backend.env" "SEMANTIC_MATCHING" "$SEMANTIC_MATCHING"
+          write_kv "$STAGE_LOCAL/backend.env" "OCR_ENABLED" "$OCR_ENABLED"
+          write_kv "$STAGE_LOCAL/backend.env" "OCR_PROVIDER" "$OCR_PROVIDER"
+          write_kv "$STAGE_LOCAL/backend.env" "OCR_LAYOUT_MODEL_DIR" "$OCR_LAYOUT_MODEL_DIR"
+          write_kv "$STAGE_LOCAL/backend.env" "OCR_VL_MODEL_DIR" "$OCR_VL_MODEL_DIR"
+
+          # Frontend build & runtime env (persisted on EC2 at /etc/saleai/frontend.env with chmod 600)
+          : > "$STAGE_LOCAL/frontend.env"
+          write_kv "$STAGE_LOCAL/frontend.env" "FRONTEND_PORT" "$FRONTEND_PORT"
+          write_kv "$STAGE_LOCAL/frontend.env" "NEXT_PUBLIC_API_URL" "$EFFECTIVE_API_URL"
+          write_kv "$STAGE_LOCAL/frontend.env" "NEXT_PUBLIC_USE_MOCKS" "$NEXT_PUBLIC_USE_MOCKS"
+
+          # 3. Write remote root deploy script (verbatim, expanded only on EC2)
+          cat <<'DEPLOY_EOF' > "$STAGE_LOCAL/deploy.sh"
+          #!/usr/bin/env bash
+          set -euo pipefail
+
+          STAGE_DIR="$1"
+          cleanup() {
+            rm -rf "$STAGE_DIR"
+          }
+          trap cleanup EXIT
+
+          if [ "$(id -u)" -ne 0 ]; then
+            echo "ERROR: deploy.sh must run as root (via sudo su -)" >&2
+            exit 1
+          fi
+
+          # Ensure standard root tool paths are in PATH
+          export PATH="/root/.local/bin:/root/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
+
+          # Load deploy metadata
+          source "$STAGE_DIR/deploy.env"
+          source "$STAGE_DIR/git_token.env"
+
+          NODE_VERSION="${NODE_VERSION:-22.23.2}"
+
+          echo "==> [1/7] Bootstrapping system packages, uv (Python 3.12), Node.js ${NODE_VERSION} (nvm), PM2"
+          if command -v apt-get >/dev/null 2>&1; then
+            if ! command -v git >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1 || ! command -v gcc >/dev/null 2>&1; then
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -y
+              apt-get install -y --no-install-recommends git curl ca-certificates gnupg build-essential
+            fi
+          fi
+
+          if ! command -v uv >/dev/null 2>&1; then
+            curl -LsSf https://astral.sh/uv/install.sh | sh
+            export PATH="/root/.local/bin:/root/.cargo/bin:$PATH"
+          fi
+          uv python install 3.12
+
+          # Load root's nvm explicitly (non-interactive sudo su - does not source /root/.bashrc)
+          export NVM_DIR="${NVM_DIR:-/root/.nvm}"
+          set +u
+          if [ ! -s "$NVM_DIR/nvm.sh" ]; then
+            curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | PROFILE=/dev/null bash
+          fi
+          if [ -s "$NVM_DIR/nvm.sh" ]; then
+            # shellcheck disable=SC1091
+            source "$NVM_DIR/nvm.sh" --no-use
+          else
+            echo "ERROR: nvm.sh not found at $NVM_DIR/nvm.sh" >&2
+            exit 1
+          fi
+          nvm use "$NODE_VERSION" || { nvm install "$NODE_VERSION" && nvm use "$NODE_VERSION"; }
+          set -u
+
+          NODE_BIN_DIR="$(dirname "$(command -v node)")"
+          export PATH="$NODE_BIN_DIR:$PATH"
+          echo "Using Node.js $(node -v) at $NODE_BIN_DIR"
+
+          if [ ! -x "$NODE_BIN_DIR/pm2" ]; then
+            npm install -g pm2
+          fi
+
+          echo "==> [2/7] Syncing repository ($APP_DIR -> main)"
+          ASKPASS_SCRIPT=""
+          if [ -n "${GH_PAT:-}" ]; then
+            ASKPASS_SCRIPT="$STAGE_DIR/git-askpass.sh"
+            cat <<'ASKPASS_EOF' > "$ASKPASS_SCRIPT"
+          #!/usr/bin/env bash
+          case "$1" in
+            *Username*) echo "x-access-token" ;;
+            *Password*) echo "$GH_PAT" ;;
+          esac
+          ASKPASS_EOF
+            chmod 700 "$ASKPASS_SCRIPT"
+            export GH_PAT
+          fi
+
+          run_git() {
+            local ssh_cmd="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new}"
+            if [ -n "$ASKPASS_SCRIPT" ]; then
+              GIT_ASKPASS="$ASKPASS_SCRIPT" GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="$ssh_cmd" git "$@"
+            else
+              GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="$ssh_cmd" git "$@"
+            fi
+          }
+
+          if [ ! -d "$APP_DIR/.git" ]; then
+            mkdir -p "$(dirname "$APP_DIR")"
+            run_git clone --branch main --single-branch "$REPO_URL" "$APP_DIR"
+          else
+            git config --global --get-all safe.directory 2>/dev/null | grep -Fxq "$APP_DIR" || \
+              git config --global --add safe.directory "$APP_DIR"
+            run_git -C "$APP_DIR" fetch origin main
+            run_git -C "$APP_DIR" checkout -B main origin/main
+            run_git -C "$APP_DIR" reset --hard origin/main
+          fi
+          unset GH_PAT || true
+
+          echo "==> [3/7] Installing root-only runtime env files (/etc/saleai)"
+          install -d -m 700 -o root -g root /etc/saleai
+          install -m 600 -o root -g root "$STAGE_DIR/backend.env" /etc/saleai/backend.env
+          install -m 600 -o root -g root "$STAGE_DIR/frontend.env" /etc/saleai/frontend.env
+
+          echo "==> [4/7] Installing backend dependencies (Python 3.12 + uv)"
+          cd "$APP_DIR/backend"
+          if [ ! -x .venv/bin/python ]; then
+            uv venv --python 3.12 .venv
+          fi
+          if [ -n "${BACKEND_EXTRAS:-}" ]; then
+            case ",${BACKEND_EXTRAS}," in
+              *,dev,*) EXTRAS="$BACKEND_EXTRAS" ;;
+              *) EXTRAS="dev,${BACKEND_EXTRAS}" ;;
+            esac
+          else
+            EXTRAS="dev"
+          fi
+          uv pip install --python .venv/bin/python -e ".[${EXTRAS}]"
+
+          # Ensure SQLite parent directory exists (subshell avoids leaking backend secrets to later steps / PM2 daemon)
+          (
+            source /etc/saleai/backend.env
+            mkdir -p "$(dirname "${DB_PATH:-$APP_DIR/backend/.data/saleai.sqlite3}")"
+          )
+
+          echo "==> [5/7] Building frontend (Next.js production build)"
+          cd "$APP_DIR/frontend"
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+          (
+            set -a
+            source /etc/saleai/frontend.env
+            set +a
+            npm run build
+          )
+
+          echo "==> [6/7] Configuring PM2 launchers and starting/restarting services"
+          cat <<RUNNER_EOF > /etc/saleai/run-backend.sh
+          #!/usr/bin/env bash
+          set -euo pipefail
+          set -a
+          source /etc/saleai/backend.env
+          set +a
+          cd "${APP_DIR}/backend"
+          exec "${APP_DIR}/backend/.venv/bin/uvicorn" saleai.main:app --host 0.0.0.0 --port "\${BACKEND_PORT:-8000}"
+          RUNNER_EOF
+          chmod 700 /etc/saleai/run-backend.sh
+
+          cat <<RUNNER_EOF > /etc/saleai/run-frontend.sh
+          #!/usr/bin/env bash
+          set -euo pipefail
+          export PATH="${NODE_BIN_DIR}:\$PATH"
+          export NODE_ENV=production
+          set -a
+          source /etc/saleai/frontend.env
+          set +a
+          cd "${APP_DIR}/frontend"
+          exec "${APP_DIR}/frontend/node_modules/.bin/next" start -H 0.0.0.0 -p "\${FRONTEND_PORT:-3000}"
+          RUNNER_EOF
+          chmod 700 /etc/saleai/run-frontend.sh
+
+          if pm2 describe saleai-backend >/dev/null 2>&1; then
+            pm2 restart saleai-backend --update-env
+          else
+            pm2 start /etc/saleai/run-backend.sh --name saleai-backend --interpreter bash
+          fi
+
+          if pm2 describe saleai-frontend >/dev/null 2>&1; then
+            pm2 restart saleai-frontend --update-env
+          else
+            pm2 start /etc/saleai/run-frontend.sh --name saleai-frontend --interpreter bash
+          fi
+
+          pm2 save
+          if command -v systemctl >/dev/null 2>&1; then
+            if ! systemctl is-enabled pm2-root >/dev/null 2>&1 || \
+               ! grep -Fq "$NODE_BIN_DIR" /etc/systemd/system/pm2-root.service 2>/dev/null; then
+              env PATH="$PATH" pm2 startup systemd -u root --hp /root || true
+              pm2 save
+            fi
+          fi
+
+          echo "==> [7/7] Running health checks"
+          BACKEND_OK=0
+          for i in $(seq 1 20); do
+            if HEALTH_OUT="$(curl -fsS "http://127.0.0.1:${BACKEND_PORT}/health" 2>/dev/null)"; then
+              echo "Backend healthy: $HEALTH_OUT"
+              BACKEND_OK=1
+              break
+            fi
+            sleep 2
+          done
+
+          FRONTEND_OK=0
+          for i in $(seq 1 20); do
+            if curl -fsS -o /dev/null "http://127.0.0.1:${FRONTEND_PORT}/" 2>/dev/null; then
+              echo "Frontend healthy: http://127.0.0.1:${FRONTEND_PORT}/"
+              FRONTEND_OK=1
+              break
+            fi
+            sleep 2
+          done
+
+          pm2 status
+          if [ "$BACKEND_OK" -ne 1 ] || [ "$FRONTEND_OK" -ne 1 ]; then
+            echo "ERROR: Health check failed (BACKEND_OK=$BACKEND_OK, FRONTEND_OK=$FRONTEND_OK)" >&2
+            pm2 logs --nostream --lines 40 || true
+            exit 1
+          fi
+
+          echo "==> Deployment succeeded."
+          DEPLOY_EOF
+          chmod 700 "$STAGE_LOCAL/deploy.sh"
+
+      - name: Upload bundle and execute deployment as root via sudo su
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER || vars.EC2_USER || 'ubuntu' }}
+          EC2_SSH_PORT: ${{ vars.EC2_SSH_PORT || '22' }}
+          EC2_SSH_KNOWN_HOSTS: ${{ secrets.EC2_SSH_KNOWN_HOSTS || vars.EC2_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          STAGE_LOCAL="$RUNNER_TEMP/saleai-deploy"
+          REMOTE_STAGE="/tmp/saleai-deploy-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+          SSH_OPTS=(
+            -i "$HOME/.ssh/deploy_key"
+            -p "$EC2_SSH_PORT"
+            -o BatchMode=yes
+            -o ServerAliveInterval=30
+            -o ServerAliveCountMax=20
+          )
+          if [ -n "$EC2_SSH_KNOWN_HOSTS" ]; then
+            SSH_OPTS+=(-o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$HOME/.ssh/known_hosts")
+          else
+            SSH_OPTS+=(-o StrictHostKeyChecking=accept-new)
+          fi
+
+          # Stream bundle over plain SSH (works even if SFTP is disabled)
+          tar -C "$STAGE_LOCAL" -czf - . | ssh "${SSH_OPTS[@]}" "${EC2_USER}@${EC2_HOST}" \
+            "umask 077 && mkdir -p '${REMOTE_STAGE}' && tar -xzf - -C '${REMOTE_STAGE}'"
+
+          # Switch to root via sudo su - and run deploy.sh; always clean up remote stage dir on failure
+          if ! ssh "${SSH_OPTS[@]}" "${EC2_USER}@${EC2_HOST}" \
+            "sudo su - root -c \"bash '${REMOTE_STAGE}/deploy.sh' '${REMOTE_STAGE}'\""; then
+            ssh "${SSH_OPTS[@]}" "${EC2_USER}@${EC2_HOST}" "rm -rf '${REMOTE_STAGE}'" || true
+            exit 1
+          fi
+
+      - name: Cleanup runner secrets
+        if: always()
+        run: |
+          rm -f "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
+          rm -rf "$RUNNER_TEMP/saleai-deploy"

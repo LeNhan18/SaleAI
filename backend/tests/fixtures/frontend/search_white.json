@@ -1,0 +1,619 @@
+{
+  "intent": {
+    "category": "ao_so_mi",
+    "occasion": "phong_van",
+    "keywords": [
+      "công sở"
+    ],
+    "color": "trang",
+    "budget_max_vnd": 500000,
+    "deadline": {
+      "kind": "weekday",
+      "weekday": 0,
+      "inclusive": false,
+      "date": null,
+      "days": null
+    },
+    "deliver_by": "2026-12-06",
+    "fit": null,
+    "material_avoid": [],
+    "profile_mode": "self",
+    "save_profile": false,
+    "inferred_fields": [
+      "category",
+      "color"
+    ]
+  },
+  "results": [
+    {
+      "offer": {
+        "offer_id": "gio-oxford-trang",
+        "product_id": "gio-oxford",
+        "shop_id": "nha-may-gio",
+        "shop_name": "Nhà May Gió (HƯ CẤU)",
+        "title": "Sơ mi Oxford tay dài",
+        "url": "https://example.com/saleai-demo/gio-oxford",
+        "image_url": null,
+        "color": "trang",
+        "color_label": "Trắng",
+        "category": "ao_so_mi",
+        "material": "Cotton Oxford",
+        "price_vnd": 399000,
+        "shipping_fee_vnd": 30000,
+        "verified_discount_vnd": 0,
+        "momo_voucher_vnd": 20000,
+        "eta_from": "2026-12-05",
+        "eta_to": "2026-12-06",
+        "stock_by_size": {
+          "M": 4,
+          "L": 5,
+          "XL": 2
+        },
+        "size_chart": {
+          "measure_type": "garment",
+          "rows": [
+            {
+              "size": "M",
+              "chest_cm": 96.0,
+              "shoulder_cm": 42.0,
+              "length_cm": 70.0,
+              "waist_cm": null
+            },
+            {
+              "size": "L",
+              "chest_cm": 102.0,
+              "shoulder_cm": 44.0,
+              "length_cm": 72.0,
+              "waist_cm": null
+            },
+            {
+              "size": "XL",
+              "chest_cm": 108.0,
+              "shoulder_cm": 46.0,
+              "length_cm": 74.0,
+              "waist_cm": null
+            }
+          ]
+        },
+        "rating": 4.8,
+        "review_count": 312,
+        "return_days": 7,
+        "source": "mock_catalog",
+        "checked_at": "2026-12-04T20:46:10+07:00"
+      },
+      "total_vnd": 409000,
+      "recommended_size": "L",
+      "checks": [
+        {
+          "name": "budget",
+          "status": "pass",
+          "reason": "ok",
+          "message": "399.000đ + ship 30.000đ − voucher MoMo 20.000đ = 409.000đ, trong ngân sách 500.000đ",
+          "numbers": {
+            "total_vnd": 409000,
+            "budget_max_vnd": 500000
+          }
+        },
+        {
+          "name": "size",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Size L theo bảng size của shop (số đo áo: ngực 102cm, bạn cần ≥ 100cm)",
+          "numbers": {
+            "size": "L",
+            "need_chest_cm": 100,
+            "row_chest_cm": 102
+          }
+        },
+        {
+          "name": "stock",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Còn 5 áo size L màu trắng",
+          "numbers": {
+            "size": "L",
+            "stock": 5
+          }
+        },
+        {
+          "name": "delivery",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Dự kiến giao Thứ Bảy–Chủ nhật, kịp trước Thứ Hai",
+          "numbers": {
+            "eta_from": "2026-12-05",
+            "eta_to": "2026-12-06",
+            "deliver_by": "2026-12-06"
+          }
+        },
+        {
+          "name": "color",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Màu trắng",
+          "numbers": {}
+        }
+      ],
+      "all_pass": true,
+      "score": 0.88,
+      "reasons": [
+        "Đủ mọi điều kiện",
+        "Đánh giá 4,8★ (312)",
+        "Đổi trả 7 ngày"
+      ],
+      "summary": "Mẫu này 409.000đ cả ship, size L theo bảng size của shop, dự kiến giao Chủ nhật."
+    },
+    {
+      "offer": {
+        "offer_id": "pho-congso-trang",
+        "product_id": "pho-congso",
+        "shop_id": "hang-ao-pho",
+        "shop_name": "Hãng Áo Phố (HƯ CẤU)",
+        "title": "Sơ mi công sở cổ đức",
+        "url": "https://example.com/saleai-demo/pho-congso",
+        "image_url": null,
+        "color": "trang",
+        "color_label": "Trắng",
+        "category": "ao_so_mi",
+        "material": "Cotton pha",
+        "price_vnd": 420000,
+        "shipping_fee_vnd": 25000,
+        "verified_discount_vnd": 0,
+        "eta_from": "2026-12-05",
+        "eta_to": "2026-12-06",
+        "stock_by_size": {
+          "M": 3,
+          "L": 4,
+          "XL": 1
+        },
+        "size_chart": {
+          "measure_type": "garment",
+          "rows": [
+            {
+              "size": "M",
+              "chest_cm": 95.0,
+              "shoulder_cm": 42.0,
+              "length_cm": 70.0,
+              "waist_cm": null
+            },
+            {
+              "size": "L",
+              "chest_cm": 101.0,
+              "shoulder_cm": 44.0,
+              "length_cm": 72.0,
+              "waist_cm": null
+            },
+            {
+              "size": "XL",
+              "chest_cm": 107.0,
+              "shoulder_cm": 46.0,
+              "length_cm": 74.0,
+              "waist_cm": null
+            }
+          ]
+        },
+        "rating": 4.5,
+        "review_count": 128,
+        "return_days": 7,
+        "source": "mock_catalog",
+        "checked_at": "2026-12-04T20:46:10+07:00",
+        "momo_voucher_vnd": 0
+      },
+      "total_vnd": 445000,
+      "recommended_size": "L",
+      "checks": [
+        {
+          "name": "budget",
+          "status": "pass",
+          "reason": "ok",
+          "message": "420.000đ + ship 25.000đ = 445.000đ, trong ngân sách 500.000đ",
+          "numbers": {
+            "total_vnd": 445000,
+            "budget_max_vnd": 500000
+          }
+        },
+        {
+          "name": "size",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Size L theo bảng size của shop (số đo áo: ngực 101cm, bạn cần ≥ 100cm)",
+          "numbers": {
+            "size": "L",
+            "need_chest_cm": 100,
+            "row_chest_cm": 101
+          }
+        },
+        {
+          "name": "stock",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Còn 4 áo size L màu trắng",
+          "numbers": {
+            "size": "L",
+            "stock": 4
+          }
+        },
+        {
+          "name": "delivery",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Dự kiến giao Thứ Bảy–Chủ nhật, kịp trước Thứ Hai",
+          "numbers": {
+            "eta_from": "2026-12-05",
+            "eta_to": "2026-12-06",
+            "deliver_by": "2026-12-06"
+          }
+        },
+        {
+          "name": "color",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Màu trắng",
+          "numbers": {}
+        }
+      ],
+      "all_pass": true,
+      "score": 0.8,
+      "reasons": [
+        "Đủ mọi điều kiện",
+        "Form vừa sát số đo",
+        "Đổi trả 7 ngày"
+      ],
+      "summary": "Mẫu này 445.000đ cả ship, size L theo bảng size của shop, dự kiến giao Chủ nhật."
+    },
+    {
+      "offer": {
+        "offer_id": "lam-lua-trang",
+        "product_id": "lam-lua",
+        "shop_id": "tiem-vai-lam",
+        "shop_name": "Tiệm Vải Lam (HƯ CẤU)",
+        "title": "Sơ mi cotton lụa",
+        "url": "https://example.com/saleai-demo/lam-lua",
+        "image_url": null,
+        "color": "trang",
+        "color_label": "Trắng",
+        "category": "ao_so_mi",
+        "material": "Cotton lụa",
+        "price_vnd": 379000,
+        "shipping_fee_vnd": 28000,
+        "verified_discount_vnd": 0,
+        "eta_from": "2026-12-06",
+        "eta_to": "2026-12-08",
+        "stock_by_size": {
+          "M": 2,
+          "L": 6,
+          "XL": 3
+        },
+        "size_chart": {
+          "measure_type": "body",
+          "rows": [
+            {
+              "size": "M",
+              "chest_cm": 90.0,
+              "shoulder_cm": null,
+              "length_cm": 70.0,
+              "waist_cm": null
+            },
+            {
+              "size": "L",
+              "chest_cm": 94.0,
+              "shoulder_cm": null,
+              "length_cm": 72.0,
+              "waist_cm": null
+            },
+            {
+              "size": "XL",
+              "chest_cm": 100.0,
+              "shoulder_cm": null,
+              "length_cm": 74.0,
+              "waist_cm": null
+            }
+          ]
+        },
+        "rating": 4.6,
+        "review_count": 87,
+        "return_days": 5,
+        "source": "mock_catalog",
+        "checked_at": "2026-12-04T20:46:10+07:00",
+        "momo_voucher_vnd": 0
+      },
+      "total_vnd": 407000,
+      "recommended_size": "L",
+      "checks": [
+        {
+          "name": "budget",
+          "status": "pass",
+          "reason": "ok",
+          "message": "379.000đ + ship 28.000đ = 407.000đ, trong ngân sách 500.000đ",
+          "numbers": {
+            "total_vnd": 407000,
+            "budget_max_vnd": 500000
+          }
+        },
+        {
+          "name": "size",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Size L theo bảng size của shop (số đo cơ thể: ngực 94cm, bạn cần ≥ 92cm)",
+          "numbers": {
+            "size": "L",
+            "need_chest_cm": 92,
+            "row_chest_cm": 94
+          }
+        },
+        {
+          "name": "stock",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Còn 6 áo size L màu trắng",
+          "numbers": {
+            "size": "L",
+            "stock": 6
+          }
+        },
+        {
+          "name": "delivery",
+          "status": "unverified",
+          "reason": "may_be_late",
+          "message": "Sàn dự kiến giao Chủ nhật–Thứ Ba, có thể giao trễ",
+          "numbers": {
+            "eta_from": "2026-12-06",
+            "eta_to": "2026-12-08",
+            "deliver_by": "2026-12-06"
+          }
+        },
+        {
+          "name": "color",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Màu trắng",
+          "numbers": {}
+        }
+      ],
+      "all_pass": false,
+      "score": 0.74,
+      "reasons": [
+        "Rẻ nhất trong nhóm",
+        "Có thể giao trễ"
+      ],
+      "summary": "Mẫu này 407.000đ cả ship, size L theo bảng size của shop, nhưng có thể giao sau Thứ Hai."
+    }
+  ],
+  "rejected": [
+    {
+      "offer": {
+        "offer_id": "aodep-basic-trang",
+        "product_id": "aodep-basic",
+        "shop_id": "ao-dep-sai-gon",
+        "shop_name": "Áo Đẹp Sài Gòn (HƯ CẤU)",
+        "title": "Sơ mi Basic tay dài",
+        "url": "https://example.com/saleai-demo/aodep-basic",
+        "image_url": null,
+        "color": "trang",
+        "color_label": "Trắng",
+        "category": "ao_so_mi",
+        "material": "Cotton",
+        "price_vnd": 459000,
+        "shipping_fee_vnd": 55000,
+        "verified_discount_vnd": 0,
+        "eta_from": "2026-12-05",
+        "eta_to": "2026-12-06",
+        "stock_by_size": {
+          "M": 3,
+          "L": 6,
+          "XL": 2
+        },
+        "size_chart": {
+          "measure_type": "garment",
+          "rows": [
+            {
+              "size": "M",
+              "chest_cm": 98.0,
+              "shoulder_cm": 43.0,
+              "length_cm": 71.0,
+              "waist_cm": null
+            },
+            {
+              "size": "L",
+              "chest_cm": 104.0,
+              "shoulder_cm": 45.0,
+              "length_cm": 73.0,
+              "waist_cm": null
+            },
+            {
+              "size": "XL",
+              "chest_cm": 110.0,
+              "shoulder_cm": 47.0,
+              "length_cm": 75.0,
+              "waist_cm": null
+            }
+          ]
+        },
+        "rating": 4.7,
+        "review_count": 205,
+        "return_days": 7,
+        "source": "mock_catalog",
+        "checked_at": "2026-12-04T20:46:10+07:00",
+        "momo_voucher_vnd": 0
+      },
+      "total_vnd": 514000,
+      "recommended_size": "L",
+      "checks": [
+        {
+          "name": "budget",
+          "status": "fail",
+          "reason": "over_budget",
+          "message": "459.000đ + ship 55.000đ = 514.000đ, vượt 500.000đ",
+          "numbers": {
+            "total_vnd": 514000,
+            "budget_max_vnd": 500000
+          }
+        },
+        {
+          "name": "size",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Size L theo bảng size của shop (số đo áo: ngực 104cm, bạn cần ≥ 100cm)",
+          "numbers": {
+            "size": "L",
+            "need_chest_cm": 100,
+            "row_chest_cm": 104
+          }
+        },
+        {
+          "name": "stock",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Còn 6 áo size L màu trắng",
+          "numbers": {
+            "size": "L",
+            "stock": 6
+          }
+        },
+        {
+          "name": "delivery",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Dự kiến giao Thứ Bảy–Chủ nhật, kịp trước Thứ Hai",
+          "numbers": {
+            "eta_from": "2026-12-05",
+            "eta_to": "2026-12-06",
+            "deliver_by": "2026-12-06"
+          }
+        },
+        {
+          "name": "color",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Màu trắng",
+          "numbers": {}
+        }
+      ],
+      "all_pass": false,
+      "score": 0.7,
+      "reasons": [
+        "Vượt ngân sách sau khi cộng ship"
+      ],
+      "summary": "Giá niêm yết 459.000đ nhưng cộng ship thành 514.000đ, vượt ngân sách."
+    },
+    {
+      "offer": {
+        "offer_id": "moc-slim-trang",
+        "product_id": "moc-slim",
+        "shop_id": "xuong-ao-moc",
+        "shop_name": "Xưởng Áo Mộc (HƯ CẤU)",
+        "title": "Sơ mi Slim fit",
+        "url": "https://example.com/saleai-demo/moc-slim",
+        "image_url": null,
+        "color": "trang",
+        "color_label": "Trắng",
+        "category": "ao_so_mi",
+        "material": "Cotton co giãn",
+        "price_vnd": 449000,
+        "shipping_fee_vnd": 30000,
+        "verified_discount_vnd": 0,
+        "eta_from": "2026-12-05",
+        "eta_to": "2026-12-06",
+        "stock_by_size": {
+          "M": 5,
+          "L": 2,
+          "XL": 0
+        },
+        "size_chart": {
+          "measure_type": "garment",
+          "rows": [
+            {
+              "size": "M",
+              "chest_cm": 92.0,
+              "shoulder_cm": 42.0,
+              "length_cm": 70.0,
+              "waist_cm": null
+            },
+            {
+              "size": "L",
+              "chest_cm": 98.0,
+              "shoulder_cm": 43.0,
+              "length_cm": 72.0,
+              "waist_cm": null
+            },
+            {
+              "size": "XL",
+              "chest_cm": 104.0,
+              "shoulder_cm": 45.0,
+              "length_cm": 74.0,
+              "waist_cm": null
+            }
+          ]
+        },
+        "rating": 4.7,
+        "review_count": 176,
+        "return_days": 7,
+        "source": "mock_catalog",
+        "checked_at": "2026-12-04T20:46:10+07:00",
+        "momo_voucher_vnd": 0
+      },
+      "total_vnd": 479000,
+      "recommended_size": "XL",
+      "checks": [
+        {
+          "name": "budget",
+          "status": "pass",
+          "reason": "ok",
+          "message": "449.000đ + ship 30.000đ = 479.000đ, trong ngân sách 500.000đ",
+          "numbers": {
+            "total_vnd": 479000,
+            "budget_max_vnd": 500000
+          }
+        },
+        {
+          "name": "size",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Size XL theo bảng size của shop (số đo áo: ngực 104cm, bạn cần ≥ 100cm)",
+          "numbers": {
+            "size": "XL",
+            "need_chest_cm": 100,
+            "row_chest_cm": 104
+          }
+        },
+        {
+          "name": "stock",
+          "status": "fail",
+          "reason": "out_of_stock",
+          "message": "Hết size XL màu trắng",
+          "numbers": {
+            "size": "XL",
+            "stock": 0
+          }
+        },
+        {
+          "name": "delivery",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Dự kiến giao Thứ Bảy–Chủ nhật, kịp trước Thứ Hai",
+          "numbers": {
+            "eta_from": "2026-12-05",
+            "eta_to": "2026-12-06",
+            "deliver_by": "2026-12-06"
+          }
+        },
+        {
+          "name": "color",
+          "status": "pass",
+          "reason": "ok",
+          "message": "Màu trắng",
+          "numbers": {}
+        }
+      ],
+      "all_pass": false,
+      "score": 0.72,
+      "reasons": [
+        "Hết đúng size bạn cần"
+      ],
+      "summary": "Theo bảng size của shop bạn cần size XL, nhưng XL màu trắng đã hết."
+    }
+  ],
+  "relax_suggestions": [],
+  "profile_used": "self",
+  "checked_at": "2026-12-04T20:46:10+07:00"
+}

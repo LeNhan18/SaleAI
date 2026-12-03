@@ -1,0 +1,32 @@
+[
+  {
+    "shop_id": "nha-may-gio",
+    "shop_name": "Nhà May Gió (HƯ CẤU)",
+    "url": "https://example.com/saleai-demo/nha-may-gio"
+  },
+  {
+    "shop_id": "hang-ao-pho",
+    "shop_name": "Hãng Áo Phố (HƯ CẤU)",
+    "url": "https://example.com/saleai-demo/hang-ao-pho"
+  },
+  {
+    "shop_id": "tiem-vai-lam",
+    "shop_name": "Tiệm Vải Lam (HƯ CẤU)",
+    "url": "https://example.com/saleai-demo/tiem-vai-lam"
+  },
+  {
+    "shop_id": "ao-dep-sai-gon",
+    "shop_name": "Áo Đẹp Sài Gòn (HƯ CẤU)",
+    "url": "https://example.com/saleai-demo/ao-dep-sai-gon"
+  },
+  {
+    "shop_id": "xuong-ao-moc",
+    "shop_name": "Xưởng Áo Mộc (HƯ CẤU)",
+    "url": "https://example.com/saleai-demo/xuong-ao-moc"
+  },
+  {
+    "shop_id": "soi-may",
+    "shop_name": "Sợi Mây (HƯ CẤU)",
+    "url": "https://example.com/saleai-demo/soi-may"
+  }
+]

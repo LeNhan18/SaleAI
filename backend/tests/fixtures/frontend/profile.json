@@ -1,0 +1,14 @@
+{
+  "anon_id": "8f6c1b52-3c1e-4e0a-9d3e-aaaaaaaaaaaa",
+  "measurements": {
+    "chest_cm": 92.0,
+    "waist_cm": 78.0,
+    "shoulder_cm": 44.0,
+    "height_cm": 172.0,
+    "weight_kg": 65.0
+  },
+  "fit_pref": "regular",
+  "region": "TP.HCM",
+  "default_budget_vnd": 500000,
+  "updated_at": "2026-12-01T09:00:00+07:00"
+}
