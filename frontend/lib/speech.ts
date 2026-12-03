@@ -34,6 +34,7 @@ export function useVietnameseSpeech() {
 
   const speakTokenRef = useRef(0);
   const pendingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const speechWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Giữ tham chiếu utterance đang đọc để tránh trình duyệt thu gom rác sớm giữa chừng.
   const activeUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const mountedRef = useRef(true);
@@ -45,9 +46,15 @@ export function useVietnameseSpeech() {
     }
   }, []);
 
+  const clearSpeechWatchdog = useCallback(() => {
+    if (speechWatchdogRef.current !== null) clearTimeout(speechWatchdogRef.current);
+    speechWatchdogRef.current = null;
+  }, []);
+
   const stop = useCallback(() => {
     speakTokenRef.current += 1;
     clearPendingTimer();
+    clearSpeechWatchdog();
     activeUtteranceRef.current = null;
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       try {
@@ -59,7 +66,7 @@ export function useVietnameseSpeech() {
     if (mountedRef.current) {
       setSpeaking(false);
     }
-  }, [clearPendingTimer]);
+  }, [clearPendingTimer, clearSpeechWatchdog]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -104,11 +111,17 @@ export function useVietnameseSpeech() {
         return;
       }
       const voice = findViVoice();
-      if (!voice) return;
+      if (!voice) { stop(); return; }
 
       const synth = window.speechSynthesis;
       const token = ++speakTokenRef.current;
+      // Bao gồm cả khoảng chờ trước onstart, tránh bật mic thu lại câu AI.
+      if (mountedRef.current) setSpeaking(true);
       clearPendingTimer();
+      clearSpeechWatchdog();
+      speechWatchdogRef.current = setTimeout(() => {
+        if (speakTokenRef.current === token) stop();
+      }, 60000);
       activeUtteranceRef.current = null;
 
       const wasBusy = synth.speaking || synth.pending;
@@ -139,6 +152,7 @@ export function useVietnameseSpeech() {
             activeUtteranceRef.current = null;
           }
           if (mountedRef.current && speakTokenRef.current === token) {
+            clearSpeechWatchdog();
             setSpeaking(false);
           }
         };
@@ -147,6 +161,7 @@ export function useVietnameseSpeech() {
             activeUtteranceRef.current = null;
           }
           if (mountedRef.current && speakTokenRef.current === token) {
+            clearSpeechWatchdog();
             setSpeaking(false);
           }
         };
@@ -157,6 +172,7 @@ export function useVietnameseSpeech() {
         } catch {
           activeUtteranceRef.current = null;
           if (mountedRef.current && speakTokenRef.current === token) {
+            clearSpeechWatchdog();
             setSpeaking(false);
           }
         }
@@ -172,7 +188,7 @@ export function useVietnameseSpeech() {
         startUtterance();
       }
     },
-    [clearPendingTimer, stop],
+    [clearPendingTimer, clearSpeechWatchdog, stop],
   );
 
   return { available, speaking, speak, stop };

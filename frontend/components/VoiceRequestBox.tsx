@@ -27,14 +27,17 @@ import {
 } from "@/lib/voiceStream";
 import { SaleMascot } from "./SaleMascot";
 import { VoiceOrb, type VoiceOrbState } from "./VoiceOrb";
+import { HandsFreeVoice } from "./HandsFreeVoice";
 
 export type VoiceRequestBoxProps = {
   hasIntent: boolean;
   isBusy: boolean;
   needsClarification: string[];
   currentIntent?: ShoppingIntent | null;
-  onSubmitText: (text: string, prefetched?: IntentResponse) => void;
+  speaking?: boolean;
+  onSubmitText: (text: string, prefetched?: IntentResponse) => void | Promise<void | boolean>;
   onUserInputStart?: () => void;
+  onVoiceSessionEnd?: () => void;
 };
 
 type VoiceSource = "server" | "browser";
@@ -127,9 +130,12 @@ export function VoiceRequestBox({
   isBusy,
   needsClarification,
   currentIntent,
+  speaking = false,
   onSubmitText,
   onUserInputStart,
+  onVoiceSessionEnd,
 }: VoiceRequestBoxProps) {
+  const [handsFreeActive, setHandsFreeActive] = useState(false);
   const [voiceState, setVoiceState] = useState<"idle" | "recording" | "transcribing">("idle");
   const [voiceSource, setVoiceSource] = useState<VoiceSource>("server");
   const [recordSeconds, setRecordSeconds] = useState(0);
@@ -1026,6 +1032,28 @@ export function VoiceRequestBox({
 
   return (
     <>
+      <HandsFreeVoice
+        enabled={handsFreeActive}
+        isBusy={isBusy}
+        speaking={speaking}
+        currentIntent={currentIntent ?? null}
+        onEnable={() => {
+          cancelActiveVoice();
+          cancelPrefetch();
+          onUserInputStart?.();
+          setHandsFreeActive(true);
+        }}
+        onExit={() => { setHandsFreeActive(false); onVoiceSessionEnd?.(); }}
+        onTyping={switchToTyping}
+        onSubmitText={onSubmitText}
+        onUserInputStart={onUserInputStart}
+        onTranscript={(text) => {
+          setTranscript(text);
+          setIsEditingTranscript(false);
+          setVoiceError(null);
+        }}
+      />
+      {!handsFreeActive ? <>
       {/* Chế độ voice toàn màn hình kiểu ChatGPT khi đang nghe / đang chuyển giọng nói */}
       {isFullScreenVoice ? (
         <div
@@ -1397,6 +1425,7 @@ export function VoiceRequestBox({
           </button>
         </div>
       </section>
+      </> : null}
     </>
   );
 }

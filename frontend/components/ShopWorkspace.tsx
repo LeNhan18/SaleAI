@@ -215,7 +215,7 @@ export function ShopWorkspace() {
     }
   }
 
-  async function handleSubmitText(text: string, prefetched?: IntentResponse) {
+  async function handleSubmitText(text: string, prefetched?: IntentResponse): Promise<boolean> {
     const { reqId, signal, controller } = beginRequest();
     setWorkspaceError(null);
     setScopeNotice(null);
@@ -236,7 +236,7 @@ export function ShopWorkspace() {
         canUsePrefetched && prefetched
           ? prefetched
           : await parseIntent(text, intent, anonId, signal);
-      if (!isCurrentRequest(reqId, controller)) return;
+      if (!isCurrentRequest(reqId, controller)) return false;
 
       if (parsed.mode === "delta" && intent) {
         setIntentHistory((h) => pushIntentHistory(h, intent));
@@ -258,23 +258,25 @@ export function ShopWorkspace() {
 
       if (clarify.length > 0) {
         setSearchData(null);
-        return;
+        return true;
       }
 
       setLoadingMessage("Đang kiểm tra size, tổng tiền cả ship và hạn giao…");
       const activeTemp = parsed.intent.profile_mode === "temp" ? tempProfile : null;
       setRetryAction(() => () => void runSearch(parsed.intent, activeTemp));
       const found = await search(parsed.intent, anonId, activeTemp, signal);
-      if (!isCurrentRequest(reqId, controller)) return;
+      if (!isCurrentRequest(reqId, controller)) return false;
       setSearchData(found);
       setIntent(found.intent);
+      return true;
     } catch (err) {
       if (isAbortError(err) || !isCurrentRequest(reqId, controller)) {
-        return;
+        return false;
       }
       setWorkspaceError(
         buildWorkspaceError(err, "Chưa xử lý được yêu cầu lúc này. Bạn thử lại nhé."),
       );
+      return false;
     } finally {
       if (isCurrentRequest(reqId, controller)) {
         activeRequestRef.current = null;
@@ -387,8 +389,15 @@ export function ShopWorkspace() {
         isBusy={loadingMessage !== null}
         needsClarification={needsClarification}
         currentIntent={intent}
-        onSubmitText={(text, prefetched) => void handleSubmitText(text, prefetched)}
+        speaking={speech.speaking}
+        onSubmitText={handleSubmitText}
         onUserInputStart={stopSpeech}
+        onVoiceSessionEnd={() => {
+          cancelActiveRequest();
+          if (loadingMessage) setSearchData(null);
+          setLoadingMessage(null);
+          stopSpeech();
+        }}
       />
 
       {intent ? (
