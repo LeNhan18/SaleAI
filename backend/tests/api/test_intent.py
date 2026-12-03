@@ -1,3 +1,4 @@
+import json
 from dataclasses import replace
 from threading import BoundedSemaphore
 
@@ -8,6 +9,45 @@ from saleai.config import settings
 from saleai.schemas.shop import IntentRequest, Profile
 from saleai.services import intent
 from tests.core.test_rank import fixture
+
+
+def test_asr_spelling_is_normalized_in_the_existing_single_intent_call(monkeypatch):
+    requests = []
+
+    def reply(system, user, **kwargs):
+        requests.append(json.loads(user))
+        assert system.startswith("v9\n")
+        return {"mode": "new", "intent": {"category": "ao_so_mi", "budget_max_vnd": 459000}}
+
+    monkeypatch.setattr(intent.llm_client, "chat_json", reply)
+    result = intent.parse(
+        IntentRequest(text="  không lấy áo xơ mi size XL trên 459.000đ  "),
+        None, replace(settings, ai_mode="live"),
+    )
+    assert len(requests) == 1
+    assert requests[0]["text"] == "không lấy áo sơ mi size XL trên 459.000đ"
+    assert result.intent.budget_max_vnd == 459000
+
+
+def test_duplicate_unset_model_output_retries_without_losing_budget(monkeypatch):
+    calls = []
+
+    def reply(system, user, **kwargs):
+        calls.append(True)
+        if len(calls) == 1:
+            return {"mode": "delta", "delta": {
+                "set": {"color": "xanh_nhat"}, "unset": ["budget_max_vnd", "budget_max_vnd"],
+            }}
+        return {"mode": "delta", "delta": {"set": {"color": "xanh_nhat"}, "unset": ["deadline"]}}
+
+    monkeypatch.setattr(intent.llm_client, "chat_json", reply)
+    current = fixture("intent_new")["intent"]
+    result = intent.parse(
+        IntentRequest(text="bỏ hạn giao đổi sang xanh nhạt", current=current),
+        None, replace(settings, ai_mode="live"),
+    )
+    assert len(calls) == 2 and set(result.changed_fields) == {"color", "deadline"}
+    assert result.intent.budget_max_vnd == current["budget_max_vnd"]
 
 
 @pytest.mark.parametrize("current", [None, {"category": "ao_so_mi", "color": "trang"}])

@@ -67,6 +67,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Check voice activity and request lifecycle
+        run: |
+          if [ -f components/HandsFreeVoice.tsx ]; then
+            node scripts/test-voice-activity.cjs
+            node scripts/test-voice-turn.cjs
+          fi
+
       - name: Typecheck and build (mock mode)
         env:
           NEXT_PUBLIC_USE_MOCKS: "1"

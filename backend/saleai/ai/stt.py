@@ -7,6 +7,7 @@ from threading import BoundedSemaphore, Lock
 
 from saleai.ai.errors import AIUnavailable, AudioInputError, ServiceBusy
 from saleai.config import Settings
+from saleai.core.transcript import normalize_transcript
 from saleai.schemas.shop import TranscribeResponse
 from saleai.services.intent import DEMO_TEXT
 
@@ -75,17 +76,18 @@ def transcribe(audio: bytes, content_type: str, config: Settings) -> TranscribeR
         if config.stt_stream_provider == "remote":
             from saleai.ai.stt_remote import transcribe_remote
 
-            return transcribe_remote(buffer, media_format, config)
-        duration = _duration(audio)
-        from saleai.ai.stt_zipformer import recognize_zipformer
+            result = transcribe_remote(buffer, media_format, config)
+        else:
+            duration = _duration(audio)
+            from saleai.ai.stt_zipformer import recognize_zipformer
 
-        result = recognize_zipformer(
-            buffer, media_format, config.zipformer_model_dir, lambda text: None, stop_on_endpoint=False,
-        )
-        transcript = result.transcript.strip()
+            result = recognize_zipformer(
+                buffer, media_format, config.zipformer_model_dir, lambda text: None, stop_on_endpoint=False,
+            ).model_copy(update={"duration_ms": round(duration * 1000)})
+        transcript = normalize_transcript(result.transcript)
         if not transcript:
             raise AudioInputError("Chưa nghe rõ lời nói; bạn thử lại nhé.")
-        return TranscribeResponse(transcript=transcript, duration_ms=round(duration * 1000))
+        return TranscribeResponse(transcript=transcript, duration_ms=result.duration_ms)
     except (AudioInputError, AIUnavailable, ServiceBusy):
         raise
     except ImportError:

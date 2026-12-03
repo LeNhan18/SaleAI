@@ -15,6 +15,7 @@ from saleai.ai.intent_schema import ParsedOutput
 from saleai.config import Settings, today
 from saleai.core.delta import apply
 from saleai.core.intent import response
+from saleai.core.transcript import normalize_transcript
 from saleai.schemas.shop import IntentDelta, IntentRequest, IntentResponse, Profile, ShoppingIntent
 
 DEMO_TEXT = "Tìm áo phỏng vấn, dưới 500 nghìn cả ship, nhận trước thứ Hai."
@@ -73,6 +74,7 @@ def _mock(text: str) -> ShoppingIntent | IntentDelta:
 
 
 def parse(request: IntentRequest, profile: Profile | None, config: Settings) -> IntentResponse:
+    request = request.model_copy(update={"text": normalize_transcript(request.text)})
     confirmed, direct_choice = _confirmation(request.text, request.current)
     if direct_choice is not None:
         return response(direct_choice, request.current, profile, today())
@@ -127,6 +129,7 @@ def parse(request: IntentRequest, profile: Profile | None, config: Settings) -> 
             system += (
                 "\nPhản hồi trước chưa hợp lệ. Hãy tạo lại JSON theo schema. "
                 "Nếu đổi giá trị một điều kiện, chỉ đặt khóa đó trong set, tuyệt đối không thêm vào unset. "
+                "Mỗi khóa trong unset chỉ được xuất hiện một lần. "
                 "Khi tìm sản phẩm mới rõ ràng, trả mode=new với intent mới."
             )
             continue

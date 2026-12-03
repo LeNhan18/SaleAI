@@ -2,6 +2,8 @@ from saleai.schemas.shop import IntentDelta, ShoppingIntent
 
 
 def apply(intent: ShoppingIntent, delta: IntentDelta) -> tuple[ShoppingIntent, list[str]]:
+    if len(delta.unset) != len(set(delta.unset)):
+        raise ValueError("Mỗi trường chỉ được bỏ một lần.")
     if set(delta.set) & set(delta.unset):
         raise ValueError("Không thể vừa đặt vừa bỏ cùng một trường.")
     data = intent.model_dump()

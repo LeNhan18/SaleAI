@@ -15,6 +15,21 @@ from saleai.services.intent import DEMO_TEXT
 WEBM = b"\x1aE\xdf\xa3" + b"demo"
 
 
+@pytest.mark.parametrize("provider", ["zipformer", "remote"])
+def test_final_spelling_cleanup_preserves_amount_size_and_negation(monkeypatch, provider):
+    from saleai.ai import stt_remote
+
+    def recognize(*args, **kwargs):
+        return TranscribeResponse(transcript=" không lấy áo xơ mi size XL trên 459.000đ ", duration_ms=1000)
+
+    monkeypatch.setattr(stt, "_duration", lambda audio: 1)
+    monkeypatch.setattr(stt_zipformer, "recognize_zipformer", recognize)
+    monkeypatch.setattr(stt_remote, "transcribe_remote", recognize)
+    result = stt.transcribe(WEBM, "audio/webm", replace(settings, ai_mode="live", stt_stream_provider=provider))
+    assert result.transcript == "không lấy áo sơ mi size XL trên 459.000đ"
+    assert result.duration_ms == 1000
+
+
 def test_mock_voice_and_input_validation(client, tmp_path):
     result = client.post("/shop/transcribe", files={"audio": ("voice.webm", WEBM, "audio/webm")})
     assert result.status_code == 200

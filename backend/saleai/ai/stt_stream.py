@@ -11,6 +11,7 @@ from typing import Any
 from saleai.ai import stt
 from saleai.ai.errors import AIUnavailable, AudioInputError, ServiceBusy
 from saleai.config import Settings
+from saleai.core.transcript import normalize_transcript
 from saleai.schemas.shop import TranscribeResponse
 
 RATE = 16_000
@@ -126,16 +127,22 @@ def recognize(
     slot = stt._slot(config)
     if not slot.acquire(blocking=False):
         raise ServiceBusy(stt.BUSY_MESSAGE)
+
+    def emit(text: str) -> None:
+        partial(normalize_transcript(text))
+
     try:
         if config.stt_stream_provider == "remote":
             from saleai.ai.stt_remote import recognize_remote
 
-            return recognize_remote(audio, media_format, config, partial)
-        if config.stt_stream_provider != "zipformer":
-            raise AIUnavailable("Cấu hình nhận dạng giọng nói chưa hợp lệ.")
-        from saleai.ai.stt_zipformer import recognize_zipformer
+            result = recognize_remote(audio, media_format, config, emit)
+        elif config.stt_stream_provider == "zipformer":
+            from saleai.ai.stt_zipformer import recognize_zipformer
 
-        return recognize_zipformer(audio, media_format, config.zipformer_model_dir, partial)
+            result = recognize_zipformer(audio, media_format, config.zipformer_model_dir, emit)
+        else:
+            raise AIUnavailable("Cấu hình nhận dạng giọng nói chưa hợp lệ.")
+        return result.model_copy(update={"transcript": normalize_transcript(result.transcript)})
     except (AudioInputError, AIUnavailable, ServiceBusy):
         raise
     except ImportError:
