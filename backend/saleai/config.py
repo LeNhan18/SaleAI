@@ -44,6 +44,10 @@ class Settings:
     ocr_provider: str = os.getenv("OCR_PROVIDER", "local")
     ocr_layout_model_dir: str = os.getenv("OCR_LAYOUT_MODEL_DIR", "")
     ocr_vl_model_dir: str = os.getenv("OCR_VL_MODEL_DIR", "")
+    auth_cookie_secure: bool = os.getenv("AUTH_COOKIE_SECURE", "1") != "0"
+    auth_attempts_per_ip: int = int(os.getenv("AUTH_ATTEMPTS_PER_IP", "20"))
+    auth_attempts_per_username: int = int(os.getenv("AUTH_ATTEMPTS_PER_USERNAME", "10"))
+    auth_attempt_window_seconds: int = int(os.getenv("AUTH_ATTEMPT_WINDOW_SECONDS", "600"))
     today: date | None = field(default_factory=_today_override)
 
 
