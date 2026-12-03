@@ -127,12 +127,16 @@ def recognize(
     if not slot.acquire(blocking=False):
         raise ServiceBusy(stt.BUSY_MESSAGE)
     try:
+        if config.stt_stream_provider == "remote":
+            from saleai.ai.stt_remote import recognize_remote
+
+            return recognize_remote(audio, media_format, config, partial)
         if config.stt_stream_provider != "zipformer":
             raise AIUnavailable("Cấu hình nhận dạng giọng nói chưa hợp lệ.")
         from saleai.ai.stt_zipformer import recognize_zipformer
 
         return recognize_zipformer(audio, media_format, config.zipformer_model_dir, partial)
-    except (AudioInputError, AIUnavailable):
+    except (AudioInputError, AIUnavailable, ServiceBusy):
         raise
     except ImportError:
         raise AIUnavailable("Chưa cài bộ nhận giọng nói; hãy gõ yêu cầu.") from None

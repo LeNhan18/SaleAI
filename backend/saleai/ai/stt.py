@@ -64,16 +64,21 @@ def transcribe(audio: bytes, content_type: str, config: Settings) -> TranscribeR
         raise ServiceBusy(BUSY_MESSAGE)
     buffer = None
     try:
-        if config.stt_stream_provider != "zipformer":
+        if config.stt_stream_provider not in {"zipformer", "remote"}:
             raise AIUnavailable("Cấu hình nhận dạng giọng nói chưa hợp lệ.")
-        duration = _duration(audio)
         from saleai.ai.stt_stream import BufferedAudioBuffer
-        from saleai.ai.stt_zipformer import recognize_zipformer
 
         media_format = {"audio/webm": "webm", "audio/ogg": "ogg", "audio/wav": "wav", "audio/x-wav": "wav"}.get(
             mime, "mp4",
         )
         buffer = BufferedAudioBuffer(audio)
+        if config.stt_stream_provider == "remote":
+            from saleai.ai.stt_remote import transcribe_remote
+
+            return transcribe_remote(buffer, media_format, config)
+        duration = _duration(audio)
+        from saleai.ai.stt_zipformer import recognize_zipformer
+
         result = recognize_zipformer(
             buffer, media_format, config.zipformer_model_dir, lambda text: None, stop_on_endpoint=False,
         )
@@ -81,7 +86,7 @@ def transcribe(audio: bytes, content_type: str, config: Settings) -> TranscribeR
         if not transcript:
             raise AudioInputError("Chưa nghe rõ lời nói; bạn thử lại nhé.")
         return TranscribeResponse(transcript=transcript, duration_ms=round(duration * 1000))
-    except (AudioInputError, AIUnavailable):
+    except (AudioInputError, AIUnavailable, ServiceBusy):
         raise
     except ImportError:
         raise AIUnavailable("Chưa cài bộ nhận giọng nói; hãy gõ yêu cầu.") from None

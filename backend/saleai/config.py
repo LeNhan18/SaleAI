@@ -40,6 +40,8 @@ class Settings:
     semantic_matching: bool = os.getenv("SEMANTIC_MATCHING", "0") == "1"
     stt_max_concurrent: int = int(os.getenv("STT_MAX_CONCURRENT", "2"))
     stt_stream_provider: str = os.getenv("STT_STREAM_PROVIDER", "zipformer")
+    stt_remote_base_url: str = os.getenv("STT_REMOTE_BASE_URL", "")
+    stt_api_key: str = field(default_factory=lambda: os.getenv("STT_API_KEY", ""), repr=False)
     zipformer_model_dir: str = os.getenv("ZIPFORMER_MODEL_DIR", "")
     cors_origins: str = os.getenv("CORS_ORIGINS", "")
     rate_limit_per_minute: int = int(os.getenv("RATE_LIMIT_PER_MINUTE", "30"))

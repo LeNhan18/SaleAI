@@ -34,8 +34,22 @@ Hai khóa **AI_MODE** và **SALEAI_CATALOG** bắt buộc được đặt rõ `m
 | `DEMO_MODE` | `0` |
 
 Server EC2 phải kết nối được địa chỉ Tailscale của LLM. Không dùng cài đặt
-STT từ xa cho đến khi backend có adapter tương ứng và API STT được triển khai.
-Các extra/model local vẫn cần cài đặt riêng theo hướng dẫn backend.
+STT từ xa với bản backend cũ chưa có adapter. Khi dùng bản có adapter remote,
+đặt Variables sau, không cần trọng số STT trên EC2:
+
+```dotenv
+BACKEND_EXTRAS=voice-remote,ocr-remote
+STT_STREAM_PROVIDER=remote
+STT_REMOTE_BASE_URL=https://test-ai-ocr.2bsolu.com
+```
+
+Dịch vụ hiện hoạt động không cần key. Nếu bật xác thực `X-API-Key` phía STT,
+thêm Secret `STT_API_KEY`. Backend giữ key, frontend không nhận key này.
+`ZIPFORMER_MODEL_DIR` chỉ dành cho provider local, không cần ở remote.
+Frontend phải dùng client WebSocket để hiện chữ trong lúc nói; UI cũ dùng
+POST vẫn nhận transcript sau khi dừng ghi.
+
+Chi tiết giao thức, giới hạn và kiểm chứng: [REMOTE_STT.md](../backend/REMOTE_STT.md).
 
 ## Khi workflow đang Queued
 

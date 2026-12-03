@@ -36,7 +36,7 @@ jobs:
       - name: Create venv and install dependencies
         run: |
           uv venv --python 3.12.13 .venv
-          uv pip install --python .venv/bin/python -r requirements-dev.txt -e .
+          uv pip install --python .venv/bin/python -r requirements-dev.txt -r requirements-voice-remote.txt -e .
 
       - name: Run pytest and ruff (mock mode)
         env:
@@ -128,6 +128,8 @@ jobs:
           WHISPER_CPU_THREADS: ${{ vars.WHISPER_CPU_THREADS || secrets.WHISPER_CPU_THREADS || '' }}
           STT_MAX_CONCURRENT: ${{ vars.STT_MAX_CONCURRENT || secrets.STT_MAX_CONCURRENT || '' }}
           STT_STREAM_PROVIDER: ${{ vars.STT_STREAM_PROVIDER || secrets.STT_STREAM_PROVIDER || '' }}
+          STT_REMOTE_BASE_URL: ${{ vars.STT_REMOTE_BASE_URL || secrets.STT_REMOTE_BASE_URL || '' }}
+          STT_API_KEY: ${{ secrets.STT_API_KEY }}
           ZIPFORMER_MODEL_DIR: ${{ vars.ZIPFORMER_MODEL_DIR || secrets.ZIPFORMER_MODEL_DIR || '' }}
           CORS_ORIGINS: ${{ vars.CORS_ORIGINS || secrets.CORS_ORIGINS || '' }}
           RATE_LIMIT_PER_MINUTE: ${{ vars.RATE_LIMIT_PER_MINUTE || secrets.RATE_LIMIT_PER_MINUTE || '' }}
@@ -232,6 +234,8 @@ jobs:
           write_kv "$STAGE_LOCAL/backend.env" "WHISPER_CPU_THREADS" "$WHISPER_CPU_THREADS"
           write_kv "$STAGE_LOCAL/backend.env" "STT_MAX_CONCURRENT" "$STT_MAX_CONCURRENT"
           write_kv "$STAGE_LOCAL/backend.env" "STT_STREAM_PROVIDER" "$STT_STREAM_PROVIDER"
+          write_kv "$STAGE_LOCAL/backend.env" "STT_REMOTE_BASE_URL" "$STT_REMOTE_BASE_URL"
+          write_kv "$STAGE_LOCAL/backend.env" "STT_API_KEY" "$STT_API_KEY"
           write_kv "$STAGE_LOCAL/backend.env" "ZIPFORMER_MODEL_DIR" "$ZIPFORMER_MODEL_DIR"
           write_kv "$STAGE_LOCAL/backend.env" "CORS_ORIGINS" "$EFFECTIVE_CORS_ORIGINS"
           write_kv "$STAGE_LOCAL/backend.env" "RATE_LIMIT_PER_MINUTE" "$RATE_LIMIT_PER_MINUTE"

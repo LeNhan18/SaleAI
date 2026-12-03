@@ -27,6 +27,8 @@ dev = ["pytest>=8", "ruff>=0.6", "uvicorn>=0.30", "websockets>=12", "Pillow>=13,
 voice = ["sherpa-onnx>=2.0.3,<3", "av>=16.1,<17", "numpy>=1.26,<3", "websockets>=12"]
 # Alias tương thích cấu hình triển khai trước đây.
 voice-zipformer = ["sherpa-onnx>=2.0.3,<3", "av>=16.1,<17", "numpy>=1.26,<3", "websockets>=12"]
+# Chỉ giải mã/chuyển audio và gọi model ở server khác; không cài Sherpa/Numpy/trọng số.
+voice-remote = ["av>=16.1,<17", "websockets>=17.4,<18"]
 # Tùy chọn: encoder CPU để thêm lý do phong cách, không đổi lọc cứng.
 semantic = ["sentence-transformers>=3,<6"]
 # P1: đọc ảnh bảng size

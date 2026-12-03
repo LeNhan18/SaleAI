@@ -89,6 +89,38 @@ def test_frame_duration_limit_before_any_model_load(monkeypatch):
         stt._duration(WEBM)
 
 
+def test_remote_upload_is_exposed_through_existing_api(client, monkeypatch):
+    from contextlib import asynccontextmanager
+
+    import httpx
+
+    from saleai.ai import stt_audio
+
+    client.app.state.settings = replace(
+        client.app.state.settings, ai_mode="live", stt_stream_provider="remote",
+        stt_remote_base_url="https://stt.invalid",
+    )
+    monkeypatch.setattr(stt_audio, "wav_bytes", lambda *args: (b"synthetic-wav", 5400))
+
+    @asynccontextmanager
+    async def stream(*args, **kwargs):
+        yield httpx.Response(200, stream=httpx.ByteStream(b'{"status":"success","text":"synthetic"}'))
+
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream)
+    response = client.post("/shop/transcribe", files={"audio": ("synthetic.webm", WEBM, "audio/webm")})
+    assert response.status_code == 200
+    assert response.json() == {"transcript": "synthetic", "duration_ms": 5400}
+
+    @asynccontextmanager
+    async def busy(*args, **kwargs):
+        yield httpx.Response(503, stream=httpx.ByteStream(b'{"detail":"private-provider-message"}'))
+
+    monkeypatch.setattr(httpx.AsyncClient, "stream", busy)
+    for _ in range(3):
+        response = client.post("/shop/transcribe", files={"audio": ("synthetic.webm", WEBM, "audio/webm")})
+        assert response.status_code == 503 and response.json()["detail"] == stt.BUSY_MESSAGE
+
+
 def test_concurrency_limit_returns_busy_503_and_releases(monkeypatch, tmp_path):
     from saleai.ai.errors import ServiceBusy
 

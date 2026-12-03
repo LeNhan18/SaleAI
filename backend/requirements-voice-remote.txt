@@ -1,0 +1,3 @@
+# Python: CPython 3.12.13. Runtime + remote STT, no local ASR model.
+-r requirements-runtime.txt
+av==16.1.0
