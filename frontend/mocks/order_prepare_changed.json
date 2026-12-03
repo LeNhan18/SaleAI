@@ -1,0 +1,73 @@
+{
+  "simulated": true,
+  "recheck_status": "changed",
+  "order": {
+    "offer_id": "gio-oxford-xanhnhat",
+    "title": "Sơ mi Oxford tay dài",
+    "shop_name": "Nhà May Gió (HƯ CẤU)",
+    "color_label": "Xanh nhạt",
+    "size": "L",
+    "price_vnd": 419000,
+    "shipping_fee_vnd": 30000,
+    "verified_discount_vnd": 0,
+    "momo_voucher_vnd": 20000,
+    "total_vnd": 429000,
+    "eta_from": "2026-12-05",
+    "eta_to": "2026-12-06",
+    "return_days": 7,
+    "open_url": "https://example.com/saleai-demo/gio-oxford"
+  },
+  "checks": [
+    {
+      "name": "budget",
+      "status": "pass",
+      "reason": "ok",
+      "message": "419.000đ + ship 30.000đ − voucher MoMo 20.000đ = 429.000đ, trong ngân sách 500.000đ",
+      "numbers": {
+        "total_vnd": 429000,
+        "budget_max_vnd": 500000
+      }
+    },
+    {
+      "name": "size",
+      "status": "pass",
+      "reason": "ok",
+      "message": "Size L theo bảng size của shop (số đo áo: ngực 102cm, bạn cần ≥ 100cm)",
+      "numbers": {
+        "size": "L",
+        "need_chest_cm": 100,
+        "row_chest_cm": 102
+      }
+    },
+    {
+      "name": "stock",
+      "status": "pass",
+      "reason": "ok",
+      "message": "Còn 3 áo size L màu xanh nhạt",
+      "numbers": {
+        "size": "L",
+        "stock": 3
+      }
+    },
+    {
+      "name": "delivery",
+      "status": "pass",
+      "reason": "ok",
+      "message": "Dự kiến giao Thứ Bảy–Chủ nhật, kịp trước Thứ Hai",
+      "numbers": {
+        "eta_from": "2026-12-05",
+        "eta_to": "2026-12-06",
+        "deliver_by": "2026-12-06"
+      }
+    },
+    {
+      "name": "color",
+      "status": "pass",
+      "reason": "ok",
+      "message": "Màu xanh nhạt",
+      "numbers": {}
+    }
+  ],
+  "can_pay": true,
+  "note": "Thanh toán MoMo trong bản demo là mô phỏng, không trừ tiền."
+}

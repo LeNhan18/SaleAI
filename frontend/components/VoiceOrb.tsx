@@ -13,26 +13,44 @@ export type VoiceOrbProps = {
   onClick: () => void;
 };
 
-type Point = { x: number; y: number };
+const MAX_SEGMENTS = 72;
+const COMPACT_SEGMENTS = 44;
 
-function traceSmoothClosedBlob(ctx: CanvasRenderingContext2D, points: Point[]) {
-  const len = points.length;
-  if (len < 3) return;
-  const firstMidX = (points[len - 1].x + points[0].x) / 2;
-  const firstMidY = (points[len - 1].y + points[0].y) / 2;
+type PointBuffer = {
+  xs: Float32Array;
+  ys: Float32Array;
+};
+
+function createPointBuffer(): PointBuffer {
+  return {
+    xs: new Float32Array(MAX_SEGMENTS),
+    ys: new Float32Array(MAX_SEGMENTS),
+  };
+}
+
+function traceSmoothClosedBlob(
+  ctx: CanvasRenderingContext2D,
+  buffer: PointBuffer,
+  count: number,
+) {
+  if (count < 3) return;
+  const { xs, ys } = buffer;
+  const firstMidX = (xs[count - 1] + xs[0]) * 0.5;
+  const firstMidY = (ys[count - 1] + ys[0]) * 0.5;
   ctx.beginPath();
   ctx.moveTo(firstMidX, firstMidY);
-  for (let i = 0; i < len; i += 1) {
-    const curr = points[i];
-    const next = points[(i + 1) % len];
-    const midX = (curr.x + next.x) / 2;
-    const midY = (curr.y + next.y) / 2;
-    ctx.quadraticCurveTo(curr.x, curr.y, midX, midY);
+  for (let i = 0; i < count; i += 1) {
+    const nextIdx = i + 1 === count ? 0 : i + 1;
+    const midX = (xs[i] + xs[nextIdx]) * 0.5;
+    const midY = (ys[i] + ys[nextIdx]) * 0.5;
+    ctx.quadraticCurveTo(xs[i], ys[i], midX, midY);
   }
   ctx.closePath();
 }
 
-function buildBlobPoints(
+function fillBlobPoints(
+  buffer: PointBuffer,
+  segments: number,
   cx: number,
   cy: number,
   baseR: number,
@@ -43,30 +61,35 @@ function buildBlobPoints(
   offsetY: number,
   pointerAngle: number | null,
   pointerStrength: number,
-): Point[] {
-  const segments = 84;
-  const pts: Point[] = [];
+) {
+  const { xs, ys } = buffer;
+  const step = (Math.PI * 2) / segments;
+  const hasPointer = pointerAngle !== null && pointerStrength > 0.001;
+  const t1 = time * 1.45 + phase;
+  const t2 = -time * 2.05 + phase * 1.3;
+  const t3 = time * 2.75 - phase * 0.7;
+  const t4 = time * 0.95 + phase * 0.5;
+  const originX = cx + offsetX;
+  const originY = cy + offsetY;
+
   for (let i = 0; i < segments; i += 1) {
-    const theta = (i / segments) * Math.PI * 2;
+    const theta = i * step;
     const wave =
-      0.42 * Math.sin(3 * theta + time * 1.45 + phase) +
-      0.30 * Math.cos(5 * theta - time * 2.05 + phase * 1.3) +
-      0.18 * Math.sin(7 * theta + time * 2.75 - phase * 0.7) +
-      0.10 * Math.cos(2 * theta + time * 0.95 + phase * 0.5);
+      0.42 * Math.sin(3 * theta + t1) +
+      0.30 * Math.cos(5 * theta + t2) +
+      0.18 * Math.sin(7 * theta + t3) +
+      0.10 * Math.cos(2 * theta + t4);
 
     let pointerBulge = 0;
-    if (pointerAngle !== null && pointerStrength > 0.001) {
+    if (hasPointer && pointerAngle !== null) {
       const diff = Math.atan2(Math.sin(theta - pointerAngle), Math.cos(theta - pointerAngle));
       pointerBulge = pointerStrength * Math.exp(-(diff * diff) * 2.2);
     }
 
     const r = baseR * (1 + deform * wave + pointerBulge);
-    pts.push({
-      x: cx + offsetX + Math.cos(theta) * r,
-      y: cy + offsetY + Math.sin(theta) * r,
-    });
+    xs[i] = originX + Math.cos(theta) * r;
+    ys[i] = originY + Math.sin(theta) * r;
   }
-  return pts;
 }
 
 export function VoiceOrb({
@@ -82,9 +105,14 @@ export function VoiceOrb({
   const levelRef = useRef<number>(audioLevel);
   const pointerAngleRef = useRef<number | null>(null);
   const pointerTargetStrengthRef = useRef<number>(0);
+  const redrawTriggerRef = useRef<(() => void) | null>(null);
 
   stateRef.current = state;
   levelRef.current = Math.max(0, Math.min(1, audioLevel));
+
+  useEffect(() => {
+    redrawTriggerRef.current?.();
+  }, [state]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -92,9 +120,15 @@ export function VoiceOrb({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const reducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const motionQuery =
+      typeof window !== "undefined" && typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
+    let reducedMotion = motionQuery?.matches ?? false;
+
+    const backBuf = createPointBuffer();
+    const midBuf = createPointBuffer();
+    const frontBuf = createPointBuffer();
 
     let rafId = 0;
     let time = 0;
@@ -103,16 +137,34 @@ export function VoiceOrb({
     let smoothPointer = 0;
     let smoothSpin = 0;
     let lastTs = performance.now();
+    let lastRenderTs = 0;
+    let isDisposed = false;
 
-    const drawFrame = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTs) / 1000);
-      lastTs = now;
+    const renderFrame = (now: number, force = false) => {
+      if (isDisposed) return;
+
+      if (typeof document !== "undefined" && document.hidden && !force) {
+        rafId = 0;
+        return;
+      }
 
       const curState = stateRef.current;
-      const targetLevel = curState === "listening" ? levelRef.current : 0;
-      smoothLevel += (targetLevel - smoothLevel) * 0.16;
+      // Khi thu nhỏ ở trạng thái done, giảm tần số vẽ (~24fps) để tiết kiệm pin di động.
+      const minIntervalMs = curState === "done" ? 42 : 0;
+      if (!force && minIntervalMs > 0 && now - lastRenderTs < minIntervalMs) {
+        if (!reducedMotion) {
+          rafId = requestAnimationFrame(loop);
+        }
+        return;
+      }
 
-      // Mức biến dạng mượt từ hình tròn (idle/done) sang khối lỏng hữu cơ (listening/processing)
+      const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
+      lastTs = now;
+      lastRenderTs = now;
+
+      const targetLevel = curState === "listening" ? levelRef.current : 0;
+      smoothLevel += (targetLevel - smoothLevel) * 0.18;
+
       const targetDeform =
         curState === "listening"
           ? 0.21 + smoothLevel * 0.24
@@ -128,17 +180,18 @@ export function VoiceOrb({
           : curState === "processing"
             ? 2.4
             : curState === "done"
-              ? 0.7
+              ? 0.65
               : 0.95 + smoothPointer * 0.9;
 
-      smoothDeform += (targetDeform - smoothDeform) * 0.085;
-      smoothPointer += (pointerTargetStrengthRef.current - smoothPointer) * 0.12;
-      if (curState === "processing") {
-        smoothSpin += dt * 1.4;
+      if (reducedMotion) {
+        smoothDeform = curState === "done" ? 0.02 : 0.04;
+        smoothPointer = 0;
       } else {
-        smoothSpin += dt * 0.15;
+        smoothDeform += (targetDeform - smoothDeform) * 0.09;
+        smoothPointer += (pointerTargetStrengthRef.current - smoothPointer) * 0.12;
+        smoothSpin += curState === "processing" ? dt * 1.4 : dt * 0.15;
+        time += dt * targetSpeed;
       }
-      time += dt * targetSpeed;
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const cssW = canvas.clientWidth || 200;
@@ -150,14 +203,18 @@ export function VoiceOrb({
         canvas.height = targetH;
       }
 
+      const isCompact = cssW <= 84;
+      const segments = isCompact ? COMPACT_SEGMENTS : MAX_SEGMENTS;
+
       ctx.save();
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, cssW, cssH);
 
       const cx = cssW / 2;
       const cy = cssH / 2;
-      const breathe =
-        curState === "idle"
+      const breathe = reducedMotion
+        ? 1
+        : curState === "idle"
           ? 1 + Math.sin(time * 1.4) * 0.025
           : curState === "listening"
             ? 1 + smoothLevel * 0.1
@@ -175,7 +232,9 @@ export function VoiceOrb({
       ctx.fill();
 
       // 2. Lớp lỏng nền sau (sâu, đậm, tạo khối 3D phía sau)
-      const backPts = buildBlobPoints(
+      fillBlobPoints(
+        backBuf,
+        segments,
         cx,
         cy,
         baseR * 1.03,
@@ -201,15 +260,19 @@ export function VoiceOrb({
       backGrad.addColorStop(1, "#6E0043");
 
       ctx.save();
-      ctx.shadowColor = "rgba(165, 0, 100, 0.32)";
-      ctx.shadowBlur = baseR * 0.35;
-      traceSmoothClosedBlob(ctx, backPts);
+      if (!isCompact) {
+        ctx.shadowColor = "rgba(165, 0, 100, 0.28)";
+        ctx.shadowBlur = baseR * 0.28;
+      }
+      traceSmoothClosedBlob(ctx, backBuf, segments);
       ctx.fillStyle = backGrad;
       ctx.fill();
       ctx.restore();
 
       // 3. Lớp lỏng chính ở giữa (bồng bềnh, chuyển sắc mượt)
-      const midPts = buildBlobPoints(
+      fillBlobPoints(
+        midBuf,
+        segments,
         cx,
         cy,
         baseR * 0.93,
@@ -234,12 +297,14 @@ export function VoiceOrb({
       midGrad.addColorStop(0.72, "#E83E8C");
       midGrad.addColorStop(1, "#A50064");
 
-      traceSmoothClosedBlob(ctx, midPts);
+      traceSmoothClosedBlob(ctx, midBuf, segments);
       ctx.fillStyle = midGrad;
       ctx.fill();
 
-      // 4. Lớp nếp gấp ánh sáng phía trước (tạo chiều sâu lỏng 3D kiểu màn hình mẫu)
-      const frontPts = buildBlobPoints(
+      // 4. Lớp nếp gấp ánh sáng phía trước (tạo chiều sâu lỏng 3D)
+      fillBlobPoints(
+        frontBuf,
+        segments,
         cx,
         cy,
         baseR * 0.72,
@@ -266,7 +331,7 @@ export function VoiceOrb({
 
       ctx.save();
       ctx.globalCompositeOperation = "screen";
-      traceSmoothClosedBlob(ctx, frontPts);
+      traceSmoothClosedBlob(ctx, frontBuf, segments);
       ctx.fillStyle = frontGrad;
       ctx.fill();
       ctx.restore();
@@ -307,14 +372,76 @@ export function VoiceOrb({
 
       ctx.restore();
 
-      if (!reducedMotion) {
-        rafId = requestAnimationFrame(drawFrame);
+      if (!reducedMotion && !(typeof document !== "undefined" && document.hidden)) {
+        rafId = requestAnimationFrame(loop);
+      } else {
+        rafId = 0;
       }
     };
 
-    rafId = requestAnimationFrame(drawFrame);
+    const loop = (now: number) => {
+      renderFrame(now, false);
+    };
+
+    const scheduleSingleOrLoop = () => {
+      if (isDisposed) return;
+      if (rafId !== 0) return;
+      lastTs = performance.now();
+      rafId = requestAnimationFrame((now) => renderFrame(now, true));
+    };
+
+    redrawTriggerRef.current = () => {
+      if (reducedMotion || rafId === 0) {
+        scheduleSingleOrLoop();
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId !== 0) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        lastTs = performance.now();
+        scheduleSingleOrLoop();
+      }
+    };
+
+    const handleMotionChange = (event: MediaQueryListEvent) => {
+      reducedMotion = event.matches;
+      if (reducedMotion && rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      scheduleSingleOrLoop();
+    };
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(() => {
+        if (reducedMotion || rafId === 0) {
+          scheduleSingleOrLoop();
+        }
+      });
+      resizeObserver.observe(canvas);
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    motionQuery?.addEventListener?.("change", handleMotionChange);
+
+    scheduleSingleOrLoop();
+
     return () => {
-      cancelAnimationFrame(rafId);
+      isDisposed = true;
+      redrawTriggerRef.current = null;
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      resizeObserver?.disconnect();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      motionQuery?.removeEventListener?.("change", handleMotionChange);
     };
   }, []);
 
@@ -337,7 +464,7 @@ export function VoiceOrb({
   const sizeClass = isListening
     ? "h-64 w-64"
     : isDone
-      ? "h-16 w-16"
+      ? "h-16 w-16 min-h-[44px] min-w-[44px]"
       : isProcessing
         ? "h-52 w-52"
         : "h-56 w-56";
@@ -367,12 +494,20 @@ export function VoiceOrb({
         clearPointer();
         onPointerUp();
       }}
+      onContextMenu={(e) => e.preventDefault()}
       onClick={onClick}
       disabled={disabled}
       aria-label={ariaLabel}
       aria-pressed={isListening}
-      className={`relative flex items-center justify-center rounded-full transition-all duration-500 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-80 ${sizeClass}`}
+      className={`relative flex touch-none select-none items-center justify-center rounded-full transition-all duration-500 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-80 ${sizeClass}`}
     >
+      {isListening ? (
+        <span
+          aria-hidden="true"
+          className="orb-halo pointer-events-none absolute inset-3 rounded-full border-2 border-teal-300/60"
+        />
+      ) : null}
+
       <canvas
         ref={canvasRef}
         aria-hidden="true"

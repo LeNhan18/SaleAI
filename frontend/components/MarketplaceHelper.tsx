@@ -24,6 +24,8 @@ type CandidateDraft = {
 
 const MAX_CANDIDATES = 5;
 
+const INITIAL_DRAFT: CandidateDraft = { id: 1, url: "", priceText: "", shipText: "" };
+
 function parseVndInput(raw: string): number | null {
   const digits = raw.replace(/\D/g, "");
   if (!digits) return null;
@@ -45,9 +47,7 @@ export function MarketplaceHelper({ intent }: MarketplaceHelperProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [drafts, setDrafts] = useState<CandidateDraft[]>([
-    { id: 1, url: "", priceText: "", shipText: "" },
-  ]);
+  const [drafts, setDrafts] = useState<CandidateDraft[]>([INITIAL_DRAFT]);
 
   useEffect(() => {
     if (!open) return;
@@ -99,8 +99,22 @@ export function MarketplaceHelper({ intent }: MarketplaceHelperProps) {
   function removeDraftRow(id: number) {
     setDrafts((prev) => {
       const next = prev.filter((d) => d.id !== id);
-      return next.length > 0 ? next : [{ id: 1, url: "", priceText: "", shipText: "" }];
+      return next.length > 0 ? next : [{ ...INITIAL_DRAFT }];
     });
+  }
+
+  function clearAllDrafts() {
+    setDrafts([{ ...INITIAL_DRAFT }]);
+    setError(null);
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            candidates: [],
+            recommended_index: null,
+          }
+        : null,
+    );
   }
 
   function updateDraft(id: number, patch: Partial<CandidateDraft>) {
@@ -144,6 +158,13 @@ export function MarketplaceHelper({ intent }: MarketplaceHelperProps) {
 
   const shopeeDest = data?.destinations.find((d) => d.marketplace === "shopee");
   const tiktokDest = data?.destinations.find((d) => d.marketplace === "tiktok_shop");
+  const hasAnyInputOrResults =
+    drafts.length > 1 ||
+    drafts.some(
+      (d) =>
+        d.url.trim().length > 0 || d.priceText.trim().length > 0 || d.shipText.trim().length > 0,
+    ) ||
+    (data !== null && data.candidates.length > 0);
 
   return (
     <section
@@ -210,7 +231,7 @@ export function MarketplaceHelper({ intent }: MarketplaceHelperProps) {
               </div>
 
               {data.search_term ? (
-                <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-1.5 text-xs text-slate-700">
                   <span className="truncate">
                     Từ khoá tìm trên TikTok Shop:{" "}
                     <strong className="text-slate-900">{data.search_term}</strong>
@@ -218,7 +239,7 @@ export function MarketplaceHelper({ intent }: MarketplaceHelperProps) {
                   <button
                     type="button"
                     onClick={() => void handleCopySearchTerm(data.search_term)}
-                    className="min-h-[36px] shrink-0 rounded-lg border border-teal-200 bg-white px-2.5 font-semibold text-teal-800 hover:bg-teal-50"
+                    className="inline-flex min-h-[44px] shrink-0 items-center rounded-lg border border-teal-200 bg-white px-3 font-semibold text-teal-800 hover:bg-teal-50"
                   >
                     {copied ? "Đã sao chép" : "Sao chép"}
                   </button>
@@ -229,19 +250,46 @@ export function MarketplaceHelper({ intent }: MarketplaceHelperProps) {
 
           {/* Form dán link & nhập giá/ship */}
           <form onSubmit={(e) => void handleCompare(e)} className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">
                 So sánh link bạn chọn (tối đa 5)
               </h3>
-              {drafts.length < MAX_CANDIDATES ? (
-                <button
-                  type="button"
-                  onClick={addDraftRow}
-                  className="min-h-[36px] rounded-lg px-2 text-xs font-bold text-teal-700 hover:bg-teal-50"
-                >
-                  + Thêm link
-                </button>
-              ) : null}
+              <div className="flex items-center gap-1.5">
+                {hasAnyInputOrResults ? (
+                  <button
+                    type="button"
+                    onClick={clearAllDrafts}
+                    className="inline-flex min-h-[44px] items-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 hover:bg-slate-100"
+                  >
+                    Xoá danh sách
+                  </button>
+                ) : null}
+                {drafts.length < MAX_CANDIDATES ? (
+                  <button
+                    type="button"
+                    onClick={addDraftRow}
+                    className="inline-flex min-h-[44px] items-center rounded-xl border border-teal-200 bg-teal-50/70 px-3 text-xs font-bold text-teal-800 hover:bg-teal-100"
+                  >
+                    + Thêm link
+                  </button>
+                ) : null}
+              </div>
+            </div>
+
+            {/* Gợi ý định dạng link hợp lệ */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/90 px-3 py-2 text-xs leading-relaxed text-slate-600">
+              <p className="font-semibold text-slate-700">Định dạng link hợp lệ (bắt đầu bằng https://):</p>
+              <p className="mt-0.5">
+                • Shopee: <span className="font-mono text-[11px] text-slate-800">shopee.vn</span>,{" "}
+                <span className="font-mono text-[11px] text-slate-800">s.shopee.vn</span>,{" "}
+                <span className="font-mono text-[11px] text-slate-800">vn.shp.ee</span>
+              </p>
+              <p>
+                • TikTok Shop:{" "}
+                <span className="font-mono text-[11px] text-slate-800">shop.tiktok.com</span>,{" "}
+                <span className="font-mono text-[11px] text-slate-800">vt.tiktok.com</span>,{" "}
+                <span className="font-mono text-[11px] text-slate-800">vm.tiktok.com</span>
+              </p>
             </div>
 
             <div className="space-y-2.5">
@@ -256,9 +304,9 @@ export function MarketplaceHelper({ intent }: MarketplaceHelperProps) {
                       <button
                         type="button"
                         onClick={() => removeDraftRow(row.id)}
-                        className="min-h-[32px] rounded-lg px-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                        className="inline-flex min-h-[44px] items-center rounded-lg px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
                       >
-                        Xoá
+                        Xoá dòng
                       </button>
                     ) : null}
                   </div>
@@ -267,7 +315,7 @@ export function MarketplaceHelper({ intent }: MarketplaceHelperProps) {
                     type="url"
                     value={row.url}
                     onChange={(e) => updateDraft(row.id, { url: e.target.value })}
-                    placeholder="Dán link sản phẩm Shopee hoặc TikTok Shop…"
+                    placeholder="https://shopee.vn/... hoặc https://vt.tiktok.com/..."
                     aria-label={`Link sản phẩm mẫu ${idx + 1}`}
                     className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
                   />
@@ -318,11 +366,11 @@ export function MarketplaceHelper({ intent }: MarketplaceHelperProps) {
           {/* Kết quả so sánh từ backend */}
           {data && data.candidates.length > 0 ? (
             <div className="space-y-2.5 pt-1">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">
                   Kết quả so sánh
                 </h3>
-                <span className="text-xs font-medium text-slate-500">
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
                   Theo giá và phí ship bạn nhập
                 </span>
               </div>
@@ -330,6 +378,8 @@ export function MarketplaceHelper({ intent }: MarketplaceHelperProps) {
               {data.candidates.map((cand, idx) => {
                 const isRecommended = data.recommended_index === idx;
                 const mpName = marketplaceLabel(cand.marketplace);
+                const linkKindLabel =
+                  cand.link_kind === "shared_link" ? "Link chia sẻ" : "Trang sản phẩm";
                 const statusBadge =
                   cand.budget_status === "pass"
                     ? {
@@ -356,9 +406,12 @@ export function MarketplaceHelper({ intent }: MarketplaceHelperProps) {
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-sm font-bold text-slate-900">
                           Mẫu #{idx + 1} · {mpName}
+                        </span>
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
+                          {linkKindLabel}
                         </span>
                         {isRecommended ? (
                           <span className="rounded-full bg-teal-700 px-2.5 py-0.5 text-xs font-bold text-white">
