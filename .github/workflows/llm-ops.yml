@@ -1,0 +1,105 @@
+name: Diagnose and repair LLM connection
+
+on:
+  push:
+    branches: [feat/backend-codex]
+    paths:
+      - .github/workflows/llm-ops.yml
+      - backend/scripts/llm_connection_ops.py
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Operation on the SaleAI application server
+        type: choice
+        options: [diagnose, prepare-tunnel, start-tunnel]
+        default: diagnose
+
+permissions:
+  contents: read
+
+concurrency:
+  group: saleai-llm-operations
+  cancel-in-progress: false
+
+jobs:
+  connection:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run bounded diagnostics or install the restricted SSH relay
+        env:
+          OPERATION: ${{ inputs.operation || vars.LLM_OPS_ACTION || 'diagnose' }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER || vars.EC2_USER || 'ubuntu' }}
+          EC2_SSH_PORT: ${{ vars.EC2_SSH_PORT || secrets.EC2_SSH_PORT || '22' }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_SSH_KNOWN_HOSTS: ${{ secrets.EC2_SSH_KNOWN_HOSTS || vars.EC2_SSH_KNOWN_HOSTS }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL || secrets.LLM_BASE_URL }}
+          LLM_MODEL_NAME: ${{ vars.LLM_MODEL_NAME || secrets.LLM_MODEL_NAME || 'qwen3.5-9b' }}
+          LLM_SSH_HOST_KEY: ${{ vars.LLM_SSH_HOST_KEY }}
+        shell: python
+        run: |
+          import os
+          import pathlib
+          import re
+          import shlex
+          import subprocess
+          import sys
+          import tempfile
+
+          operation = os.environ["OPERATION"]
+          if operation not in {"diagnose", "prepare-tunnel", "start-tunnel"}:
+              sys.exit("Invalid operations mode")
+          host, user = os.environ["EC2_HOST"], os.environ["EC2_USER"]
+          port = os.environ["EC2_SSH_PORT"]
+          if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", host):
+              sys.exit("Invalid EC2 host")
+          if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]*", user):
+              sys.exit("Invalid EC2 user")
+          if not port.isdecimal() or not 1 <= int(port) <= 65535:
+              sys.exit("Invalid EC2 SSH port")
+          if not os.environ["EC2_SSH_KEY"].strip():
+              sys.exit("Missing EC2 SSH key")
+          with tempfile.TemporaryDirectory(prefix="saleai-llm-ops-") as directory:
+              key = pathlib.Path(directory) / "key"
+              key.write_text(os.environ["EC2_SSH_KEY"].replace("\r", "").rstrip() + "\n")
+              key.chmod(0o600)
+              ssh = ["ssh", "-i", str(key), "-p", port, "-o", "IdentitiesOnly=yes",
+                     "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
+                     "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3"]
+              known = os.environ.get("EC2_SSH_KNOWN_HOSTS", "").strip()
+              if known:
+                  hosts = pathlib.Path(directory) / "known_hosts"
+                  hosts.write_text(known.replace("\r", "") + "\n")
+                  hosts.chmod(0o600)
+                  ssh += ["-o", "StrictHostKeyChecking=yes", "-o", "UserKnownHostsFile=" + str(hosts)]
+              else:
+                  ssh += ["-o", "StrictHostKeyChecking=accept-new"]
+              ssh += [user + "@" + host]
+              created = subprocess.run(ssh + ["umask 077; mktemp -d /tmp/saleai-llm-ops.XXXXXXXXXXXX"],
+                                       capture_output=True, text=True, timeout=30)
+              stage = created.stdout.strip()
+              if created.returncode or not re.fullmatch(r"/tmp/saleai-llm-ops\.[A-Za-z0-9]{12}", stage):
+                  sys.exit("Cannot create protected remote staging directory")
+              remote = stage + "/ops.py"
+              script = pathlib.Path("backend/scripts/llm_connection_ops.py").read_bytes()
+              command = "umask 077; cat > " + shlex.quote(remote)
+              args = ["sudo", "-n", "python3", remote, operation,
+                      "--base-url", os.environ["LLM_BASE_URL"],
+                      "--model", os.environ["LLM_MODEL_NAME"]]
+              if operation == "start-tunnel":
+                  args += ["--host-key", os.environ["LLM_SSH_HOST_KEY"]]
+              try:
+                  uploaded = subprocess.run(ssh + [command], input=script, timeout=45)
+                  if uploaded.returncode:
+                      sys.exit(uploaded.returncode)
+                  if operation == "prepare-tunnel":
+                      diagnostic = args.copy()
+                      diagnostic[4] = "diagnose"
+                      subprocess.run(ssh + [shlex.join(diagnostic)], timeout=30)
+                  result = subprocess.run(ssh + [shlex.join(args)], timeout=150)
+              finally:
+                  cleanup = "rm -f -- " + shlex.quote(remote) + " && rmdir -- " + shlex.quote(stage)
+                  subprocess.run(ssh + [cleanup], timeout=20)
+              sys.exit(result.returncode)
