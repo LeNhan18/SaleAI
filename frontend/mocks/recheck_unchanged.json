@@ -17,6 +17,7 @@
       "price_vnd": 399000,
       "shipping_fee_vnd": 30000,
       "verified_discount_vnd": 0,
+      "momo_voucher_vnd": 20000,
       "eta_from": "2026-12-05",
       "eta_to": "2026-12-06",
       "stock_by_size": {
@@ -56,16 +57,16 @@
       "source": "mock_catalog",
       "checked_at": "2026-12-04T20:47:05+07:00"
     },
-    "total_vnd": 429000,
+    "total_vnd": 409000,
     "recommended_size": "L",
     "checks": [
       {
         "name": "budget",
         "status": "pass",
         "reason": "ok",
-        "message": "399.000đ + ship 30.000đ = 429.000đ, trong ngân sách 500.000đ",
+        "message": "399.000đ + ship 30.000đ − voucher MoMo 20.000đ = 409.000đ, trong ngân sách 500.000đ",
         "numbers": {
-          "total_vnd": 429000,
+          "total_vnd": 409000,
           "budget_max_vnd": 500000
         }
       },
@@ -116,7 +117,7 @@
       "Đánh giá 4,8★ (312)",
       "Đổi trả 7 ngày"
     ],
-    "summary": "Mẫu này 429.000đ cả ship, size L theo bảng size của shop, dự kiến giao Chủ nhật."
+    "summary": "Mẫu này 409.000đ cả ship, size L theo bảng size của shop, dự kiến giao Chủ nhật."
   },
   "open_url": "https://example.com/saleai-demo/gio-oxford",
   "checked_at": "2026-12-04T20:47:05+07:00"
