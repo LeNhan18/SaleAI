@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { getHealth, IS_MOCK_MODE, isAbortError } from "@/lib/api";
 import { SaleMascot } from "./SaleMascot";
+import { useAccount } from "./AccountProvider";
 
 type ConnectionBadge =
   | { label: string; title: string; dotClass: string; pillClass: string }
@@ -18,6 +19,7 @@ const MOCK_BADGE: NonNullable<ConnectionBadge> = {
 };
 
 export function AppHeader() {
+  const account = useAccount();
   const pathname = usePathname();
   const [liveBadge, setLiveBadge] = useState<ConnectionBadge>(null);
 
@@ -61,7 +63,7 @@ export function AppHeader() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-pink-100 bg-white/95 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-lg items-center justify-between gap-1.5 px-3 sm:gap-2 sm:px-4">
+      <div className="mx-auto flex min-h-14 max-w-lg flex-wrap items-center justify-between gap-1.5 px-3 py-1 sm:gap-2 sm:px-4">
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           <Link
             href="/"
@@ -105,6 +107,12 @@ export function AppHeader() {
           >
             Hồ sơ
           </Link>
+          <Link href="/account" aria-current={pathname === "/account" ? "page" : undefined}
+            className="inline-flex min-h-[44px] max-w-[112px] items-center rounded-full bg-pink-50 px-3 text-xs font-semibold text-pink-900 sm:text-sm">
+            <span className="truncate">{account.user?.username ?? "Tài khoản"}</span>
+          </Link>
+          {account.user ? <button type="button" onClick={() => void account.logout().catch(() => {})}
+            className="inline-flex min-h-[44px] items-center rounded-full px-2 text-xs font-semibold text-slate-700">Đăng xuất</button> : null}
         </nav>
       </div>
     </header>

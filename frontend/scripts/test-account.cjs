@@ -1,0 +1,92 @@
+// Regression cho session/CSRF/đổi owner. Không gọi mạng, không ghi credential hoặc dữ liệu cá nhân.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const ts = require('typescript');
+const { webcrypto } = require('node:crypto');
+const root = path.resolve(__dirname, '..');
+const user = (id) => ({ id, username: `test_${id}`, created_at: '2026-01-01T00:00:00Z' });
+const session = (id) => ({ user: id ? user(id) : null, csrf_token: id ? `csrf-${id}` : null });
+const deferred = () => { let resolve; const promise = new Promise(r => resolve = r); return { promise, resolve }; };
+const response = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+function harness(mock = false) {
+  const cache = new Map(), calls = [];
+  let handler = () => response(session(null)), deadlineHook = null;
+  const context = vm.createContext({ console, Headers, Response, DOMException, AbortController, TextEncoder, URL, Intl, setTimeout: (fn, ms) => deadlineHook ? deadlineHook(fn, ms) : setTimeout(fn, ms), clearTimeout, structuredClone,
+    crypto: webcrypto, process: { env: { NEXT_PUBLIC_API_URL: 'https://api.example.test', NEXT_PUBLIC_USE_MOCKS: mock ? '1' : '0' } },
+    fetch: async (url, init) => { calls.push({ path: new URL(url).pathname, init }); return handler(new URL(url).pathname, init); } });
+  function load(filename) {
+    let resolved = filename;
+    if (!path.extname(resolved)) resolved += '.ts';
+    if (cache.has(resolved)) return cache.get(resolved).exports;
+    if (resolved.endsWith('.json')) return JSON.parse(fs.readFileSync(resolved, 'utf8'));
+    const module = { exports: {} }; cache.set(resolved, module);
+    const compiled = ts.transpileModule(fs.readFileSync(resolved, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
+    const requireLocal = (name) => load(name.startsWith('@/') ? path.join(root, name.slice(2)) : path.resolve(path.dirname(resolved), name));
+    vm.runInContext(`(function(require,module,exports){${compiled}\n})`, context, { filename: resolved })(requireLocal, module, module.exports);
+    return module.exports;
+  }
+  return { load: name => load(path.join(root, 'lib', name)), calls, setHandler: fn => { handler = fn; }, setDeadline: fn => { deadlineHook = fn; } };
+}
+const intent = { category: 'ao_so_mi', occasion: null, keywords: [], color: 'trang', budget_max_vnd: 500000, deadline: null, deliver_by: null, fit: null, material_avoid: [], profile_mode: 'self', save_profile: false, inferred_fields: [] };
+const profile = { anon_id: '10000000-0000-4000-8000-000000000000', measurements: { chest_cm: 90, waist_cm: null, shoulder_cm: null, height_cm: 170, weight_kg: 60 }, fit_pref: 'regular', region: null, default_budget_vnd: null, updated_at: null };
+const flush = async (condition) => { for (let i = 0; i < 30 && !condition(); i++) await Promise.resolve(); assert.ok(condition()); };
+(async () => {
+  let passed = 0;
+  const h = harness(), auth = h.load('session'), api = h.load('api'), account = h.load('account');
+  const boot = deferred(); h.setHandler(() => boot.promise);
+  const pending = [auth.getSession(), auth.getSession(), auth.getSession()];
+  await flush(() => h.calls.length === 1); boot.resolve(response(session(null))); await Promise.all(pending);
+  assert.equal(h.calls.length, 1); passed++;
+  h.setHandler(() => response(session('a'))); await auth.authenticate('register', 'test_a', 'synthetic-password');
+  const login = h.calls.at(-1); assert.equal(login.init.credentials, 'include'); assert.equal(login.init.headers.get('X-SaleAI-Client'), 'web'); assert.equal(login.init.headers.get('Content-Type'), 'application/json'); passed++;
+  h.setHandler(() => response({ balance_vnd: 0, currency: 'VND', source: 'self_reported', updated_at: null }));
+  await account.saveBalance(0); assert.equal(h.calls.at(-1).init.headers.get('X-CSRF-Token'), 'csrf-a'); assert.equal(h.calls.at(-1).init.credentials, 'include'); passed++;
+  let count = h.calls.length;
+  const oldBalance = account.saveBalance(123).then(() => false, e => e.name === 'AbortError');
+  auth.invalidateSession(); assert.equal(await oldBalance, true); assert.equal(h.calls.length, count); passed++;
+  h.setHandler(() => response(session('a'))); await auth.authenticate('login', 'test_a', 'synthetic-password');
+  count = h.calls.length;
+  const oldRequest = api.request('/account/balance', { method: 'PUT', body: '{}' }).then(() => false, e => e.name === 'AbortError');
+  auth.invalidateSession(); assert.equal(await oldRequest, true); assert.equal(h.calls.length, count); passed++;
+  h.setHandler(() => response(session('a'))); await auth.authenticate('login', 'test_a', 'synthetic-password');
+  count = h.calls.length;
+  const oldProfile = api.saveProfile(profile).then(() => false, e => e.name === 'AbortError');
+  await Promise.resolve(); auth.invalidateSession(); h.setHandler(() => response(session('b'))); await auth.authenticate('login', 'test_b', 'synthetic-password');
+  assert.equal(await oldProfile, true); assert.equal(h.calls.filter(c => c.path === '/account/profile' && c.init.method === 'PUT').length, 0); passed++;
+  const delayed = deferred(); h.setHandler(() => delayed.promise);
+  const read = account.getBalance().then(() => false, e => e.name === 'AbortError');
+  await flush(() => h.calls.at(-1).path === '/account/balance'); auth.invalidateSession(); delayed.resolve(response({ balance_vnd: 456 })); assert.equal(await read, true); passed++;
+  const lateLogin = deferred(); h.setHandler(p => p === '/auth/login' ? lateLogin.promise : response(session(null)));
+  const late = auth.authenticate('login', 'test_a', 'synthetic-password').then(() => false, e => e.name === 'AbortError');
+  const ending = auth.logout(); lateLogin.resolve(response(session('a'))); await ending;
+  assert.equal(await late, true); assert.equal(auth.getSessionSnapshot().user, null); assert.equal(h.calls.at(-1).init.headers.get('X-CSRF-Token'), 'csrf-a'); passed++;
+  h.setHandler(() => response(session('a'))); await auth.authenticate('login', 'test_a', 'synthetic-password');
+  h.setHandler(() => response({ detail: 'expired' }, 401)); await assert.rejects(account.getBalance()); assert.equal(auth.getSessionSnapshot().user, null); passed++;
+  const m = harness(true), ma = m.load('session'), mc = m.load('account'), mockApi = m.load('api');
+  await ma.getSession(); await ma.authenticate('register', 'sample_a', 'synthetic-password');
+  await mc.saveBalance(1000); await mockApi.saveProfile(profile);
+  const key = webcrypto.randomUUID(); await mockApi.search(intent, profile.anon_id, null, undefined, key); await mockApi.search(intent, profile.anon_id, null, undefined, key);
+  assert.equal((await mc.getSearchHistory()).items.length, 1); passed++;
+  await mockApi.prepareOrder('mock-1', intent, profile.anon_id, 'M'); const purchase = (await mc.getPurchases()).items[0];
+  await mc.markPurchased(purchase.id, 100); assert.equal((await mc.getBalance()).balance_vnd, 1000); passed++;
+  await ma.logout(); await ma.authenticate('register', 'sample_b', 'synthetic-password');
+  assert.equal((await mc.getAccountProfile()).measurements.chest_cm, null); assert.equal((await mc.getBalance()).balance_vnd, null); assert.equal((await mc.getSearchHistory()).items.length, 0); passed++;
+  await ma.logout(); await ma.authenticate('login', 'sample_a', 'synthetic-password');
+  assert.equal((await mockApi.getProfile(profile.anon_id)).measurements.chest_cm, 90); assert.equal((await mc.getPurchases()).items[0].state, 'self_reported_purchased');
+  await assert.rejects(mc.deleteAccount('wrong-password-value')); assert.ok(ma.getSessionSnapshot().user); assert.equal(m.calls.length, 0); passed++;
+  const form = m.load('accountForms'); assert.equal(form.readVndInput('0'), 0); assert.equal(form.readVndInput('', true), null);
+  for (const raw of ['-1', '1.5', '1e6', '1,000', '1000000000000001']) assert.throws(() => form.readVndInput(raw)); passed++;
+  let changes = 0; const unsubscribe = ma.subscribeAuthChanges(() => changes++);
+  const stableEpoch = ma.getSessionSnapshot().epoch; await ma.getSession(true); assert.equal(ma.getSessionSnapshot().epoch, stableEpoch);
+  const refresh = ma.refreshPeerSession(); assert.equal(ma.getSessionSnapshot().status, 'loading'); assert.equal(ma.getSessionSnapshot().user, null); await refresh;
+  assert.ok(ma.getSessionSnapshot().epoch > stableEpoch); assert.equal(changes, 0); await ma.logout(); assert.equal(changes, 1); unsubscribe(); passed++;
+  const timeoutHarness = harness(), timeoutAuth = timeoutHarness.load('session');
+  timeoutHarness.setDeadline((fn, ms) => { assert.equal(ms, 15000); return setTimeout(fn, 5); });
+  timeoutHarness.setHandler(() => new Promise(() => {})); await assert.rejects(timeoutAuth.getSession());
+  assert.equal(timeoutAuth.getSessionSnapshot().status, 'error'); assert.equal(timeoutAuth.getSessionSnapshot().user, null); passed++;
+  timeoutHarness.setHandler(() => ({ ok: true, json: () => new Promise(() => {}) })); await assert.rejects(timeoutAuth.getSession(true));
+  assert.equal(timeoutAuth.getSessionSnapshot().status, 'error'); passed++;
+  console.log(`account/session: ${passed} checks passed`);
+})().catch(error => { console.error(error); process.exitCode = 1; });

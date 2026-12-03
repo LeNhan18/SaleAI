@@ -17,6 +17,7 @@ import { LoadingState } from "@/components/LoadingState";
 import { SaleMascot } from "@/components/SaleMascot";
 import { SizeChartOcrCard } from "@/components/SizeChartOcrCard";
 import { FIT_LABELS } from "@/lib/labels";
+import { useAccount } from "@/components/AccountProvider";
 
 type FormFields = {
   chest_cm: string;
@@ -88,6 +89,7 @@ function formatProfileError(err: unknown, fallback: string): string {
 }
 
 export default function ProfilePage() {
+  const account = useAccount();
   const [form, setForm] = useState<FormFields>(EMPTY_FORM);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -158,12 +160,12 @@ export default function ProfilePage() {
     try {
       const anonId = getAnonId();
       await deleteProfile(anonId);
-      resetAnonId();
-      setForm(EMPTY_FORM);
+      if (!account.user) resetAnonId();
+      setForm(account.user ? { ...EMPTY_FORM, region: "" } : EMPTY_FORM);
       setConfirmDelete(false);
       setNotice({
         kind: "success",
-        text: "Đã xoá toàn bộ dữ liệu hồ sơ và tạo mã phiên mới.",
+        text: account.user ? "Đã xóa hồ sơ số đo của tài khoản. Tài khoản và lịch sử vẫn được giữ." : "Đã xoá toàn bộ dữ liệu hồ sơ và tạo mã phiên mới.",
       });
     } catch (err) {
       setNotice({
@@ -225,6 +227,7 @@ export default function ProfilePage() {
       <div className="flex items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-extrabold text-slate-900">Hồ sơ số đo của tôi</h1>
+          <p className="text-xs font-semibold text-teal-800">{account.user ? `Lưu riêng trong tài khoản ${account.user.username}` : "Hồ sơ khách trên thiết bị này — đăng nhập để lưu theo tài khoản"}</p>
           <p className="mt-0.5 text-sm text-slate-600">
             Dùng để so trực tiếp với bảng size từng shop, không đoán theo S/M/L chung.
           </p>
@@ -463,7 +466,7 @@ export default function ProfilePage() {
       <section className="rounded-2xl border border-rose-200 bg-white p-4 shadow-sm">
         <h2 className="text-sm font-bold text-rose-900">Quyền riêng tư &amp; dữ liệu</h2>
         <p className="mt-1 text-sm text-slate-600">
-          SaleAI không yêu cầu đăng ký tài khoản. Bạn có thể xoá toàn bộ số đo đã lưu bất kỳ lúc
+          {account.user ? "Hồ sơ này chỉ thuộc tài khoản đang đăng nhập. Bạn có thể xóa toàn bộ số đo bất kỳ lúc" : "SaleAI không yêu cầu đăng ký tài khoản. Bạn có thể xoá toàn bộ số đo đã lưu bất kỳ lúc"}
           nào.
         </p>
 
@@ -473,12 +476,12 @@ export default function ProfilePage() {
             onClick={() => setConfirmDelete(true)}
             className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-800 transition hover:bg-rose-100"
           >
-            Xoá toàn bộ dữ liệu
+            {account.user ? "Xóa số đo tài khoản" : "Xoá toàn bộ dữ liệu"}
           </button>
         ) : (
           <div className="mt-3 rounded-xl border border-rose-300 bg-rose-50 p-3">
             <p className="text-sm font-semibold text-rose-950">
-              Bạn chắc chắn muốn xoá toàn bộ số đo và mã phiên hiện tại?
+              {account.user ? "Bạn chắc chắn muốn xóa số đo đã lưu trong tài khoản?" : "Bạn chắc chắn muốn xoá toàn bộ số đo và mã phiên hiện tại?"}
             </p>
             <div className="mt-2.5 grid grid-cols-2 gap-2">
               <button
