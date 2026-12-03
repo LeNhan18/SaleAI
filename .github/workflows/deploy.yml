@@ -129,10 +129,6 @@ jobs:
           LLM_MAX_CONCURRENT: ${{ vars.LLM_MAX_CONCURRENT || secrets.LLM_MAX_CONCURRENT || '' }}
           LLM_DISABLE_THINKING: ${{ vars.LLM_DISABLE_THINKING || secrets.LLM_DISABLE_THINKING || '' }}
           LLM_STRUCTURED_MODE: ${{ vars.LLM_STRUCTURED_MODE || secrets.LLM_STRUCTURED_MODE || '' }}
-          WHISPER_MODEL: ${{ vars.WHISPER_MODEL || secrets.WHISPER_MODEL || '' }}
-          WHISPER_DEVICE: ${{ vars.WHISPER_DEVICE || secrets.WHISPER_DEVICE || '' }}
-          WHISPER_COMPUTE_TYPE: ${{ vars.WHISPER_COMPUTE_TYPE || secrets.WHISPER_COMPUTE_TYPE || '' }}
-          WHISPER_CPU_THREADS: ${{ vars.WHISPER_CPU_THREADS || secrets.WHISPER_CPU_THREADS || '' }}
           STT_MAX_CONCURRENT: ${{ vars.STT_MAX_CONCURRENT || secrets.STT_MAX_CONCURRENT || '' }}
           STT_STREAM_PROVIDER: ${{ vars.STT_STREAM_PROVIDER || secrets.STT_STREAM_PROVIDER || '' }}
           STT_REMOTE_BASE_URL: ${{ vars.STT_REMOTE_BASE_URL || secrets.STT_REMOTE_BASE_URL || '' }}
@@ -235,10 +231,6 @@ jobs:
           write_kv "$STAGE_LOCAL/backend.env" "LLM_MAX_CONCURRENT" "$LLM_MAX_CONCURRENT"
           write_kv "$STAGE_LOCAL/backend.env" "LLM_DISABLE_THINKING" "$LLM_DISABLE_THINKING"
           write_kv "$STAGE_LOCAL/backend.env" "LLM_STRUCTURED_MODE" "$LLM_STRUCTURED_MODE"
-          write_kv "$STAGE_LOCAL/backend.env" "WHISPER_MODEL" "$WHISPER_MODEL"
-          write_kv "$STAGE_LOCAL/backend.env" "WHISPER_DEVICE" "$WHISPER_DEVICE"
-          write_kv "$STAGE_LOCAL/backend.env" "WHISPER_COMPUTE_TYPE" "$WHISPER_COMPUTE_TYPE"
-          write_kv "$STAGE_LOCAL/backend.env" "WHISPER_CPU_THREADS" "$WHISPER_CPU_THREADS"
           write_kv "$STAGE_LOCAL/backend.env" "STT_MAX_CONCURRENT" "$STT_MAX_CONCURRENT"
           write_kv "$STAGE_LOCAL/backend.env" "STT_STREAM_PROVIDER" "$STT_STREAM_PROVIDER"
           write_kv "$STAGE_LOCAL/backend.env" "STT_REMOTE_BASE_URL" "$STT_REMOTE_BASE_URL"
@@ -387,6 +379,8 @@ jobs:
             EXTRAS="dev"
           fi
           uv pip install --python .venv/bin/python -e ".[${EXTRAS}]"
+          # Remove the obsolete ASR package from an existing application venv.
+          uv pip uninstall --python .venv/bin/python faster-whisper
 
           # Ensure SQLite parent directory exists (subshell avoids leaking backend secrets to later steps / PM2 daemon)
           (

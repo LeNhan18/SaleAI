@@ -18,7 +18,7 @@ def _today_override() -> date | None:
 
 @dataclass(frozen=True)
 class Settings:
-    # mock: intent/tóm tắt theo mẫu cố định, không gọi LLM/whisper (dựng UI, chạy test)
+    # mock: intent/tóm tắt theo mẫu cố định, không gọi LLM/STT (dựng UI, chạy test)
     ai_mode: str = os.getenv("AI_MODE", "mock")
     llm_base_url: str = os.getenv("LLM_BASE_URL", "")
     llm_model_name: str = os.getenv("LLM_MODEL_NAME", "qwen2.5-7b")
@@ -28,11 +28,6 @@ class Settings:
         "LLM_STRUCTURED_MODE", "guided_json" if os.getenv("LLM_GUIDED_JSON", "0") == "1" else "off",
     )
     llm_api_key: str = field(default_factory=lambda: os.getenv("LLM_API_KEY", ""), repr=False)
-    # Tương thích cấu hình cũ; SaleAI hiện chỉ suy luận bằng Zipformer.
-    whisper_model: str = os.getenv("WHISPER_MODEL", "large-v3-turbo")
-    whisper_device: str = os.getenv("WHISPER_DEVICE", "cuda")
-    whisper_compute_type: str = os.getenv("WHISPER_COMPUTE_TYPE", "default")
-    whisper_cpu_threads: int = int(os.getenv("WHISPER_CPU_THREADS", "0"))
     catalog_dir: Path = Path(os.getenv("CATALOG_DIR", str(REPO_ROOT / "data" / "catalog")))
     catalog_mode: str = field(default_factory=lambda: os.getenv("SALEAI_CATALOG", "mock"))
     db_path: Path = Path(os.getenv("DB_PATH", str(REPO_ROOT / "backend" / ".data" / "saleai.sqlite3")))
