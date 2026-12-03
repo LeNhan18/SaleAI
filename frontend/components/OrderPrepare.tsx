@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ApiError,
   formatVnd,
@@ -192,17 +192,21 @@ export function OrderPrepare({
   const [stage, setStage] = useState<Stage>("idle");
   const [data, setData] = useState<OrderPrepareResponse | null>(null);
   const [error, setError] = useState<PrepareError | null>(null);
+  const idempotencyKey = useRef<string | null>(null);
 
   async function handlePrepare() {
     setStage("preparing");
     setError(null);
     try {
+      idempotencyKey.current ??= crypto.randomUUID();
       const res = await prepareOrder(
         offerId,
         intent,
         getAnonId(),
         size,
         intent.profile_mode === "temp" ? tempProfile : null,
+        undefined,
+        idempotencyKey.current,
       );
       setData(res);
       setStage("slip");

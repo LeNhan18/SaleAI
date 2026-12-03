@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { AppHeader } from "@/components/AppHeader";
+import { AccountProvider } from "@/components/AccountProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -24,6 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           Chuyển đến nội dung chính
         </a>
+        <AccountProvider>
         <AppHeader />
         <main
           id="main-content"
@@ -32,6 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           {children}
         </main>
+        </AccountProvider>
       </body>
     </html>
   );
