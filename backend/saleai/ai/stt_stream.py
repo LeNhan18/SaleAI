@@ -4,17 +4,17 @@ from __future__ import annotations
 
 from collections import deque
 from collections.abc import Callable, Generator
-from contextlib import closing
+from io import BytesIO
 from threading import Condition
 from typing import Any
 
 from saleai.ai import stt
 from saleai.ai.errors import AIUnavailable, AudioInputError, ServiceBusy
 from saleai.config import Settings
+from saleai.core.transcript import normalize_transcript
 from saleai.schemas.shop import TranscribeResponse
 
 RATE = 16_000
-BLOCK = 8_192  # 512 ms, một bội số của cửa sổ Silero
 
 
 class AudioBuffer:
@@ -61,6 +61,36 @@ class AudioBuffer:
             return chunk
 
 
+class BufferedAudioBuffer(AudioBuffer):
+    """Tệp POST đã nhận đủ: giữ seek/tell trong RAM cho MP4/M4A có moov ở cuối."""
+
+    def __init__(self, data: bytes) -> None:
+        super().__init__()
+        self._source = BytesIO(data)
+        self.finish()
+
+    def read(self, size: int = -1) -> bytes:
+        with self._ready:
+            return b"" if self._cancelled else self._source.read(size)
+
+    def seek(self, offset: int, whence: int = 0) -> int:
+        with self._ready:
+            return self._source.seek(offset, whence)
+
+    def tell(self) -> int:
+        with self._ready:
+            return self._source.tell()
+
+    def seekable(self) -> bool:
+        return True
+
+    def finish(self, *, cancel: bool = False) -> None:
+        super().finish(cancel=cancel)
+        if cancel:
+            with self._ready:
+                self._source.close()
+
+
 def pcm_blocks(audio: AudioBuffer, media_format: str, block_size: int) -> Generator[Any]:
     import av
 
@@ -72,86 +102,23 @@ def pcm_blocks(audio: AudioBuffer, media_format: str, block_size: int) -> Genera
             if audio.cancelled:
                 return
             for wave in resampler.resample(frame):
+                if audio.cancelled:
+                    return
                 pcm = wave.to_ndarray().reshape(-1)
                 samples += len(pcm)
                 if samples > stt.MAX_SECONDS * RATE:
                     raise AudioInputError("Âm thanh tối đa 60 giây.")
                 yield pcm
+        if audio.cancelled:
+            return
         for wave in resampler.resample(None):
+            if audio.cancelled:
+                return
             pcm = wave.to_ndarray().reshape(-1)
             samples += len(pcm)
             if samples > stt.MAX_SECONDS * RATE:
                 raise AudioInputError("Âm thanh tối đa 60 giây.")
             yield pcm
-
-
-def _whisper(
-    audio: AudioBuffer, media_format: str, config: Settings, partial: Callable[[str], None],
-) -> TranscribeResponse:
-    import numpy as np
-    from faster_whisper.vad import get_speech_timestamps
-
-    chunks: list[Any] = []
-    phrases = []
-    previous = None
-    quiet = 0
-    samples = 0
-
-    def transcribe_segment() -> None:
-        if not chunks or audio.cancelled:
-            return
-        model = stt._model(config)
-        if audio.cancelled:
-            return
-        segments, _ = model.transcribe(
-            np.concatenate(chunks), language="vi", beam_size=1, condition_on_previous_text=False,
-        )
-        chunks.clear()
-        parts = []
-        with closing(segments):
-            while not audio.cancelled:
-                try:
-                    segment = next(segments)
-                except StopIteration:
-                    break
-                if audio.cancelled:
-                    return
-                parts.append(segment.text.strip())
-        if audio.cancelled:
-            return
-        text = " ".join(parts).strip()
-        if text:
-            phrases.append(text)
-            partial(" ".join(phrases))
-
-    def process(block: Any) -> bool:
-        nonlocal previous, quiet
-        speech = bool(get_speech_timestamps(block, min_speech_duration_ms=110, min_silence_duration_ms=80))
-        if speech:
-            if not chunks and previous is not None:
-                chunks.append(previous)
-            chunks.append(block)
-            quiet = 0
-        else:
-            quiet += len(block)
-            if chunks:
-                chunks.append(block)
-                if quiet >= BLOCK:
-                    transcribe_segment()
-        previous = block
-        return bool(phrases) and quiet >= 2 * BLOCK
-
-    with closing(pcm_blocks(audio, media_format, BLOCK)) as blocks:
-        for pending in blocks:
-            samples += len(pending)
-            if chunks and len(pending) < BLOCK:
-                chunks.append(pending)
-            elif process(pending):
-                break
-    transcribe_segment()
-    if not phrases:
-        raise AudioInputError("Chưa nghe rõ lời nói; bạn thử lại nhé.")
-    return TranscribeResponse(transcript=" ".join(phrases), duration_ms=round(samples / 16))
 
 
 def recognize(
@@ -160,15 +127,23 @@ def recognize(
     slot = stt._slot(config)
     if not slot.acquire(blocking=False):
         raise ServiceBusy(stt.BUSY_MESSAGE)
+
+    def emit(text: str) -> None:
+        partial(normalize_transcript(text))
+
     try:
-        if config.stt_stream_provider == "zipformer":
+        if config.stt_stream_provider == "remote":
+            from saleai.ai.stt_remote import recognize_remote
+
+            result = recognize_remote(audio, media_format, config, emit)
+        elif config.stt_stream_provider == "zipformer":
             from saleai.ai.stt_zipformer import recognize_zipformer
 
-            return recognize_zipformer(audio, media_format, config.zipformer_model_dir, partial)
-        if config.stt_stream_provider != "whisper":
+            result = recognize_zipformer(audio, media_format, config.zipformer_model_dir, emit)
+        else:
             raise AIUnavailable("Cấu hình nhận dạng giọng nói chưa hợp lệ.")
-        return _whisper(audio, media_format, config, partial)
-    except (AudioInputError, AIUnavailable):
+        return result.model_copy(update={"transcript": normalize_transcript(result.transcript)})
+    except (AudioInputError, AIUnavailable, ServiceBusy):
         raise
     except ImportError:
         raise AIUnavailable("Chưa cài bộ nhận giọng nói; hãy gõ yêu cầu.") from None

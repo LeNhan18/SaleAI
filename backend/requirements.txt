@@ -1,8 +1,6 @@
-# Python: CPython 3.12.13 (see .python-version); Linux QA used 3.12.16.
-# All optional extras, pinned transitively on 2026-12-02.
-# Full ML profile is resolver-checked, not fully runtime-tested.
-# Includes large ML/CUDA packages; weights and remote model servers are separate.
-# Hosted Qwen/remote OCR: choose requirements-runtime.txt for a smaller install.
+# Python: CPython 3.12.13; Linux image QA used 3.12.16.
+# Production STT: VietNote Zipformer INT8 CPU only.
+# Weights must be supplied through ZIPFORMER_MODEL_DIR; no automatic model download.
 
 aiohappyeyeballs==2.7.1
 aiohttp==3.14.5
@@ -28,7 +26,6 @@ crc32c==2.9.post0
 cryptography==51.0.0
 cssselect==1.6.0
 cssutils==2.15.0
-ctranslate2==4.9.1
 cuda-bindings==13.5.0 ; python_full_version < '3.15' and sys_platform == 'linux'
 cuda-pathfinder==1.9.1 ; python_full_version < '3.15' and sys_platform == 'linux'
 cuda-toolkit==13.2.2 ; sys_platform == 'linux'
@@ -36,9 +33,7 @@ einops==0.8.2
 encutils==1.0.0
 et-xmlfile==2.0.0
 fastapi==0.165.0
-faster-whisper==1.2.1
 filelock==4.3.2
-flatbuffers==25.12.19
 frozenlist==1.8.0
 fsspec==2026.9.0
 ftfy==6.3.1
@@ -86,7 +81,6 @@ nvidia-nccl-cu13==2.30.7 ; sys_platform == 'linux'
 nvidia-nvjitlink==13.5.37 ; (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')
 nvidia-nvshmem-cu13==3.7.2 ; sys_platform == 'linux'
 nvidia-nvtx==13.2.86 ; (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')
-onnxruntime==1.32.0
 openai==3.62.2
 opencv-contrib-python==4.10.0.84
 openpyxl==3.1.5

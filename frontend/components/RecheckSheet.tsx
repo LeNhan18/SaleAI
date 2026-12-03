@@ -15,6 +15,7 @@ import {
 import { formatTimeHm } from "@/lib/labels";
 import { ErrorState } from "./ErrorState";
 import { LoadingState } from "./LoadingState";
+import { OrderPrepare } from "./OrderPrepare";
 import { ProductVisual } from "./ProductVisual";
 import { SaleMascot } from "./SaleMascot";
 
@@ -23,6 +24,12 @@ export type RecheckSheetProps = {
   intent: ShoppingIntent;
   tempProfile: Profile | null;
   onClose: () => void;
+};
+
+type RecheckError = {
+  status: number | null;
+  title: string;
+  message: string;
 };
 
 const FIELD_LABELS: Record<string, string> = {
@@ -54,12 +61,54 @@ function formatChangeLine(change: FieldChange): string {
 }
 
 function isSafeExternalUrl(url: string): boolean {
-  return url.startsWith("https://") || url.startsWith("http://");
+  return url.startsWith("https://");
+}
+
+function buildRecheckError(err: unknown): RecheckError {
+  if (err instanceof ApiError) {
+    if (err.status === 429) {
+      return {
+        status: 429,
+        title: "Bạn thao tác hơi nhanh",
+        message:
+          err.message ||
+          "Hệ thống đang giới hạn lượt kiểm tra tạm thời. Bạn đợi vài giây rồi thử lại nhé.",
+      };
+    }
+    if (err.status === 404) {
+      return {
+        status: 404,
+        title: "Không tìm thấy mẫu này",
+        message:
+          err.message ||
+          "Mẫu sản phẩm không còn trên hệ thống. Bạn chọn mẫu khác hoặc xem trực tiếp tại shop nhé.",
+      };
+    }
+    if (err.status === 503) {
+      return {
+        status: 503,
+        title: "Shop tạm thời chưa phản hồi",
+        message:
+          err.message ||
+          "Chưa kiểm tra lại được giá và tồn kho từ shop lúc này. Bạn thử lại hoặc mở trang shop nhé.",
+      };
+    }
+    return {
+      status: err.status,
+      title: "Chưa kiểm tra lại được lúc này",
+      message: err.message || "Không kiểm tra lại được giá và tồn kho lúc này. Bạn thử lại nhé.",
+    };
+  }
+  return {
+    status: null,
+    title: "Chưa kiểm tra lại được lúc này",
+    message: "Không kiểm tra lại được giá và tồn kho lúc này. Bạn thử lại nhé.",
+  };
 }
 
 export function RecheckSheet({ ranked, intent, tempProfile, onClose }: RecheckSheetProps) {
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<RecheckError | null>(null);
   const [data, setData] = useState<RecheckResponse | null>(null);
 
   const runRecheck = useCallback(async () => {
@@ -76,11 +125,7 @@ export function RecheckSheet({ ranked, intent, tempProfile, onClose }: RecheckSh
       );
       setData(res);
     } catch (err) {
-      const msg =
-        err instanceof ApiError
-          ? err.message
-          : "Không kiểm tra lại được giá và tồn kho lúc này. Bạn thử lại nhé.";
-      setError(msg);
+      setError(buildRecheckError(err));
     } finally {
       setLoading(false);
     }
@@ -107,15 +152,20 @@ export function RecheckSheet({ ranked, intent, tempProfile, onClose }: RecheckSh
       : undefined;
   const checkedTime = data ? formatTimeHm(data.checked_at) : "";
   const realProduct = effectiveOffer.source === "woocommerce";
-  const openUrl = data?.status === "unavailable" && realProduct ? ranked.offer.url : data?.open_url ?? ranked.offer.url;
+  const openUrl =
+    data?.status === "unavailable" && realProduct
+      ? ranked.offer.url
+      : data?.open_url ?? ranked.offer.url;
   const canOpenSafeUrl = isSafeExternalUrl(openUrl);
+  const trustCheck = effectiveResult.checks.find((check) => check.name === "trust");
 
   const stockCheck = effectiveResult.checks.find((check) => check.name === "stock");
-  const sizeStockText = stockCheck?.status === "pass"
-    ? typeof stockCount === "number" && recSize
-      ? `còn ${stockCount} sản phẩm size ${recSize}`
-      : stockCheck.message
-    : "chưa xác minh tồn kho";
+  const sizeStockText =
+    stockCheck?.status === "pass"
+      ? typeof stockCount === "number" && recSize
+        ? `còn ${stockCount} sản phẩm size ${recSize}`
+        : stockCheck.message
+      : "chưa xác minh tồn kho";
 
   return (
     <div
@@ -170,27 +220,53 @@ export function RecheckSheet({ ranked, intent, tempProfile, onClose }: RecheckSh
           />
         ) : null}
 
-        {/* Lỗi kết nối / máy chủ */}
+        {/* Lỗi kết nối / máy chủ (404 / 429 / 503) */}
         {!loading && error ? (
-          <ErrorState
-            message={error}
-            onRetry={() => void runRecheck()}
-            onBack={onClose}
-            backLabel="Quay lại danh sách"
-          />
+          <div className="space-y-3">
+            <ErrorState
+              title={error.title}
+              message={error.message}
+              onRetry={() => void runRecheck()}
+              onBack={onClose}
+              backLabel="Quay lại danh sách"
+            />
+            {isSafeExternalUrl(ranked.offer.url) ? (
+              <a
+                href={ranked.offer.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[48px] w-full items-center justify-center gap-1.5 rounded-xl border border-teal-300 bg-white px-4 py-3 text-base font-bold text-teal-800 hover:bg-teal-50"
+              >
+                <span>Mở trang shop</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+            ) : null}
+          </div>
         ) : null}
 
         {/* Kết quả re-check */}
         {!loading && !error && data ? (
           <div className="space-y-4">
+            {/* Cảnh báo tin cậy (Chống lừa đảo) không bao giờ bị ẩn sau recheck */}
+            {trustCheck ? (
+              <div
+                role="note"
+                aria-label="Cảnh báo cần cẩn trọng"
+                className="rounded-2xl border-2 border-amber-400 bg-amber-50 px-3.5 py-3 text-amber-950"
+              >
+                <p className="text-sm font-extrabold">⚠ Cần cẩn trọng trước khi đặt mua</p>
+                <p className="mt-1 text-sm font-semibold leading-snug">{trustCheck.message}</p>
+              </div>
+            ) : null}
+
             {/* 1. UNCHANGED */}
             {data.status === "unchanged" ? (
               <div className="card-pop flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950">
                 <SaleMascot mood="celebrate" size="sm" />
                 <div className="min-w-0 flex-1">
                   <p className="text-base font-bold leading-snug">
-                    Giá hiện tại {formatVnd(effectiveOffer.price_vnd)} · {sizeStockText} · kiểm tra lúc{" "}
-                    {checkedTime}
+                    Giá hiện tại {formatVnd(effectiveOffer.price_vnd)} · {sizeStockText} · kiểm tra
+                    lúc {checkedTime}
                   </p>
                   {effectiveResult.total_vnd !== null ? (
                     <p className="mt-1 text-sm text-emerald-900">
@@ -277,6 +353,19 @@ export function RecheckSheet({ ranked, intent, tempProfile, onClose }: RecheckSh
               <p className="text-sm leading-relaxed text-slate-600">{effectiveResult.summary}</p>
             ) : null}
 
+            {data.status !== "no_longer_fits" ? (
+              <OrderPrepare
+                key={data.checked_at}
+                offerId={ranked.offer.offer_id}
+                size={recSize ?? null}
+                intent={intent}
+                tempProfile={tempProfile}
+                fallbackUrl={canOpenSafeUrl ? openUrl : undefined}
+                isRealProduct={realProduct}
+                onDone={onClose}
+              />
+            ) : null}
+
             {/* Nút hành động */}
             <div className="flex flex-col gap-2.5 pt-1">
               {data.status !== "no_longer_fits" && canOpenSafeUrl ? (
@@ -284,9 +373,9 @@ export function RecheckSheet({ ranked, intent, tempProfile, onClose }: RecheckSh
                   href={openUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-3 text-base font-bold text-white shadow-sm transition hover:bg-teal-800 active:bg-teal-900"
+                  className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-teal-300 bg-white px-4 py-3 text-base font-bold text-teal-800 shadow-sm transition hover:bg-teal-50 active:bg-teal-100"
                 >
-                  <span>{realProduct ? "Mở trang mua của shop" : "Mở trên sàn"}</span>
+                  <span>{realProduct ? "Mở trang mua của shop" : "Mở trang shop"}</span>
                   <svg
                     aria-hidden="true"
                     viewBox="0 0 24 24"

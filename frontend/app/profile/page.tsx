@@ -15,6 +15,7 @@ import {
 import { ErrorState } from "@/components/ErrorState";
 import { LoadingState } from "@/components/LoadingState";
 import { SaleMascot } from "@/components/SaleMascot";
+import { SizeChartOcrCard } from "@/components/SizeChartOcrCard";
 import { FIT_LABELS } from "@/lib/labels";
 
 type FormFields = {
@@ -73,6 +74,19 @@ function profileToForm(profile: Profile | null): FormFields {
   };
 }
 
+function formatProfileError(err: unknown, fallback: string): string {
+  if (err instanceof ApiError) {
+    if (err.status === 429) {
+      return "Bạn thao tác hơi nhanh. Vui lòng chờ khoảng 10 giây rồi thử lại nhé.";
+    }
+    if (err.status === 422) {
+      return err.message || "Một vài con số chưa hợp lệ. Bạn kiểm tra lại rồi thử nhé.";
+    }
+    return err.message || fallback;
+  }
+  return fallback;
+}
+
 export default function ProfilePage() {
   const [form, setForm] = useState<FormFields>(EMPTY_FORM);
   const [loading, setLoading] = useState(true);
@@ -90,11 +104,12 @@ export default function ProfilePage() {
       const existing = await getProfile(anonId);
       setForm(profileToForm(existing));
     } catch (err) {
-      const msg =
-        err instanceof ApiError
-          ? err.message
-          : "Không tải được hồ sơ lúc này. Bạn kiểm tra mạng rồi thử lại nhé.";
-      setLoadError(msg);
+      setLoadError(
+        formatProfileError(
+          err,
+          "Không tải được hồ sơ lúc này. Bạn kiểm tra mạng rồi thử lại nhé.",
+        ),
+      );
     } finally {
       setLoading(false);
     }
@@ -128,9 +143,10 @@ export default function ProfilePage() {
       setForm(profileToForm(saved));
       setNotice({ kind: "success", text: "Đã lưu hồ sơ số đo của bạn." });
     } catch (err) {
-      const msg =
-        err instanceof ApiError ? err.message : "Chưa lưu được hồ sơ, bạn thử lại nhé.";
-      setNotice({ kind: "error", text: msg });
+      setNotice({
+        kind: "error",
+        text: formatProfileError(err, "Chưa lưu được hồ sơ, bạn thử lại nhé."),
+      });
     } finally {
       setSaving(false);
     }
@@ -150,9 +166,10 @@ export default function ProfilePage() {
         text: "Đã xoá toàn bộ dữ liệu hồ sơ và tạo mã phiên mới.",
       });
     } catch (err) {
-      const msg =
-        err instanceof ApiError ? err.message : "Chưa xoá được dữ liệu lúc này, bạn thử lại nhé.";
-      setNotice({ kind: "error", text: msg });
+      setNotice({
+        kind: "error",
+        text: formatProfileError(err, "Chưa xoá được dữ liệu lúc này, bạn thử lại nhé."),
+      });
     } finally {
       setDeleting(false);
     }
@@ -174,6 +191,35 @@ export default function ProfilePage() {
     );
   }
 
+  const hasChest = toNumberOrNull(form.chest_cm) !== null;
+  const hasShoulder = toNumberOrNull(form.shoulder_cm) !== null;
+  const hasDefaultBudget = toIntOrNull(form.default_budget_vnd) !== null;
+
+  const completeness =
+    hasChest && hasShoulder
+      ? {
+          cardTone: "border-emerald-200 bg-emerald-50/70",
+          badgeTone: "bg-emerald-100 text-emerald-900",
+          badge: "Đủ thông tin đối chiếu",
+          message:
+            "Đã có vòng ngực, rộng vai và form áo — đủ để đối chiếu trực tiếp bảng size từng shop.",
+        }
+      : hasChest
+        ? {
+            cardTone: "border-teal-200 bg-teal-50/60",
+            badgeTone: "bg-teal-100 text-teal-900",
+            badge: "Đủ đối chiếu cơ bản",
+            message:
+              "Đã có vòng ngực và form áo. Nhập thêm rộng vai giúp lọc chính xác hơn với các shop có cột vai.",
+          }
+        : {
+            cardTone: "border-amber-200 bg-amber-50/70",
+            badgeTone: "bg-amber-100 text-amber-950",
+            badge: "Thiếu vòng ngực",
+            message:
+              "Nhập vòng ngực (cm) để SaleAI tự đối chiếu bảng size từng shop thay vì báo chưa xác minh.",
+          };
+
   return (
     <div className="space-y-4 pb-8">
       <div className="flex items-center justify-between gap-2">
@@ -190,6 +236,52 @@ export default function ProfilePage() {
           Về tìm đồ
         </Link>
       </div>
+
+      {/* Mức độ đầy đủ hồ sơ */}
+      <section
+        aria-label="Mức độ đầy đủ hồ sơ"
+        className={`rounded-2xl border p-4 text-sm ${completeness.cardTone}`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-bold text-slate-900">Mức độ đầy đủ hồ sơ</h2>
+          <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${completeness.badgeTone}`}>
+            {completeness.badge}
+          </span>
+        </div>
+        <p className="mt-1 text-xs leading-relaxed text-slate-700">{completeness.message}</p>
+        <div className="mt-2.5 flex flex-wrap gap-1.5 text-xs font-semibold">
+          <span
+            className={`rounded-lg border px-2 py-1 ${
+              hasChest
+                ? "border-emerald-200 bg-white text-emerald-800"
+                : "border-amber-300 bg-white text-amber-900"
+            }`}
+          >
+            {hasChest ? "✓ Ngực" : "• Chưa có ngực"}
+          </span>
+          <span
+            className={`rounded-lg border px-2 py-1 ${
+              hasShoulder
+                ? "border-emerald-200 bg-white text-emerald-800"
+                : "border-slate-200 bg-white text-slate-600"
+            }`}
+          >
+            {hasShoulder ? "✓ Vai" : "• Nên thêm vai"}
+          </span>
+          <span className="rounded-lg border border-emerald-200 bg-white px-2 py-1 text-emerald-800">
+            ✓ {FIT_LABELS[form.fit_pref]}
+          </span>
+          <span
+            className={`rounded-lg border px-2 py-1 ${
+              hasDefaultBudget
+                ? "border-emerald-200 bg-white text-emerald-800"
+                : "border-slate-200 bg-white text-slate-600"
+            }`}
+          >
+            {hasDefaultBudget ? "✓ Ngân sách mặc định" : "• Ngân sách (tuỳ chọn)"}
+          </span>
+        </div>
+      </section>
 
       {/* Hướng dẫn đo ngắn bằng chữ */}
       <section className="flex items-start gap-3 rounded-2xl border border-teal-200 bg-teal-50/60 p-4 text-sm text-teal-950">
@@ -363,6 +455,9 @@ export default function ProfilePage() {
           {saving ? "Đang lưu…" : "Lưu hồ sơ số đo"}
         </button>
       </form>
+
+      {/* Đọc ảnh bảng size bằng OCR (thu gọn mặc định) */}
+      <SizeChartOcrCard defaultExpanded={false} />
 
       {/* Xoá toàn bộ dữ liệu */}
       <section className="rounded-2xl border border-rose-200 bg-white p-4 shadow-sm">

@@ -18,8 +18,20 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="vi" suppressHydrationWarning>
       <body suppressHydrationWarning className="flex min-h-screen flex-col bg-slate-50 text-slate-900 antialiased">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-2 focus:z-50 focus:inline-flex focus:min-h-[44px] focus:items-center focus:rounded-xl focus:bg-teal-700 focus:px-4 focus:text-sm focus:font-bold focus:text-white focus:shadow-md focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-teal-900"
+        >
+          Chuyển đến nội dung chính
+        </a>
         <AppHeader />
-        <main className="mx-auto w-full max-w-lg flex-1 px-4 py-4 sm:py-5">{children}</main>
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-lg flex-1 px-4 py-4 outline-none sm:py-5"
+        >
+          {children}
+        </main>
       </body>
     </html>
   );

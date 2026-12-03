@@ -366,3 +366,43 @@ def test_variant_image_prefers_own_then_color_match_then_parent():
     # Từ ghép không khớp nhầm: "den" không nằm trong "dental".
     other = {"id": 5, "src": base + "dental.jpg", "name": "dental", "alt": ""}
     assert _image(shop, {"images": []}, {"images": [other, black]}, "Đen") == black["src"]
+
+
+@pytest.mark.parametrize("metadata", [
+    {"alt": ""}, {"name": "renamed"}, {"id": 999}, {"alt": "", "name": "renamed", "id": 999},
+])
+def test_inherited_photo_metadata_changes_do_not_override_matching_color(metadata):
+    from saleai.adapters.woocommerce import SHOPS, _image
+
+    shop = SHOPS[0]
+    white = {"id": 1, "src": f"https://{shop.host}/image-a.jpg", "name": "Ảnh Trắng", "alt": "Trắng"}
+    black = {"id": 2, "src": f"https://{shop.host}/image-b.jpg", "name": "Ảnh Đen", "alt": "Đen"}
+    inherited = {**white, **metadata}
+    assert _image(shop, {"images": [inherited]}, {"images": [white, black]}, "Đen") == black["src"]
+
+
+def test_parent_color_metadata_remains_available_for_inherited_sources():
+    from saleai.adapters.woocommerce import SHOPS, _image
+
+    shop = SHOPS[0]
+    first = {"src": f"https://{shop.host}/image-a.jpg", "alt": "Trắng"}
+    matching = {"src": f"https://{shop.host}/image-b.jpg", "alt": "Đen"}
+    own = [{"src": first["src"], "alt": ""}, {"src": matching["src"], "alt": ""}]
+    assert _image(shop, {"images": own}, {"images": [first, matching]}, "Đen") == matching["src"]
+
+
+def test_image_source_identity_keeps_crop_query_and_ignores_fragment_or_metadata():
+    from saleai.adapters.woocommerce import SHOPS, _image, _image_identity
+
+    shop = SHOPS[0]
+    src = f"https://{shop.host}/image-a.jpg"
+    assert _image_identity(src + "?crop=one") != _image_identity(src + "?crop=two")
+    assert _image_identity(src + "?crop=one#first") == _image_identity(src + "?crop=one#second")
+    assert _image_identity(" " + src + "?crop=one&amp;size=small ") == _image_identity(
+        src + "?crop=one&size=small",
+    )
+    parent = {"images": [
+        {"src": src + "#first", "alt": "Trắng"},
+        {"src": f"https://{shop.host}/image-b.jpg", "alt": "Đen"},
+    ]}
+    assert _image(shop, {"images": [{"src": src + "#second"}]}, parent, "Đen") == parent["images"][1]["src"]

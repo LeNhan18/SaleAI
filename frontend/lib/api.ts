@@ -1,18 +1,18 @@
-// Kiểu dữ liệu khớp 1:1 với docs/api-contract.md v1.1 và backend/saleai/schemas/{shop,marketplaces}.py.
-// Mọi lời gọi API đi qua file này. NEXT_PUBLIC_USE_MOCKS=1 → trả dữ liệu trong mocks/ (ca demo chủ đạo).
-import intentNewMock from "@/mocks/intent_new.json";
-import intentDeltaMock from "@/mocks/intent_delta.json";
-import searchWhiteMock from "@/mocks/search_white.json";
-import searchLightBlueMock from "@/mocks/search_lightblue.json";
-import recheckOkMock from "@/mocks/recheck_unchanged.json";
-import recheckChangedMock from "@/mocks/recheck_changed.json";
-import profileMock from "@/mocks/profile.json";
+// Kiểu dữ liệu khớp 1:1 với docs/api-contract.md v1.2 và backend/saleai/schemas/{shop,marketplaces}.py.
+// Mọi lời gọi API đi qua file này. NEXT_PUBLIC_USE_MOCKS=1 → tải động dữ liệu trong mocks/ (ca demo chủ đạo).
 
 export { getAnonId, peekAnonId, clearAnonId, resetAnonId } from "./anon";
 export { formatVnd, formatIsoDateVi } from "./format";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS === "1";
+
+export const IS_MOCK_MODE = USE_MOCKS;
+
+export type HealthResponse = {
+  status: string;
+  ai_mode: string;
+};
 
 export type Category = "ao_so_mi" | "ao_thun" | "quan_tay" | "quan_jean" | "vay" | "tui_xach" | "khac";
 export type Color = "trang" | "den" | "xanh_nhat" | "xanh_navy" | "xam" | "be" | "hong" | "khac";
@@ -109,7 +109,7 @@ export type Offer = {
   checked_at: string;
 };
 
-export type CheckName = "budget" | "size" | "stock" | "delivery" | "color" | "category";
+export type CheckName = "budget" | "size" | "stock" | "delivery" | "color" | "category" | "trust";
 export type CheckStatus = "pass" | "fail" | "unverified";
 export type CheckReason =
   | "ok"
@@ -126,7 +126,10 @@ export type CheckReason =
   | "no_deadline"
   | "color_mismatch"
   | "color_unknown"
-  | "category_mismatch";
+  | "category_mismatch"
+  | "price_anomaly"
+  | "low_reviews"
+  | "url_mismatch";
 
 export type CheckResult = {
   name: CheckName;
@@ -156,6 +159,11 @@ export type RelaxSuggestion = {
 
 export type TranscribeResponse = { transcript: string; duration_ms: number };
 
+export type TranscribeStreamMessage =
+  | { type: "partial"; text: string }
+  | { type: "final"; text: string; duration_ms: number }
+  | { type: "error"; detail: string };
+
 export type IntentResponse = {
   intent: ShoppingIntent;
   mode: "new" | "delta";
@@ -181,6 +189,32 @@ export type RecheckResponse = {
   result: RankedOffer | null;
   open_url: string;
   checked_at: string;
+};
+
+export type OrderSummary = {
+  offer_id: string;
+  title: string;
+  shop_name: string;
+  color_label: string;
+  size: string | null;
+  price_vnd: number;
+  shipping_fee_vnd: number | null;
+  verified_discount_vnd: number;
+  momo_voucher_vnd: number;
+  total_vnd: number | null;
+  eta_from: string | null;
+  eta_to: string | null;
+  return_days: number | null;
+  open_url: string;
+};
+
+export type OrderPrepareResponse = {
+  simulated: boolean;
+  recheck_status: RecheckResponse["status"];
+  order: OrderSummary;
+  checks: CheckResult[];
+  can_pay: boolean;
+  note: string;
 };
 
 export type Marketplace = "shopee" | "tiktok_shop";
@@ -222,80 +256,365 @@ export type MarketplacePrepareResponse = {
   recommended_index: number | null;
 };
 
+export type OutfitTopCategory = "ao_so_mi" | "ao_thun";
+export type OutfitBottomCategory = "quan_tay" | "quan_jean";
+
+export type OutfitRequest = {
+  top_category: OutfitTopCategory;
+  top_size: string;
+  bottom_category: OutfitBottomCategory;
+  bottom_size: string;
+  budget_max_vnd: number;
+};
+
+export type OutfitItem = {
+  offer_id: string;
+  title: string;
+  color_label: string;
+  shop_name: string;
+  size: string;
+  price_vnd: number;
+  shipping_fee_vnd: number;
+  verified_discount_vnd: number;
+  subtotal_vnd: number;
+  trust_warning: string | null;
+};
+
+export type OutfitPlan = {
+  budget_status: BudgetStatus;
+  budget_max_vnd: number;
+  total_vnd: number | null;
+  remaining_vnd: number | null;
+  over_budget_vnd: number | null;
+  items: OutfitItem[];
+  message: string;
+};
+
 export class ApiError extends Error {
   constructor(
     message: string,
     public readonly status: number,
+    public readonly retryAfterSeconds?: number,
   ) {
     super(message);
+    this.name = "ApiError";
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+function createAbortError(): Error {
+  if (typeof DOMException !== "undefined") {
+    return new DOMException("The operation was aborted.", "AbortError");
+  }
+  const err = new Error("The operation was aborted.");
+  err.name = "AbortError";
+  return err;
+}
+
+export function isAbortError(err: unknown): boolean {
+  return (
+    (err instanceof DOMException && err.name === "AbortError") ||
+    (err instanceof Error && err.name === "AbortError")
+  );
+}
+
+function parseRetryAfter(headerValue: string | null): number | undefined {
+  if (!headerValue) return undefined;
+  const trimmed = headerValue.trim();
+  if (/^\d+$/.test(trimmed)) {
+    const sec = Number.parseInt(trimmed, 10);
+    return Number.isFinite(sec) && sec > 0 ? sec : undefined;
+  }
+  const parsedDate = Date.parse(trimmed);
+  if (!Number.isNaN(parsedDate)) {
+    const diffSec = Math.ceil((parsedDate - Date.now()) / 1000);
+    return diffSec > 0 ? diffSec : undefined;
+  }
+  return undefined;
+}
+
+function defaultErrorMessage(status: number, retryAfterSeconds?: number): string {
+  if (status === 429) {
+    return retryAfterSeconds
+      ? `Bạn gửi hơi nhanh, vui lòng chờ khoảng ${retryAfterSeconds} giây rồi thử lại nhé.`
+      : "Bạn gửi hơi nhanh, vui lòng chờ vài giây rồi thử lại nhé.";
+  }
+  if (status === 503) {
+    return "Máy chủ hoặc shop đang tạm bận, bạn thử lại sau giây lát nhé.";
+  }
+  return "Chưa xử lý được yêu cầu, bạn thử lại nhé.";
+}
+
+function normalizeAnonId(anonId: string | null | undefined): string | null {
+  if (!anonId) return null;
+  const trimmed = anonId.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+async function request<T>(path: string, init?: RequestInit, signal?: AbortSignal): Promise<T> {
+  const effectiveSignal = signal ?? init?.signal;
+  const fetchInit: RequestInit | undefined =
+    effectiveSignal !== undefined ? { ...init, signal: effectiveSignal } : init;
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, init);
-  } catch {
+    res = await fetch(`${BASE}${path}`, fetchInit);
+  } catch (err) {
+    if (isAbortError(err) || effectiveSignal?.aborted) {
+      throw err;
+    }
     throw new ApiError("Không kết nối được máy chủ. Bạn kiểm tra mạng rồi thử lại nhé.", 0);
   }
   if (!res.ok) {
-    let detail = "Chưa xử lý được yêu cầu, bạn thử lại nhé.";
+    const retryAfterSeconds =
+      res.status === 429 ? parseRetryAfter(res.headers.get("Retry-After")) : undefined;
+    let detail = defaultErrorMessage(res.status, retryAfterSeconds);
     try {
       const body: unknown = await res.json();
-      if (body && typeof body === "object" && "detail" in body && typeof body.detail === "string") {
+      if (
+        body &&
+        typeof body === "object" &&
+        "detail" in body &&
+        typeof body.detail === "string" &&
+        body.detail.trim().length > 0
+      ) {
         detail = body.detail;
       }
-    } catch {
-      // giữ câu mặc định
+    } catch (err) {
+      if (isAbortError(err) || effectiveSignal?.aborted) {
+        throw err;
+      }
+      // giữ câu mặc định theo mã lỗi
     }
-    throw new ApiError(detail, res.status);
+    throw new ApiError(detail, res.status, retryAfterSeconds);
   }
   return (await res.json()) as T;
 }
 
-const json = (body: unknown): RequestInit => ({
+const json = (body: unknown, signal?: AbortSignal): RequestInit => ({
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(body),
+  signal,
 });
 
-const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
+function delay(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) {
+    return Promise.reject(createAbortError());
+  }
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    function onAbort() {
+      clearTimeout(timer);
+      reject(createAbortError());
+    }
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
 
 // JSON mock suy kiểu rộng (string thay vì union) nên ép qua unknown; nội dung đã được validate bằng schema backend.
 const fromMock = <T,>(data: unknown): T => data as T;
 
-export async function transcribe(audio: Blob): Promise<TranscribeResponse> {
+function hasQueryFlag(key: string, expected = "1"): boolean {
+  if (typeof window === "undefined") return false;
+  return new URLSearchParams(window.location.search).get(key) === expected;
+}
+
+function buildMockTrustPreviewOffer(isLightBlue: boolean): RankedOffer {
+  const color: Color = isLightBlue ? "xanh_nhat" : "trang";
+  const colorLabel = isLightBlue ? "Xanh nhạt" : "Trắng";
+  return {
+    offer: {
+      offer_id: `soi-may-giasoc-${color}`,
+      product_id: "soi-may-giasoc",
+      shop_id: "soi-may",
+      shop_name: "Sợi Mây (HƯ CẤU)",
+      title: "Sơ mi công sở giá sốc",
+      url: "https://example.com/saleai-demo/soi-may-giasoc",
+      image_url: null,
+      color,
+      color_label: colorLabel,
+      category: "ao_so_mi",
+      material: "Cotton pha",
+      price_vnd: 129000,
+      shipping_fee_vnd: 30000,
+      verified_discount_vnd: 0,
+      momo_voucher_vnd: 0,
+      eta_from: "2026-12-05",
+      eta_to: "2026-12-06",
+      stock_by_size: { M: 5, L: 8, XL: 4 },
+      variant_size: null,
+      in_stock: null,
+      size_chart: {
+        measure_type: "garment",
+        rows: [
+          { size: "M", chest_cm: 96, shoulder_cm: 42, length_cm: 70, waist_cm: null },
+          { size: "L", chest_cm: 102, shoulder_cm: 44, length_cm: 72, waist_cm: null },
+          { size: "XL", chest_cm: 108, shoulder_cm: 46, length_cm: 74, waist_cm: null },
+        ],
+      },
+      rating: 5.0,
+      review_count: 3,
+      return_days: 7,
+      source: "mock_catalog",
+      checked_at: "2026-12-04T20:46:10+07:00",
+    },
+    total_vnd: 159000,
+    recommended_size: "L",
+    checks: [
+      {
+        name: "budget",
+        status: "pass",
+        reason: "ok",
+        message: "129.000đ + ship 30.000đ = 159.000đ, trong ngân sách 500.000đ",
+        numbers: { total_vnd: 159000, budget_max_vnd: 500000 },
+      },
+      {
+        name: "size",
+        status: "pass",
+        reason: "ok",
+        message: "Size L theo bảng size của shop (số đo áo: ngực 102cm, bạn cần ≥ 100cm)",
+        numbers: { size: "L", need_chest_cm: 100, row_chest_cm: 102 },
+      },
+      {
+        name: "stock",
+        status: "pass",
+        reason: "ok",
+        message: `Còn 8 áo size L màu ${colorLabel.toLowerCase()}`,
+        numbers: { size: "L", stock: 8 },
+      },
+      {
+        name: "delivery",
+        status: "pass",
+        reason: "ok",
+        message: "Dự kiến giao Thứ Bảy–Chủ nhật, kịp trước Thứ Hai",
+        numbers: {
+          eta_from: "2026-12-05",
+          eta_to: "2026-12-06",
+          deliver_by: "2026-12-06",
+        },
+      },
+      {
+        name: "color",
+        status: "pass",
+        reason: "ok",
+        message: `Màu ${colorLabel.toLowerCase()}`,
+        numbers: {},
+      },
+      {
+        name: "trust",
+        status: "unverified",
+        reason: "price_anomaly",
+        message:
+          "Cần cẩn thận: Giá 129.000đ thấp hơn một nửa mức thường thấy (420.000đ) của cùng loại; Mới có 3 đánh giá, chưa đủ để tin.",
+        numbers: {
+          price_vnd: 129000,
+          median_price_vnd: 420000,
+          review_count: 3,
+        },
+      },
+    ],
+    all_pass: false,
+    score: 0.62,
+    reasons: ["Giá thấp bất thường so với cùng loại", "Mới có 3 đánh giá"],
+    summary:
+      "Mẫu này 159.000đ cả ship, nhưng giá thấp bất thường và rất ít đánh giá — bạn nên kiểm tra kỹ shop trước khi mua.",
+  };
+}
+
+export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
   if (USE_MOCKS) {
-    await delay(600);
+    return { status: "ok", ai_mode: "mock" };
+  }
+  return request<HealthResponse>("/health", { method: "GET" }, signal);
+}
+
+export function getTranscribeStreamUrl(): string | null {
+  const trimmed = BASE.trim();
+  if (!trimmed) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol === "https:") {
+    parsed.protocol = "wss:";
+  } else if (parsed.protocol === "http:") {
+    parsed.protocol = "ws:";
+  } else {
+    return null;
+  }
+  const cleanPath = parsed.pathname.replace(/\/+$/, "");
+  parsed.pathname = `${cleanPath}/shop/transcribe/stream`;
+  parsed.search = "";
+  parsed.hash = "";
+  return parsed.toString();
+}
+
+export async function transcribe(audio: Blob, signal?: AbortSignal): Promise<TranscribeResponse> {
+  if (USE_MOCKS) {
+    await delay(600, signal);
     return { transcript: "Tìm áo phỏng vấn, dưới 500 nghìn cả ship, nhận trước thứ Hai.", duration_ms: 3400 };
   }
+  const mime = audio.type.split(";")[0].trim().toLowerCase();
+  const ext =
+    mime === "audio/ogg"
+      ? "ogg"
+      : mime === "audio/wav" || mime === "audio/x-wav"
+        ? "wav"
+        : mime === "audio/mp4" || mime === "audio/m4a" || mime === "audio/x-m4a"
+          ? "m4a"
+          : "webm";
   const form = new FormData();
-  form.append("audio", audio, "voice.webm");
-  return request<TranscribeResponse>("/shop/transcribe", { method: "POST", body: form });
+  form.append("audio", audio, `voice.${ext}`);
+  return request<TranscribeResponse>("/shop/transcribe", { method: "POST", body: form }, signal);
 }
 
 export async function parseIntent(
   text: string,
   current: ShoppingIntent | null,
   anonId: string | null,
+  signal?: AbortSignal,
 ): Promise<IntentResponse> {
   if (USE_MOCKS) {
-    await delay(500);
-    return fromMock<IntentResponse>(current ? intentDeltaMock : intentNewMock);
+    await delay(500, signal);
+    const mod = current
+      ? await import("@/mocks/intent_delta.json")
+      : await import("@/mocks/intent_new.json");
+    return fromMock<IntentResponse>(mod.default);
   }
-  return request<IntentResponse>("/shop/intent", json({ text, current, anon_id: anonId }));
+  return request<IntentResponse>(
+    "/shop/intent",
+    json({ text, current, anon_id: normalizeAnonId(anonId) }, signal),
+  );
 }
 
 export async function search(
   intent: ShoppingIntent,
   anonId: string | null,
   tempProfile: Profile | null = null,
+  signal?: AbortSignal,
 ): Promise<SearchResponse> {
   if (USE_MOCKS) {
-    await delay(700);
-    return fromMock<SearchResponse>(intent.color === "xanh_nhat" ? searchLightBlueMock : searchWhiteMock);
+    await delay(700, signal);
+    const isLightBlue = intent.color === "xanh_nhat";
+    const mod = isLightBlue
+      ? await import("@/mocks/search_lightblue.json")
+      : await import("@/mocks/search_white.json");
+    const res = fromMock<SearchResponse>(mod.default);
+    const trustPreview = hasQueryFlag("trust", "1");
+    const results = trustPreview
+      ? [...res.results, buildMockTrustPreviewOffer(isLightBlue)]
+      : res.results;
+    return { ...res, results, unavailable_shops: res.unavailable_shops ?? [] };
   }
-  return request<SearchResponse>("/shop/search", json({ intent, anon_id: anonId, temp_profile: tempProfile }));
+  const res = await request<SearchResponse>(
+    "/shop/search",
+    json({ intent, anon_id: normalizeAnonId(anonId), temp_profile: tempProfile }, signal),
+  );
+  return { ...res, unavailable_shops: res.unavailable_shops ?? [] };
 }
 
 export async function recheck(
@@ -304,22 +623,53 @@ export async function recheck(
   anonId: string | null,
   size: string | null,
   tempProfile: Profile | null = null,
+  signal?: AbortSignal,
 ): Promise<RecheckResponse> {
   if (USE_MOCKS) {
-    await delay(900);
+    await delay(900, signal);
     const changed = typeof window !== "undefined" && window.location.search.includes("drift=1");
-    return fromMock<RecheckResponse>(changed ? recheckChangedMock : recheckOkMock);
+    const mod = changed
+      ? await import("@/mocks/recheck_changed.json")
+      : await import("@/mocks/recheck_unchanged.json");
+    return fromMock<RecheckResponse>(mod.default);
   }
   return request<RecheckResponse>(
     `/shop/offers/${encodeURIComponent(offerId)}/recheck`,
-    json({ intent, anon_id: anonId, temp_profile: tempProfile, size }),
+    json({ intent, anon_id: normalizeAnonId(anonId), temp_profile: tempProfile, size }, signal),
   );
 }
 
-export async function getProfile(anonId: string): Promise<Profile | null> {
-  if (USE_MOCKS) return { ...fromMock<Profile>(profileMock), anon_id: anonId };
+export async function prepareOrder(
+  offerId: string,
+  intent: ShoppingIntent,
+  anonId: string | null,
+  size: string | null,
+  tempProfile: Profile | null = null,
+  signal?: AbortSignal,
+): Promise<OrderPrepareResponse> {
+  if (USE_MOCKS) {
+    await delay(700, signal);
+    const changed = typeof window !== "undefined" && window.location.search.includes("drift=1");
+    const mod = changed
+      ? await import("@/mocks/order_prepare_changed.json")
+      : await import("@/mocks/order_prepare.json");
+    return fromMock<OrderPrepareResponse>(mod.default);
+  }
+  return request<OrderPrepareResponse>(
+    "/shop/order/prepare",
+    json({ intent, anon_id: normalizeAnonId(anonId), temp_profile: tempProfile, offer_id: offerId, size }, signal),
+  );
+}
+
+export async function getProfile(anonId: string, signal?: AbortSignal): Promise<Profile | null> {
+  const normalized = normalizeAnonId(anonId);
+  if (!normalized) return null;
+  if (USE_MOCKS) {
+    const mod = await import("@/mocks/profile.json");
+    return { ...fromMock<Profile>(mod.default), anon_id: normalized };
+  }
   try {
-    return await request<Profile>(`/shop/profile?anon_id=${encodeURIComponent(anonId)}`);
+    return await request<Profile>(`/shop/profile?anon_id=${encodeURIComponent(normalized)}`, undefined, signal);
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) return null;
     throw e;
@@ -336,8 +686,9 @@ export async function saveProfile(profile: Profile): Promise<Profile> {
 }
 
 export async function deleteProfile(anonId: string): Promise<void> {
-  if (USE_MOCKS) return;
-  await request<{ deleted: boolean }>(`/shop/profile?anon_id=${encodeURIComponent(anonId)}`, { method: "DELETE" });
+  const normalized = normalizeAnonId(anonId);
+  if (!normalized || USE_MOCKS) return;
+  await request<{ deleted: boolean }>(`/shop/profile?anon_id=${encodeURIComponent(normalized)}`, { method: "DELETE" });
 }
 
 const MOCK_CATEGORIES: Record<Category, string> = {
@@ -458,4 +809,48 @@ export async function ocrSizeChart(
   form.append("image", image);
   form.append("measure_type", measureType);
   return request<SizeChart>("/shop/ocr/size-chart", { method: "POST", body: form });
+}
+
+type OutfitDemoFixtures = {
+  pass_900: OutfitPlan;
+  pass_1200: OutfitPlan;
+  fail_700: OutfitPlan;
+  pass_casual_900: OutfitPlan;
+  pass_700_trust: OutfitPlan;
+  unverified: OutfitPlan;
+};
+
+export async function planOutfit(
+  body: OutfitRequest,
+  signal?: AbortSignal,
+): Promise<OutfitPlan> {
+  if (USE_MOCKS) {
+    await delay(450, signal);
+    const mod = await import("@/mocks/outfit_demo.json");
+    const fixtures = fromMock<OutfitDemoFixtures>(mod.default);
+
+    let chosen: OutfitPlan;
+    if (body.budget_max_vnd <= 0 || hasQueryFlag("outfit", "unverified")) {
+      chosen = fixtures.unverified;
+    } else if (hasQueryFlag("trust", "1")) {
+      chosen = fixtures.pass_700_trust;
+    } else if (body.top_category === "ao_thun") {
+      chosen = body.budget_max_vnd <= 700000 ? fixtures.pass_700_trust : fixtures.pass_casual_900;
+    } else if (body.budget_max_vnd < 781000) {
+      chosen = fixtures.fail_700;
+    } else if (body.budget_max_vnd >= 1200000) {
+      chosen = fixtures.pass_1200;
+    } else {
+      chosen = fixtures.pass_900;
+    }
+
+    return {
+      ...chosen,
+      items: chosen.items.map((item, idx) => ({
+        ...item,
+        size: idx === 0 ? body.top_size : body.bottom_size,
+      })),
+    };
+  }
+  return request<OutfitPlan>("/demo-store/api/outfit", json(body, signal), signal);
 }

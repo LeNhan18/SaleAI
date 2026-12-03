@@ -4,18 +4,22 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: deploy-main
+  group: ${{ github.ref == 'refs/heads/main' && 'deploy-main' || format('saleai-ci-{0}', github.ref) }}
   cancel-in-progress: false
 
 jobs:
   ci-backend:
     name: Backend CI (pytest + ruff)
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -27,12 +31,12 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v5
         with:
-          python-version: "3.12"
+          python-version: "3.12.13"
 
       - name: Create venv and install dependencies
         run: |
-          uv venv --python 3.12 .venv
-          uv pip install --python .venv/bin/python -e ".[dev]"
+          uv venv --python 3.12.13 .venv
+          uv pip install --python .venv/bin/python -r requirements-dev.txt -r requirements-voice-remote.txt -e .
 
       - name: Run pytest and ruff (mock mode)
         env:
@@ -44,6 +48,7 @@ jobs:
 
   ci-frontend:
     name: Frontend CI (tsc + next build)
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -62,6 +67,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Check voice activity and request lifecycle
+        run: |
+          if [ -f components/HandsFreeVoice.tsx ]; then
+            node scripts/test-voice-activity.cjs
+            node scripts/test-voice-turn.cjs
+          fi
+
       - name: Typecheck and build (mock mode)
         env:
           NEXT_PUBLIC_USE_MOCKS: "1"
@@ -72,6 +84,7 @@ jobs:
 
   deploy:
     name: Deploy to AWS EC2 (root + PM2)
+    timeout-minutes: 30
     needs:
       - ci-backend
       - ci-frontend
@@ -98,48 +111,72 @@ jobs:
           # SSH & deploy config
           EC2_HOST: ${{ secrets.EC2_HOST }}
           EC2_USER: ${{ secrets.EC2_USER || vars.EC2_USER || 'ubuntu' }}
-          EC2_SSH_PORT: ${{ vars.EC2_SSH_PORT || '22' }}
+          EC2_SSH_PORT: ${{ vars.EC2_SSH_PORT || secrets.EC2_SSH_PORT || '22' }}
           EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
           EC2_SSH_KNOWN_HOSTS: ${{ secrets.EC2_SSH_KNOWN_HOSTS || vars.EC2_SSH_KNOWN_HOSTS }}
           GH_PAT: ${{ secrets.GH_PAT }}
-          APP_DIR: ${{ vars.APP_DIR || '/var/www/sale-ai' }}
-          NODE_VERSION: ${{ vars.NODE_VERSION || '22.23.2' }}
-          BACKEND_PORT: ${{ vars.BACKEND_PORT || '8000' }}
-          FRONTEND_PORT: ${{ vars.FRONTEND_PORT || '3000' }}
-          BACKEND_EXTRAS: ${{ vars.BACKEND_EXTRAS || '' }}
+          APP_DIR: ${{ vars.APP_DIR || secrets.APP_DIR || '/var/www/sale-ai' }}
+          NODE_VERSION: ${{ vars.NODE_VERSION || secrets.NODE_VERSION || '22.23.2' }}
+          BACKEND_PORT: ${{ vars.BACKEND_PORT || secrets.BACKEND_PORT || '8000' }}
+          FRONTEND_PORT: ${{ vars.FRONTEND_PORT || secrets.FRONTEND_PORT || '3000' }}
+          BACKEND_EXTRAS: ${{ vars.BACKEND_EXTRAS || secrets.BACKEND_EXTRAS || '' }}
           # Backend runtime env
-          AI_MODE: ${{ vars.AI_MODE || 'mock' }}
-          SALEAI_CATALOG: ${{ vars.SALEAI_CATALOG || 'mock' }}
-          LLM_BASE_URL: ${{ vars.LLM_BASE_URL || '' }}
-          LLM_MODEL_NAME: ${{ vars.LLM_MODEL_NAME || 'qwen2.5-7b' }}
+          AI_MODE: ${{ vars.AI_MODE || secrets.AI_MODE }}
+          SALEAI_CATALOG: ${{ vars.SALEAI_CATALOG || secrets.SALEAI_CATALOG }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL || secrets.LLM_BASE_URL || '' }}
+          LLM_MODEL_NAME: ${{ vars.LLM_MODEL_NAME || secrets.LLM_MODEL_NAME || 'qwen3.5-9b' }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
-          LLM_MAX_CONCURRENT: ${{ vars.LLM_MAX_CONCURRENT || '' }}
-          LLM_DISABLE_THINKING: ${{ vars.LLM_DISABLE_THINKING || '' }}
-          LLM_STRUCTURED_MODE: ${{ vars.LLM_STRUCTURED_MODE || '' }}
-          WHISPER_MODEL: ${{ vars.WHISPER_MODEL || '' }}
-          WHISPER_DEVICE: ${{ vars.WHISPER_DEVICE || '' }}
-          WHISPER_COMPUTE_TYPE: ${{ vars.WHISPER_COMPUTE_TYPE || '' }}
-          WHISPER_CPU_THREADS: ${{ vars.WHISPER_CPU_THREADS || '' }}
-          STT_MAX_CONCURRENT: ${{ vars.STT_MAX_CONCURRENT || '' }}
-          STT_STREAM_PROVIDER: ${{ vars.STT_STREAM_PROVIDER || '' }}
-          ZIPFORMER_MODEL_DIR: ${{ vars.ZIPFORMER_MODEL_DIR || '' }}
-          CORS_ORIGINS: ${{ vars.CORS_ORIGINS || '' }}
-          RATE_LIMIT_PER_MINUTE: ${{ vars.RATE_LIMIT_PER_MINUTE || '' }}
-          DEMO_MODE: ${{ vars.DEMO_MODE || '0' }}
-          SALEAI_TODAY: ${{ vars.SALEAI_TODAY || '' }}
-          DB_PATH: ${{ vars.DB_PATH || '' }}
-          CATALOG_DIR: ${{ vars.CATALOG_DIR || '' }}
-          SEMANTIC_MATCHING: ${{ vars.SEMANTIC_MATCHING || '' }}
-          OCR_ENABLED: ${{ vars.OCR_ENABLED || '' }}
-          OCR_PROVIDER: ${{ vars.OCR_PROVIDER || '' }}
-          OCR_LAYOUT_MODEL_DIR: ${{ vars.OCR_LAYOUT_MODEL_DIR || '' }}
-          OCR_VL_MODEL_DIR: ${{ vars.OCR_VL_MODEL_DIR || '' }}
+          LLM_MAX_CONCURRENT: ${{ vars.LLM_MAX_CONCURRENT || secrets.LLM_MAX_CONCURRENT || '' }}
+          LLM_DISABLE_THINKING: ${{ vars.LLM_DISABLE_THINKING || secrets.LLM_DISABLE_THINKING || '' }}
+          LLM_STRUCTURED_MODE: ${{ vars.LLM_STRUCTURED_MODE || secrets.LLM_STRUCTURED_MODE || '' }}
+          WHISPER_MODEL: ${{ vars.WHISPER_MODEL || secrets.WHISPER_MODEL || '' }}
+          WHISPER_DEVICE: ${{ vars.WHISPER_DEVICE || secrets.WHISPER_DEVICE || '' }}
+          WHISPER_COMPUTE_TYPE: ${{ vars.WHISPER_COMPUTE_TYPE || secrets.WHISPER_COMPUTE_TYPE || '' }}
+          WHISPER_CPU_THREADS: ${{ vars.WHISPER_CPU_THREADS || secrets.WHISPER_CPU_THREADS || '' }}
+          STT_MAX_CONCURRENT: ${{ vars.STT_MAX_CONCURRENT || secrets.STT_MAX_CONCURRENT || '' }}
+          STT_STREAM_PROVIDER: ${{ vars.STT_STREAM_PROVIDER || secrets.STT_STREAM_PROVIDER || '' }}
+          STT_REMOTE_BASE_URL: ${{ vars.STT_REMOTE_BASE_URL || secrets.STT_REMOTE_BASE_URL || '' }}
+          STT_API_KEY: ${{ secrets.STT_API_KEY }}
+          ZIPFORMER_MODEL_DIR: ${{ vars.ZIPFORMER_MODEL_DIR || secrets.ZIPFORMER_MODEL_DIR || '' }}
+          CORS_ORIGINS: ${{ vars.CORS_ORIGINS || secrets.CORS_ORIGINS || '' }}
+          RATE_LIMIT_PER_MINUTE: ${{ vars.RATE_LIMIT_PER_MINUTE || secrets.RATE_LIMIT_PER_MINUTE || '' }}
+          DEMO_MODE: ${{ vars.DEMO_MODE || secrets.DEMO_MODE || '0' }}
+          SALEAI_TODAY: ${{ vars.SALEAI_TODAY || secrets.SALEAI_TODAY || '' }}
+          DB_PATH: ${{ vars.DB_PATH || secrets.DB_PATH || '' }}
+          CATALOG_DIR: ${{ vars.CATALOG_DIR || secrets.CATALOG_DIR || '' }}
+          SEMANTIC_MATCHING: ${{ vars.SEMANTIC_MATCHING || secrets.SEMANTIC_MATCHING || '' }}
+          OCR_ENABLED: ${{ vars.OCR_ENABLED || secrets.OCR_ENABLED || '' }}
+          OCR_PROVIDER: ${{ vars.OCR_PROVIDER || secrets.OCR_PROVIDER || '' }}
+          OCR_LAYOUT_MODEL_DIR: ${{ vars.OCR_LAYOUT_MODEL_DIR || secrets.OCR_LAYOUT_MODEL_DIR || '' }}
+          OCR_VL_MODEL_DIR: ${{ vars.OCR_VL_MODEL_DIR || secrets.OCR_VL_MODEL_DIR || '' }}
           # Frontend build & runtime env
-          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || '' }}
-          NEXT_PUBLIC_USE_MOCKS: ${{ vars.NEXT_PUBLIC_USE_MOCKS || '0' }}
+          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || secrets.NEXT_PUBLIC_API_URL || '' }}
+          NEXT_PUBLIC_USE_MOCKS: ${{ vars.NEXT_PUBLIC_USE_MOCKS || secrets.NEXT_PUBLIC_USE_MOCKS || '0' }}
         run: |
           set -euo pipefail
           umask 077
+
+          # Validate configuration before writing files or connecting to the server.
+          # Values may come from Variables or Secrets; never print their contents.
+          for key in AI_MODE SALEAI_CATALOG; do
+            case "${!key}" in
+              mock|live) ;;
+              *) echo "::error::Set $key to mock or live in Actions Variables or Secrets"; exit 1 ;;
+            esac
+          done
+          if [ "$AI_MODE" = live ] && { [ -z "$LLM_BASE_URL" ] || [ -z "$LLM_MODEL_NAME" ]; }; then
+            echo "::error::Live AI requires LLM_BASE_URL and LLM_MODEL_NAME"
+            exit 1
+          fi
+          case "$NEXT_PUBLIC_USE_MOCKS" in
+            0|1) ;;
+            *) echo "::error::NEXT_PUBLIC_USE_MOCKS must be 0 or 1"; exit 1 ;;
+          esac
+          if { [ "$AI_MODE" = live ] || [ "$SALEAI_CATALOG" = live ]; } && [ "$NEXT_PUBLIC_USE_MOCKS" = 1 ]; then
+            echo "::error::Set NEXT_PUBLIC_USE_MOCKS=0 to use the live backend"
+            exit 1
+          fi
+          # End configuration validation.
 
           # 1. Configure SSH key (strip Windows CRLF and ensure trailing newline)
           mkdir -p "$HOME/.ssh"
@@ -159,9 +196,12 @@ jobs:
 
           write_kv() {
             local file="$1" key="$2" val="$3"
+            if [[ "$val" == *$'\n'* || "$val" == *$'\r'* ]]; then
+              echo "::error::Configuration $key must be a single line"
+              exit 1
+            fi
             if [ -n "$val" ]; then
-              local escaped="${val//\'/\'\\\'\'}"
-              printf "%s='%s'\n" "$key" "$escaped" >> "$file"
+              printf '%s=%q\n' "$key" "$val" >> "$file"
             fi
           }
 
@@ -172,6 +212,8 @@ jobs:
           # Deploy metadata (non-secret)
           : > "$STAGE_LOCAL/deploy.env"
           write_kv "$STAGE_LOCAL/deploy.env" "REPO_URL" "https://github.com/${GITHUB_REPOSITORY}.git"
+          write_kv "$STAGE_LOCAL/deploy.env" "DEPLOY_SHA" "$GITHUB_SHA"
+          write_kv "$STAGE_LOCAL/deploy.env" "EXPECTED_AI_MODE" "$AI_MODE"
           write_kv "$STAGE_LOCAL/deploy.env" "APP_DIR" "$APP_DIR"
           write_kv "$STAGE_LOCAL/deploy.env" "NODE_VERSION" "$NODE_VERSION"
           write_kv "$STAGE_LOCAL/deploy.env" "BACKEND_PORT" "$BACKEND_PORT"
@@ -199,6 +241,8 @@ jobs:
           write_kv "$STAGE_LOCAL/backend.env" "WHISPER_CPU_THREADS" "$WHISPER_CPU_THREADS"
           write_kv "$STAGE_LOCAL/backend.env" "STT_MAX_CONCURRENT" "$STT_MAX_CONCURRENT"
           write_kv "$STAGE_LOCAL/backend.env" "STT_STREAM_PROVIDER" "$STT_STREAM_PROVIDER"
+          write_kv "$STAGE_LOCAL/backend.env" "STT_REMOTE_BASE_URL" "$STT_REMOTE_BASE_URL"
+          write_kv "$STAGE_LOCAL/backend.env" "STT_API_KEY" "$STT_API_KEY"
           write_kv "$STAGE_LOCAL/backend.env" "ZIPFORMER_MODEL_DIR" "$ZIPFORMER_MODEL_DIR"
           write_kv "$STAGE_LOCAL/backend.env" "CORS_ORIGINS" "$EFFECTIVE_CORS_ORIGINS"
           write_kv "$STAGE_LOCAL/backend.env" "RATE_LIMIT_PER_MINUTE" "$RATE_LIMIT_PER_MINUTE"
@@ -241,6 +285,11 @@ jobs:
           source "$STAGE_DIR/deploy.env"
           source "$STAGE_DIR/git_token.env"
 
+          if [[ ! "${DEPLOY_SHA:-}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "ERROR: missing or invalid tested commit SHA" >&2
+            exit 1
+          fi
+
           NODE_VERSION="${NODE_VERSION:-22.23.2}"
 
           echo "==> [1/7] Bootstrapping system packages, uv (Python 3.12), Node.js ${NODE_VERSION} (nvm), PM2"
@@ -282,7 +331,7 @@ jobs:
             npm install -g pm2
           fi
 
-          echo "==> [2/7] Syncing repository ($APP_DIR -> main)"
+          echo "==> [2/7] Syncing repository ($APP_DIR -> $DEPLOY_SHA)"
           ASKPASS_SCRIPT=""
           if [ -n "${GH_PAT:-}" ]; then
             ASKPASS_SCRIPT="$STAGE_DIR/git-askpass.sh"
@@ -312,10 +361,11 @@ jobs:
           else
             git config --global --get-all safe.directory 2>/dev/null | grep -Fxq "$APP_DIR" || \
               git config --global --add safe.directory "$APP_DIR"
-            run_git -C "$APP_DIR" fetch origin main
-            run_git -C "$APP_DIR" checkout -B main origin/main
-            run_git -C "$APP_DIR" reset --hard origin/main
           fi
+          # Deploy exactly the commit whose CI jobs passed, including on reruns.
+          run_git -C "$APP_DIR" fetch origin "$DEPLOY_SHA"
+          run_git -C "$APP_DIR" checkout -B main "$DEPLOY_SHA"
+          run_git -C "$APP_DIR" reset --hard "$DEPLOY_SHA"
           unset GH_PAT || true
 
           echo "==> [3/7] Installing root-only runtime env files (/etc/saleai)"
@@ -366,7 +416,7 @@ jobs:
           source /etc/saleai/backend.env
           set +a
           cd "${APP_DIR}/backend"
-          exec "${APP_DIR}/backend/.venv/bin/uvicorn" saleai.main:app --host 0.0.0.0 --port "\${BACKEND_PORT:-8000}"
+          exec "${APP_DIR}/backend/.venv/bin/uvicorn" saleai.main:app --host 0.0.0.0 --port "\${BACKEND_PORT:-8000}" --no-access-log --ws-max-size 10485760 --ws-max-queue 4 --ws-per-message-deflate false
           RUNNER_EOF
           chmod 700 /etc/saleai/run-backend.sh
 
@@ -407,7 +457,9 @@ jobs:
           echo "==> [7/7] Running health checks"
           BACKEND_OK=0
           for i in $(seq 1 20); do
-            if HEALTH_OUT="$(curl -fsS "http://127.0.0.1:${BACKEND_PORT}/health" 2>/dev/null)"; then
+            if HEALTH_OUT="$(curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:${BACKEND_PORT}/health" 2>/dev/null)" && \
+              printf '%s' "$HEALTH_OUT" | "$APP_DIR/backend/.venv/bin/python" \
+                -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("status") == "ok" and d.get("ai_mode") == sys.argv[1] else 1)' "$EXPECTED_AI_MODE"; then
               echo "Backend healthy: $HEALTH_OUT"
               BACKEND_OK=1
               break
@@ -417,7 +469,7 @@ jobs:
 
           FRONTEND_OK=0
           for i in $(seq 1 20); do
-            if curl -fsS -o /dev/null "http://127.0.0.1:${FRONTEND_PORT}/" 2>/dev/null; then
+            if curl --connect-timeout 2 --max-time 5 -fsS -o /dev/null "http://127.0.0.1:${FRONTEND_PORT}/" 2>/dev/null; then
               echo "Frontend healthy: http://127.0.0.1:${FRONTEND_PORT}/"
               FRONTEND_OK=1
               break
@@ -432,7 +484,7 @@ jobs:
             exit 1
           fi
 
-          echo "==> Deployment succeeded."
+          echo "==> Deployment succeeded at tested commit $DEPLOY_SHA."
           DEPLOY_EOF
           chmod 700 "$STAGE_LOCAL/deploy.sh"
 
@@ -440,7 +492,7 @@ jobs:
         env:
           EC2_HOST: ${{ secrets.EC2_HOST }}
           EC2_USER: ${{ secrets.EC2_USER || vars.EC2_USER || 'ubuntu' }}
-          EC2_SSH_PORT: ${{ vars.EC2_SSH_PORT || '22' }}
+          EC2_SSH_PORT: ${{ vars.EC2_SSH_PORT || secrets.EC2_SSH_PORT || '22' }}
           EC2_SSH_KNOWN_HOSTS: ${{ secrets.EC2_SSH_KNOWN_HOSTS || vars.EC2_SSH_KNOWN_HOSTS }}
         run: |
           set -euo pipefail

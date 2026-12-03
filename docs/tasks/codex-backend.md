@@ -115,5 +115,11 @@ Kết quả review: `correctness-reviewer` FAIL, `security-reviewer` FAIL, `data
 - 17.7 `data/catalog/README.md`: ghi rõ catalog ở đây chỉ là hư cấu; dữ liệu thật chỉ đọc lúc chạy qua `adapters/woocommerce.py` khi `SALEAI_CATALOG=live`.
 - Xong khi: test + ruff sạch, rồi chạy lại `correctness-reviewer`, `security-reviewer`, `data-guard` → PASS.
 
+### Phát hiện khi chạy thật 01/12 (vLLM `http://100.79.95.2:8000/v1`, Qwen2.5-7B-Instruct GPTQ-Int8, `SALEAI_CATALOG=live`)
+- 17.8 **Prompt intent v3 (đã sửa sẵn trong worktree, CHƯA commit)**: với v2, câu demo "nhận trước thứ Hai" bị model trả `weekday: 2` và thiếu `kind` → 502. v3 thêm bảng thứ→số và 3 ví dụ deadline đầy đủ; kiểm lại ra `weekday: 0`, đủ `kind`, 3,5 giây. Rà lại, commit, chạy `/eval` trên server thật và ghi số vào `eval/results/`.
+- 17.9 `ai/llm_client.py`: vLLM này trả **HTTP 500** khi nhận `guided_json` với schema của `ParsedOutput` (có `$defs`/`$ref`); schema nhỏ không lồng thì chạy. `_unsupported` chỉ bắt 400/422 nên không rơi về đường thường → luôn 502. Sửa: lỗi 5xx ở chế độ constrained cũng rơi về `ordinary`; cân nhắc inline `$ref` trước khi gửi. Hiện chạy được với `LLM_STRUCTURED_MODE` mặc định (`off`, gửi `response_format: json_schema` — server bỏ qua nhưng prompt đủ để ra JSON sạch). Không dùng `json_object` với server này: mất 35–54 giây/lượt.
+- 17.10 Đo thật: `/shop/intent` 3,4 giây, delta 1,3 giây, `/shop/search` **10,5 giây** (khi AI mock chỉ 3,4 giây) — khoảng 7 giây là gọi LLM tóm tắt cho mẫu rồi bỏ đi. Làm 17.2 trước sẽ kéo về ~3–4 giây.
+- 17.11 `adapters/woocommerce.py`: `image_url` của biến thể lấy ảnh sản phẩm cha → thẻ "Áo phông in Minimal CF260729 — Màu: Đen" hiện ảnh áo trắng. Lấy ảnh của đúng biến thể nếu API có; không có thì để `image_url` của cha nhưng không được gắn với màu khác (frontend sẽ hiện "ảnh minh hoạ của sản phẩm").
+
 ## Xong khi
 `python -m pytest -q && ruff check .` sạch; `uvicorn saleai.main:app` + frontend `NEXT_PUBLIC_USE_MOCKS=0` chạy được ca demo 4 bước ở mock. Câu hỏi → `docs/tasks/codex-questions.md`.

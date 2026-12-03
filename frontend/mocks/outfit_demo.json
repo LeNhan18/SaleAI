@@ -1,0 +1,181 @@
+{
+  "pass_900": {
+    "budget_status": "pass",
+    "budget_max_vnd": 900000,
+    "total_vnd": 781000,
+    "remaining_vnd": 119000,
+    "over_budget_vnd": null,
+    "items": [
+      {
+        "offer_id": "gio-oxford-trang",
+        "title": "Sơ mi Oxford tay dài",
+        "color_label": "Trắng",
+        "shop_name": "Nhà May Gió (HƯ CẤU)",
+        "size": "L",
+        "price_vnd": 399000,
+        "shipping_fee_vnd": 30000,
+        "verified_discount_vnd": 0,
+        "subtotal_vnd": 429000,
+        "trust_warning": null
+      },
+      {
+        "offer_id": "mau-demo-22-den",
+        "title": "Quần tây mẫu 22",
+        "color_label": "Đen",
+        "shop_name": "Áo Đẹp Sài Gòn (HƯ CẤU)",
+        "size": "L",
+        "price_vnd": 327000,
+        "shipping_fee_vnd": 25000,
+        "verified_discount_vnd": 0,
+        "subtotal_vnd": 352000,
+        "trust_warning": null
+      }
+    ],
+    "message": "Bộ này trong ngân sách."
+  },
+  "pass_1200": {
+    "budget_status": "pass",
+    "budget_max_vnd": 1200000,
+    "total_vnd": 781000,
+    "remaining_vnd": 419000,
+    "over_budget_vnd": null,
+    "items": [
+      {
+        "offer_id": "gio-oxford-trang",
+        "title": "Sơ mi Oxford tay dài",
+        "color_label": "Trắng",
+        "shop_name": "Nhà May Gió (HƯ CẤU)",
+        "size": "L",
+        "price_vnd": 399000,
+        "shipping_fee_vnd": 30000,
+        "verified_discount_vnd": 0,
+        "subtotal_vnd": 429000,
+        "trust_warning": null
+      },
+      {
+        "offer_id": "mau-demo-22-den",
+        "title": "Quần tây mẫu 22",
+        "color_label": "Đen",
+        "shop_name": "Áo Đẹp Sài Gòn (HƯ CẤU)",
+        "size": "L",
+        "price_vnd": 327000,
+        "shipping_fee_vnd": 25000,
+        "verified_discount_vnd": 0,
+        "subtotal_vnd": 352000,
+        "trust_warning": null
+      }
+    ],
+    "message": "Bộ này trong ngân sách."
+  },
+  "fail_700": {
+    "budget_status": "fail",
+    "budget_max_vnd": 700000,
+    "total_vnd": 781000,
+    "remaining_vnd": null,
+    "over_budget_vnd": 81000,
+    "items": [
+      {
+        "offer_id": "gio-oxford-trang",
+        "title": "Sơ mi Oxford tay dài",
+        "color_label": "Trắng",
+        "shop_name": "Nhà May Gió (HƯ CẤU)",
+        "size": "L",
+        "price_vnd": 399000,
+        "shipping_fee_vnd": 30000,
+        "verified_discount_vnd": 0,
+        "subtotal_vnd": 429000,
+        "trust_warning": null
+      },
+      {
+        "offer_id": "mau-demo-22-den",
+        "title": "Quần tây mẫu 22",
+        "color_label": "Đen",
+        "shop_name": "Áo Đẹp Sài Gòn (HƯ CẤU)",
+        "size": "L",
+        "price_vnd": 327000,
+        "shipping_fee_vnd": 25000,
+        "verified_discount_vnd": 0,
+        "subtotal_vnd": 352000,
+        "trust_warning": null
+      }
+    ],
+    "message": "Bộ có tổng thấp nhất trong các món đã kiểm đủ vẫn vượt ngân sách."
+  },
+  "pass_casual_900": {
+    "budget_status": "pass",
+    "budget_max_vnd": 900000,
+    "total_vnd": 452000,
+    "remaining_vnd": 448000,
+    "over_budget_vnd": null,
+    "items": [
+      {
+        "offer_id": "mau-demo-05-den",
+        "title": "Áo thun mẫu 05",
+        "color_label": "Đen",
+        "shop_name": "Xưởng Áo Mộc (HƯ CẤU)",
+        "size": "L",
+        "price_vnd": 208000,
+        "shipping_fee_vnd": 25000,
+        "verified_discount_vnd": 0,
+        "subtotal_vnd": 233000,
+        "trust_warning": null
+      },
+      {
+        "offer_id": "mau-demo-03-den",
+        "title": "Quần jean mẫu 03",
+        "color_label": "Đen",
+        "shop_name": "Tiệm Vải Lam (HƯ CẤU)",
+        "size": "L",
+        "price_vnd": 194000,
+        "shipping_fee_vnd": 25000,
+        "verified_discount_vnd": 0,
+        "subtotal_vnd": 219000,
+        "trust_warning": null
+      }
+    ],
+    "message": "Bộ này trong ngân sách."
+  },
+  "pass_700_trust": {
+    "budget_status": "pass",
+    "budget_max_vnd": 700000,
+    "total_vnd": 303000,
+    "remaining_vnd": 397000,
+    "over_budget_vnd": null,
+    "items": [
+      {
+        "offer_id": "nghi-van-01-den",
+        "title": "Áo thun cotton giá sốc",
+        "color_label": "Đen",
+        "shop_name": "Sợi Mây (HƯ CẤU)",
+        "size": "L",
+        "price_vnd": 59000,
+        "shipping_fee_vnd": 25000,
+        "verified_discount_vnd": 0,
+        "subtotal_vnd": 84000,
+        "trust_warning": "Cần cẩn thận: Giá 59.000đ thấp hơn một nửa mức thường thấy (236.000đ) của cùng loại; Mới có 3 đánh giá, chưa đủ để tin."
+      },
+      {
+        "offer_id": "mau-demo-03-den",
+        "title": "Quần jean mẫu 03",
+        "color_label": "Đen",
+        "shop_name": "Tiệm Vải Lam (HƯ CẤU)",
+        "size": "L",
+        "price_vnd": 194000,
+        "shipping_fee_vnd": 25000,
+        "verified_discount_vnd": 0,
+        "subtotal_vnd": 219000,
+        "trust_warning": null
+      }
+    ],
+    "message": "Bộ này trong ngân sách."
+  },
+  "unverified": {
+    "budget_status": "unverified",
+    "budget_max_vnd": 700000,
+    "total_vnd": null,
+    "remaining_vnd": null,
+    "over_budget_vnd": null,
+    "items": [],
+    "message": "Chưa tìm được quần có đủ giá, phí giao và tồn kho cho size đã chọn."
+  }
+}

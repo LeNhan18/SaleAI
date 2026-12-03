@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import type { Category, Color, Offer } from "@/lib/api";
 
@@ -162,11 +163,13 @@ export function ProductVisual({
   compact = false,
 }: ProductVisualProps) {
   const image = offer.image_url?.startsWith("https://") ? offer.image_url : null;
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
+  const showImage = image !== null && failedImageUrl !== image;
 
   if (compact) {
     return (
       <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200/80 bg-gradient-to-b from-slate-50 to-slate-100/90 p-1.5">
-        {image ? (
+        {showImage ? (
           <Image
             src={image}
             alt={offer.title}
@@ -175,6 +178,7 @@ export function ProductVisual({
             sizes="64px"
             className="object-contain p-1"
             referrerPolicy="no-referrer"
+            onError={() => setFailedImageUrl(image)}
           />
         ) : (
           <GarmentSvg category={offer.category} color={offer.color} />
@@ -185,7 +189,7 @@ export function ProductVisual({
 
   return (
     <div className="relative flex aspect-[16/10] w-full items-center justify-center overflow-hidden bg-gradient-to-br from-slate-50 via-teal-50/30 to-slate-100">
-      {image ? (
+      {showImage ? (
         <Image
           src={image}
           alt={offer.title}
@@ -194,6 +198,7 @@ export function ProductVisual({
           sizes="(max-width: 640px) 100vw, 520px"
           className="object-contain p-2"
           referrerPolicy="no-referrer"
+          onError={() => setFailedImageUrl(image)}
         />
       ) : (
         <div className="h-36 w-36 py-2">

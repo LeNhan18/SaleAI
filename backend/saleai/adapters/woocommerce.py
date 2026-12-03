@@ -173,6 +173,12 @@ def _availability(item: dict) -> bool | None:
     return None
 
 
+def _image_identity(value: object) -> str:
+    """Danh tính URL src đã kiểm tra: query phân biệt ảnh/crop, fragment không gửi tới server."""
+    parts = urlsplit(_text(value))
+    return urlunsplit((parts.scheme, parts.netloc.casefold(), parts.path, parts.query, ""))
+
+
 def _image(shop: Shop, item: dict, parent: dict, color_label: str | None) -> str | None:
     """Ảnh tốt nhất sẵn có: ảnh riêng của biến thể > ảnh khớp màu trong gallery > ảnh sản phẩm cha.
 
@@ -180,10 +186,12 @@ def _image(shop: Shop, item: dict, parent: dict, color_label: str | None) -> str
     tên/alt/tên tệp nhắc đúng màu đó thay vì ảnh đầu tiên (thường là màu khác).
     """
     own, shared = _objects(item.get("images")), _objects(parent.get("images"))
-    # Ảnh có trong gallery của cha là ảnh thừa hưởng, chưa chắc đúng màu; ảnh khác là ảnh riêng của biến thể.
+    # So URL src thay vì toàn bộ metadata: API có thể đổi id/name/alt của cùng một ảnh thừa hưởng.
+    shared_sources = {_image_identity(obj.get("src")) for obj in shared if _url(obj.get("src"), shop)}
     for obj in own:
-        if obj not in shared and (url := _url(obj.get("src"), shop)):
+        if (url := _url(obj.get("src"), shop)) and _image_identity(obj.get("src")) not in shared_sources:
             return url
+    # Giữ metadata cha khi cùng src có metadata khác để vẫn so được màu trong alt/name.
     pool = [*own, *(obj for obj in shared if obj not in own)]
     usable = [(obj, url) for obj in pool if (url := _url(obj.get("src"), shop))]
     if not usable:

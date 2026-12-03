@@ -28,6 +28,10 @@
     "requirements-dev.txt": {
       "scope": "backend tests and development",
       "validation": "fresh Python3.12 install; 593 backend mock tests and Ruff passed"
+    },
+    "requirements-voice.txt": {
+      "scope": "runtime + sole Zipformer STT + remote OCR",
+      "validation": "resolver/dry-run passed; real existing CPU environment verified POST WAV/WebM and WebSocket, plus WAV/Ogg/WebM/MP4 inference; fresh profile installation not performed"
     }
   },
   "models": {
@@ -42,14 +46,16 @@
       "runtime": "sherpa-onnx 2.0.3",
       "precision": "INT8",
       "weights_revision": null,
-      "verification": "real CPU inference tested; weights revision not captured"
+      "verification": "real CPU inference tested; weights revision not captured",
+      "production_selected": true
     },
     "whisper": {
       "repository": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
       "cached_revision": "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
       "runtime": "faster-whisper 1.2.1 / CTranslate2 4.9.1 / PyAV 16.1.0",
       "precision": "CPU INT8",
-      "verification": "real inference tested"
+      "verification": "real inference tested",
+      "use": "historical Speech Lab benchmark only; not used by SaleAI"
     },
     "ocr_remote": {
       "provider": "2bsolu",
@@ -74,7 +80,7 @@
     "uv": "0.11.7",
     "setuptools": "84.2.1"
   },
-  "intent_prompt_version": "v8",
+  "intent_prompt_version": "v9",
   "reported_gpu_server": {
     "driver": "580.178.04",
     "nvidia_smi_cuda": "13.0",
