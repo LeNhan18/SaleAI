@@ -34,6 +34,7 @@ import { RejectedOffers } from "./RejectedOffers";
 import { SearchResults } from "./SearchResults";
 import { TempProfileCard } from "./TempProfileCard";
 import { VoiceRequestBox } from "./VoiceRequestBox";
+import { useAccount } from "./AccountProvider";
 
 const MAX_INTENT_HISTORY = 10;
 
@@ -108,6 +109,8 @@ function formatIntentPreview(target: ShoppingIntent, current: ShoppingIntent | n
 }
 
 export function ShopWorkspace() {
+  const account = useAccount();
+  const replayHandledRef = useRef<string | null>(null);
   const [intent, setIntent] = useState<ShoppingIntent | null>(null);
   const [lastMode, setLastMode] = useState<"new" | "delta" | null>(null);
   const [changedFields, setChangedFields] = useState<string[]>([]);
@@ -186,18 +189,18 @@ export function ShopWorkspace() {
     };
   }, []);
 
-  async function runSearch(targetIntent: ShoppingIntent, overrideTempProfile?: Profile | null) {
+  async function runSearch(targetIntent: ShoppingIntent, overrideTempProfile?: Profile | null, idempotencyKey = crypto.randomUUID()) {
     const { reqId, signal, controller } = beginRequest();
     setWorkspaceError(null);
     const activeTemp =
       targetIntent.profile_mode === "temp"
         ? (overrideTempProfile !== undefined ? overrideTempProfile : tempProfile)
         : null;
-    setRetryAction(() => () => void runSearch(targetIntent, activeTemp));
+    setRetryAction(() => () => void runSearch(targetIntent, activeTemp, idempotencyKey));
     setLoadingMessage("Đang kiểm tra size, tổng tiền cả ship và hạn giao…");
     try {
       const anonId = getAnonId();
-      const found = await search(targetIntent, anonId, activeTemp, signal);
+      const found = await search(targetIntent, anonId, activeTemp, signal, idempotencyKey);
       if (!isCurrentRequest(reqId, controller)) return;
       setSearchData(found);
     } catch (err) {
@@ -215,11 +218,11 @@ export function ShopWorkspace() {
     }
   }
 
-  async function handleSubmitText(text: string, prefetched?: IntentResponse): Promise<boolean> {
+  async function handleSubmitText(text: string, prefetched?: IntentResponse, idempotencyKey = crypto.randomUUID()): Promise<boolean> {
     const { reqId, signal, controller } = beginRequest();
     setWorkspaceError(null);
     setScopeNotice(null);
-    setRetryAction(() => () => void handleSubmitText(text));
+    setRetryAction(() => () => void handleSubmitText(text, undefined, idempotencyKey));
 
     const canUsePrefetched = Boolean(
       prefetched && (prefetched.mode === "new" || intent !== null),
@@ -263,8 +266,8 @@ export function ShopWorkspace() {
 
       setLoadingMessage("Đang kiểm tra size, tổng tiền cả ship và hạn giao…");
       const activeTemp = parsed.intent.profile_mode === "temp" ? tempProfile : null;
-      setRetryAction(() => () => void runSearch(parsed.intent, activeTemp));
-      const found = await search(parsed.intent, anonId, activeTemp, signal);
+      setRetryAction(() => () => void runSearch(parsed.intent, activeTemp, idempotencyKey));
+      const found = await search(parsed.intent, anonId, activeTemp, signal, idempotencyKey);
       if (!isCurrentRequest(reqId, controller)) return false;
       setSearchData(found);
       setIntent(found.intent);
@@ -377,6 +380,18 @@ export function ShopWorkspace() {
     setIntentHistory([]);
     setSessionVersion((v) => v + 1);
   }
+
+  useEffect(() => {
+    const replay = account.replay;
+    if (!replay || replay.epoch !== account.epoch || replayHandledRef.current === replay.id) return;
+    replayHandledRef.current = replay.id;
+    handleReset();
+    setIntent(replay.intent);
+    account.clearReplay();
+    void runSearch(replay.intent);
+    // Một replay là một hành động người dùng, chỉ tiêu thụ một lần trong RAM.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [account.replay, account.epoch, account.clearReplay]);
 
   const previousIntent = intentHistory.length > 0 ? intentHistory[intentHistory.length - 1] : null;
   const previousPreview = previousIntent ? formatIntentPreview(previousIntent, intent) : "";

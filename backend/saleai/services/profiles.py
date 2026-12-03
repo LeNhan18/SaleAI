@@ -1,5 +1,6 @@
 """SQLite chỉ ghi ở PUT, không ghi hồ sơ tạm hoặc tự suy ra số đo."""
 
+import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime
@@ -22,7 +23,13 @@ class ProfileRecord(SQLModel, table=True):
 
 
 def initialize(path: Path) -> Engine:
-    path.parent.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+    if path.is_symlink():
+        raise ValueError("Profile database must not be a symbolic link")
+    # Account credentials and measurements share this DB; do not leave a world-readable SQLite file.
+    descriptor = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    os.close(descriptor)
+    path.chmod(0o600)
     engine = create_engine(
         "sqlite:///" + path.as_posix(), hide_parameters=True, connect_args={"check_same_thread": False}
     )
@@ -32,6 +39,7 @@ def initialize(path: Path) -> Engine:
         cursor = connection.cursor()
         try:
             cursor.execute("PRAGMA secure_delete=ON")
+            cursor.execute("PRAGMA foreign_keys=ON")
         finally:
             cursor.close()
 

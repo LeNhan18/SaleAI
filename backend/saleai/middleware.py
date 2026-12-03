@@ -2,7 +2,7 @@
 
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
-from starlette.datastructures import Headers
+from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from saleai.body_deadline import BODY_TIMEOUT_DETAIL, BodyDeadlineReceive
@@ -10,6 +10,31 @@ from saleai.body_deadline import BODY_TIMEOUT_DETAIL, BodyDeadlineReceive
 MAX_BODY_BYTES = 64 * 1024
 BODY_TOO_LARGE = "Dữ liệu gửi lên vượt quá giới hạn 64 KB."
 MEDIA_UPLOADS = {"/shop/transcribe", "/shop/ocr/size-chart"}
+
+
+class AccountPrivacyHeaders:
+    """Account successes, validation failures and expired-session responses must not be cached."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        path = scope["path"].removeprefix(scope.get("root_path", ""))
+        cookie = Headers(scope=scope).get("cookie", "")
+        private = (path == "/auth" or path.startswith("/auth/") or path == "/account"
+                   or path.startswith("/account/") or "saleai_session=" in cookie)
+
+        async def private_send(message: Message) -> None:
+            if private and message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers["Cache-Control"] = "no-store"
+                headers.add_vary_header("Cookie")
+            await send(message)
+
+        await self.app(scope, receive, private_send)
 
 
 class RequestBodyLimit:

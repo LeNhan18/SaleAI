@@ -1,6 +1,8 @@
 // Kiểu dữ liệu khớp 1:1 với docs/api-contract.md v1.2 và backend/saleai/schemas/{shop,marketplaces}.py.
 // Mọi lời gọi API đi qua file này. NEXT_PUBLIC_USE_MOCKS=1 → tải động dữ liệu trong mocks/ (ca demo chủ đạo).
 
+import { getSession, getSessionSnapshot, invalidateSession, sessionAbort } from "./session";
+import { recordMockPrepare, recordMockSearch } from "./accountMock";
 export { getAnonId, peekAnonId, clearAnonId, resetAnonId } from "./anon";
 export { formatVnd, formatIsoDateVi } from "./format";
 
@@ -350,10 +352,18 @@ function normalizeAnonId(anonId: string | null | undefined): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
-async function request<T>(path: string, init?: RequestInit, signal?: AbortSignal): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit, signal?: AbortSignal): Promise<T> {
   const effectiveSignal = signal ?? init?.signal;
+  const mutation = !["GET", "HEAD"].includes(init?.method?.toUpperCase() ?? "GET");
+  const startedSession = getSessionSnapshot();
+  const session = mutation ? await getSession() : getSessionSnapshot();
+  if (startedSession.status === "ready" && startedSession.epoch !== getSessionSnapshot().epoch) throw sessionAbort();
+  if (effectiveSignal?.aborted) throw sessionAbort();
+  const epoch = getSessionSnapshot().epoch;
+  const headers = new Headers(init?.headers);
+  if (mutation && session.user && session.csrf_token) headers.set("X-CSRF-Token", session.csrf_token);
   const fetchInit: RequestInit | undefined =
-    effectiveSignal !== undefined ? { ...init, signal: effectiveSignal } : init;
+    { ...init, headers, signal: effectiveSignal, credentials: "include", ...(path.startsWith("/account/") || path === "/account" ? { cache: "no-store" as const } : {}) };
   let res: Response;
   try {
     res = await fetch(`${BASE}${path}`, fetchInit);
@@ -363,7 +373,9 @@ async function request<T>(path: string, init?: RequestInit, signal?: AbortSignal
     }
     throw new ApiError("Không kết nối được máy chủ. Bạn kiểm tra mạng rồi thử lại nhé.", 0);
   }
+  if (epoch !== getSessionSnapshot().epoch) throw sessionAbort();
   if (!res.ok) {
+    if (res.status === 401) invalidateSession();
     const retryAfterSeconds =
       res.status === 429 ? parseRetryAfter(res.headers.get("Retry-After")) : undefined;
     let detail = defaultErrorMessage(res.status, retryAfterSeconds);
@@ -386,7 +398,9 @@ async function request<T>(path: string, init?: RequestInit, signal?: AbortSignal
     }
     throw new ApiError(detail, res.status, retryAfterSeconds);
   }
-  return (await res.json()) as T;
+  const result = await res.json() as T;
+  if (epoch !== getSessionSnapshot().epoch) throw sessionAbort();
+  return result;
 }
 
 const json = (body: unknown, signal?: AbortSignal): RequestInit => ({
@@ -596,9 +610,12 @@ export async function search(
   anonId: string | null,
   tempProfile: Profile | null = null,
   signal?: AbortSignal,
+  idempotencyKey: string = crypto.randomUUID(),
 ): Promise<SearchResponse> {
   if (USE_MOCKS) {
+    const epoch = getSessionSnapshot().epoch;
     await delay(700, signal);
+    if (epoch !== getSessionSnapshot().epoch) throw sessionAbort();
     const isLightBlue = intent.color === "xanh_nhat";
     const mod = isLightBlue
       ? await import("@/mocks/search_lightblue.json")
@@ -608,11 +625,12 @@ export async function search(
     const results = trustPreview
       ? [...res.results, buildMockTrustPreviewOffer(isLightBlue)]
       : res.results;
-    return { ...res, results, unavailable_shops: res.unavailable_shops ?? [] };
+    recordMockSearch(intent, idempotencyKey);
+    return { ...res, intent, results, unavailable_shops: res.unavailable_shops ?? [] };
   }
   const res = await request<SearchResponse>(
     "/shop/search",
-    json({ intent, anon_id: normalizeAnonId(anonId), temp_profile: tempProfile }, signal),
+    { ...json({ intent, anon_id: normalizeAnonId(anonId), temp_profile: tempProfile }, signal), headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey } },
   );
   return { ...res, unavailable_shops: res.unavailable_shops ?? [] };
 }
@@ -646,22 +664,34 @@ export async function prepareOrder(
   size: string | null,
   tempProfile: Profile | null = null,
   signal?: AbortSignal,
+  idempotencyKey: string = crypto.randomUUID(),
 ): Promise<OrderPrepareResponse> {
   if (USE_MOCKS) {
+    const epoch = getSessionSnapshot().epoch;
     await delay(700, signal);
+    if (epoch !== getSessionSnapshot().epoch) throw sessionAbort();
     const changed = typeof window !== "undefined" && window.location.search.includes("drift=1");
     const mod = changed
       ? await import("@/mocks/order_prepare_changed.json")
       : await import("@/mocks/order_prepare.json");
+    recordMockPrepare(offerId, intent, size, idempotencyKey);
     return fromMock<OrderPrepareResponse>(mod.default);
   }
   return request<OrderPrepareResponse>(
     "/shop/order/prepare",
-    json({ intent, anon_id: normalizeAnonId(anonId), temp_profile: tempProfile, offer_id: offerId, size }, signal),
+    { ...json({ intent, anon_id: normalizeAnonId(anonId), temp_profile: tempProfile, offer_id: offerId, size }, signal), headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey } },
   );
 }
 
 export async function getProfile(anonId: string, signal?: AbortSignal): Promise<Profile | null> {
+  const epoch = getSessionSnapshot().epoch;
+  const session = await getSession();
+  if (epoch !== getSessionSnapshot().epoch) throw sessionAbort();
+  if (session.user) {
+    const { getAccountProfile } = await import("./account");
+    if (epoch !== getSessionSnapshot().epoch) throw sessionAbort();
+    return { ...await getAccountProfile(), anon_id: normalizeAnonId(anonId) ?? anonId };
+  }
   const normalized = normalizeAnonId(anonId);
   if (!normalized) return null;
   if (USE_MOCKS) {
@@ -677,6 +707,15 @@ export async function getProfile(anonId: string, signal?: AbortSignal): Promise<
 }
 
 export async function saveProfile(profile: Profile): Promise<Profile> {
+  const epoch = getSessionSnapshot().epoch;
+  const session = await getSession();
+  if (epoch !== getSessionSnapshot().epoch) throw sessionAbort();
+  if (session.user) {
+    const { saveAccountProfile } = await import("./account");
+    if (epoch !== getSessionSnapshot().epoch) throw sessionAbort();
+    const { anon_id, ...accountProfile } = profile;
+    return { ...await saveAccountProfile(accountProfile), anon_id };
+  }
   if (USE_MOCKS) return profile;
   return request<Profile>("/shop/profile", {
     method: "PUT",
@@ -686,6 +725,14 @@ export async function saveProfile(profile: Profile): Promise<Profile> {
 }
 
 export async function deleteProfile(anonId: string): Promise<void> {
+  const epoch = getSessionSnapshot().epoch;
+  const session = await getSession();
+  if (epoch !== getSessionSnapshot().epoch) throw sessionAbort();
+  if (session.user) {
+    const { deleteAccountProfile } = await import("./account");
+    if (epoch !== getSessionSnapshot().epoch) throw sessionAbort();
+    return deleteAccountProfile();
+  }
   const normalized = normalizeAnonId(anonId);
   if (!normalized || USE_MOCKS) return;
   await request<{ deleted: boolean }>(`/shop/profile?anon_id=${encodeURIComponent(normalized)}`, { method: "DELETE" });
