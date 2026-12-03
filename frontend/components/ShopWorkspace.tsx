@@ -389,6 +389,7 @@ export function ShopWorkspace() {
         isBusy={loadingMessage !== null}
         needsClarification={needsClarification}
         currentIntent={intent}
+        getVoiceContextVersion={() => requestIdRef.current}
         speaking={speech.speaking}
         onSubmitText={handleSubmitText}
         onUserInputStart={stopSpeech}

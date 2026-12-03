@@ -6,6 +6,7 @@ import {
   type IntentResponse, type ShoppingIntent,
 } from "@/lib/api";
 import { advanceVoiceActivity, initialVoiceActivity, type VoiceActivity } from "@/lib/voiceActivity";
+import { guardVoiceResult, voiceContextIsCurrent, type VoiceTurnContext } from "@/lib/voiceTurn";
 import {
   VOICE_STREAM_TIMESLICE_MS, isVoiceStreamSupported, pickRecordingMimeType, startVoiceStream,
   type VoiceStreamSession,
@@ -24,6 +25,7 @@ type Turn = {
   vad: VoiceActivity;
   controller: AbortController;
   bytes: number;
+  context: VoiceTurnContext;
   timers: Array<ReturnType<typeof setTimeout>>;
 };
 
@@ -32,6 +34,7 @@ export type HandsFreeVoiceProps = {
   isBusy: boolean;
   speaking: boolean;
   currentIntent: ShoppingIntent | null;
+  getContextVersion?: () => number;
   onEnable: () => void;
   onExit: () => void;
   onTyping: () => void;
@@ -112,6 +115,14 @@ export function HandsFreeVoice(props: HandsFreeVoiceProps) {
     function valid(turn: Turn) {
       return !cancelled && current === turn && !turn.controller.signal.aborted;
     }
+    function readContext(): VoiceTurnContext {
+      return {
+        version: latest.current.getContextVersion?.() ?? 0,
+        intent: latest.current.currentIntent,
+        busy: latest.current.isBusy,
+        speaking: latest.current.speaking,
+      };
+    }
     function rearm() {
       const started = performance.now();
       let quietSince: number | null = null;
@@ -131,8 +142,20 @@ export function HandsFreeVoice(props: HandsFreeVoiceProps) {
       };
       rearmTimer = setTimeout(check, 100);
     }
+    function discardTurn(turn: Turn) {
+      if (!valid(turn)) return;
+      turn.controller.abort();
+      releaseRecorder(turn);
+      current = null;
+      pauseMic();
+      setPartial("");
+      show("waiting");
+      // Không gọi onExit/onVoiceSessionEnd: thao tác mới của workspace phải tiếp tục.
+      rearm();
+    }
     async function finishText(turn: Turn, text: string) {
       if (!valid(turn) || turn.handled) return;
+      if (!voiceContextIsCurrent(turn.context, readContext())) { discardTurn(turn); return; }
       turn.handled = true;
       const clean = text.trim();
       if (!clean) { fail("Chưa nghe rõ câu nói. Bạn mở lại hội thoại hoặc gõ yêu cầu nhé."); return; }
@@ -144,9 +167,14 @@ export function HandsFreeVoice(props: HandsFreeVoiceProps) {
       show("processing");
       try {
         // Một lượt parse, truyền kết quả đã có vào workspace để không gọi LLM lần nữa.
-        const parsed = await parseIntent(clean, latest.current.currentIntent, getAnonId() || null, turn.controller.signal);
+        const parsed = await guardVoiceResult(
+          parseIntent(clean, latest.current.currentIntent, getAnonId() || null, turn.controller.signal),
+          turn.context, readContext,
+        );
         if (!valid(turn)) return;
+        if (!parsed) { discardTurn(turn); return; }
         const accepted = await latest.current.onSubmitText(clean, parsed);
+        // Từ đây busy/version của chính submit này đã đổi; chỉ kiểm việc hủy phiên.
         if (!valid(turn)) return;
         if (accepted === false) { fail("Chưa xử lý được yêu cầu. Bạn xem thông báo hoặc chuyển sang gõ nhé."); return; }
         current = null;
@@ -197,6 +225,7 @@ export function HandsFreeVoice(props: HandsFreeVoiceProps) {
       const turn: Turn = {
         recorder, blobs: [], stream: null, queue: Promise.resolve(), speech: false, handled: false,
         finishing: false, vad: initialVoiceActivity(), controller: new AbortController(), timers: [], bytes: 0,
+        context: readContext(),
       };
       current = turn;
       setPartial("");

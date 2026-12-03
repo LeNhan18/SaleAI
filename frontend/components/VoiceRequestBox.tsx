@@ -34,6 +34,7 @@ export type VoiceRequestBoxProps = {
   isBusy: boolean;
   needsClarification: string[];
   currentIntent?: ShoppingIntent | null;
+  getVoiceContextVersion?: () => number;
   speaking?: boolean;
   onSubmitText: (text: string, prefetched?: IntentResponse) => void | Promise<void | boolean>;
   onUserInputStart?: () => void;
@@ -130,6 +131,7 @@ export function VoiceRequestBox({
   isBusy,
   needsClarification,
   currentIntent,
+  getVoiceContextVersion,
   speaking = false,
   onSubmitText,
   onUserInputStart,
@@ -1037,6 +1039,7 @@ export function VoiceRequestBox({
         isBusy={isBusy}
         speaking={speaking}
         currentIntent={currentIntent ?? null}
+        getContextVersion={getVoiceContextVersion}
         onEnable={() => {
           cancelActiveVoice();
           cancelPrefetch();
